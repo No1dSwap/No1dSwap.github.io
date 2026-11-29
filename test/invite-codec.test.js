@@ -571,6 +571,11 @@ test("PROTOCOL_CONSTANTS and Sepolia-only DEMO_OFFERS satisfy all security & acc
   assert.equal(PROTOCOL_CONSTANTS.inviteFormat.uriPrefix, URI_PREFIX);
   assert.equal(PROTOCOL_CONSTANTS.minerConcentration.recentProducerPct, "about 82%");
   assert.equal(PROTOCOL_CONSTANTS.minerConcentration.recentProducerDateUtc, "2026-11-27");
+  assert.equal(PROTOCOL_CONSTANTS.minerConcentration.warnPct, 35);
+  assert.equal(PROTOCOL_CONSTANTS.minerConcentration.loudWarnPct, 50);
+  assert.equal(PROTOCOL_CONSTANTS.minerConcentration.refusesOnHighShare, false);
+  assert.equal(PROTOCOL_CONSTANTS.minerConcentration.toolRefusalPct, undefined);
+  assert.equal(PROTOCOL_CONSTANTS.minerConcentration.bobApprovalCeilingPct, undefined);
   assert.equal(
     PROTOCOL_CONSTANTS.minerConcentration.boardWarning,
     "A listing is not a check. The program checks the terms; the miner limit still applies to the ETH side.",
@@ -609,5 +614,50 @@ test("PROTOCOL_CONSTANTS and Sepolia-only DEMO_OFFERS satisfy all security & acc
     });
     assert.equal(built.ok, true);
     assert.equal(Object.keys(built.payload).length, 9);
+  }
+});
+
+test("F-32: parseInvitationJson and buildInvitationJson reject zero bob_eth and bob_eth === contract", () => {
+  const zeroAddr = "0x0000000000000000000000000000000000000000";
+  const pinnedMainnet = NETWORK_SPECS.mainnet.pinnedContract;
+
+  for (const badBobEth of [zeroAddr, pinnedMainnet, pinnedMainnet.toLowerCase()]) {
+    const built = buildInvitationJson({
+      network: "mainnet",
+      noidAmount: "100",
+      ethAmount: "0.02",
+      bobNoid: SAMPLE_NOID,
+      bobEth: badBobEth,
+    });
+    assert.equal(built.ok, false, `buildInvitationJson must reject bobEth=${badBobEth}`);
+    assert.equal(built.field, "bobEth");
+
+    const enc = encodeInvite({
+      network: "mainnet",
+      noidAmount: "100",
+      ethAmount: "0.02",
+      bobNoid: SAMPLE_NOID,
+      bobEth: badBobEth,
+    });
+    assert.equal(enc.ok, false, `encodeInvite must reject bobEth=${badBobEth}`);
+
+    const rawJson = JSON.stringify({
+      kind: KIND,
+      v: 1,
+      network: "mainnet",
+      contract: pinnedMainnet,
+      contract_version: 1,
+      noid_micronoid: "100000000",
+      eth_wei: "20000000000000000",
+      bob_noid: SAMPLE_NOID,
+      bob_eth: badBobEth,
+    });
+    const parsed = parseInvitationJson(rawJson);
+    assert.equal(parsed.ok, false, `parseInvitationJson must reject bob_eth=${badBobEth}`);
+    assert.equal(parsed.code, "VALUE");
+    assert.equal(parsed.field, "bob_eth");
+
+    const decoded = decodeInvite(rawJson);
+    assert.equal(decoded.ok, false, `decodeInvite must reject bob_eth=${badBobEth}`);
   }
 });

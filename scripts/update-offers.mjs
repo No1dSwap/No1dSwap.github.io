@@ -77,6 +77,7 @@ export const MAX_FRAMES_PER_RELAY = MAX_EVENTS_PER_RELAY * 4; // 2,000 total fra
 export const MAX_VIOLATIONS_PER_RELAY = 5;
 export const MAX_OFFER_PAGES = 3; // bounded `until` pagination passes for offers
 export const MAX_AUTHORS_PER_QUERY = 200; // chunk size for author-scoped follow-up queries
+export const PASS2_DEADLINE_MS = 20_000; // total wall-clock budget for Pass-2 author follow-up queries
 export const DEFAULT_MIN_POW_BITS = 16;
 export const MAX_FUTURE_SKEW_SECONDS = Math.floor(MAX_FUTURE_SKEW_MS / 1000); // 300 s
 export const DEFAULT_MAX_EXPIRY_SECONDS = 24 * 60 * 60; // 24 h
@@ -310,7 +311,6 @@ export function buildAuthorFollowupFilters({
     {
       kinds: [DELETION_KIND],
       authors,
-      "#k": [String(OFFER_KIND)],
       since: offerSince,
       limit: maxEventsPerRelay,
     },
@@ -379,6 +379,48 @@ function createBoundedWsInit(WebSocketImpl, maxFrameBytes) {
   return { init: { dispatcher }, dispose };
 }
 
+const FRAME_LIMIT_ERROR_RE =
+  /(?:max(?:imum)?[\s_-]*(?:payload|frame|message|fragment)|payload[\s_-]*(?:size|length)?[\s_-]*(?:exceed|too[\s_-]*large|too[\s_-]*big|limit)|frame[\s_-]*(?:size|length)?[\s_-]*(?:exceed|too[\s_-]*large|too[\s_-]*big|limit)|message[\s_-]*too[\s_-]*(?:big|large)|too[\s_-]*many[\s_-]*fragments|\b1009\b)/i;
+
+function extractErrorText(errEvent) {
+  if (!errEvent) return "";
+  if (typeof errEvent === "string") return errEvent.trim();
+  if (typeof errEvent !== "object") return "";
+  const parts = [];
+  if (typeof errEvent.message === "string" && errEvent.message.trim()) parts.push(errEvent.message.trim());
+  if (typeof errEvent.reason === "string" && errEvent.reason.trim()) parts.push(errEvent.reason.trim());
+  if (errEvent.error) {
+    if (typeof errEvent.error === "string" && errEvent.error.trim()) {
+      parts.push(errEvent.error.trim());
+    } else if (typeof errEvent.error === "object") {
+      if (typeof errEvent.error.message === "string" && errEvent.error.message.trim()) {
+        parts.push(errEvent.error.message.trim());
+      }
+      if (typeof errEvent.error.code === "string" && errEvent.error.code.trim()) {
+        parts.push(errEvent.error.code.trim());
+      }
+      if (
+        errEvent.error.cause &&
+        typeof errEvent.error.cause.message === "string" &&
+        errEvent.error.cause.message.trim()
+      ) {
+        parts.push(errEvent.error.cause.message.trim());
+      }
+    }
+  }
+  return parts.join(" ");
+}
+
+function isFrameLimitError(errEvent) {
+  const text = extractErrorText(errEvent);
+  return text.length > 0 && FRAME_LIMIT_ERROR_RE.test(text);
+}
+
+function isExplicitNonFrameError(errEvent) {
+  const text = extractErrorText(errEvent);
+  return text.length > 0 && !FRAME_LIMIT_ERROR_RE.test(text);
+}
+
 /**
  * Connects to a single normalized Nostr relay URL, sends one `REQ` with bounded
  * filters, verifies every incoming event (NIP-01 id + BIP-340 Schnorr + filter
@@ -409,6 +451,7 @@ export async function queryRelay(
     maxViolations = MAX_VIOLATIONS_PER_RELAY,
     minPowBits = 0,
     verifiedById = null,
+    boundedParser: boundedParserOverride = false,
   } = {},
 ) {
   if (typeof WebSocketImpl !== "function") {
@@ -516,7 +559,9 @@ export async function queryRelay(
     try {
       const { init, dispose } = createBoundedWsInit(WebSocketImpl, maxFrameBytes);
       disposeDispatcher = dispose;
-      boundedParser = Boolean(init);
+      boundedParser = Boolean(
+        init || boundedParserOverride || (WebSocketImpl && WebSocketImpl.boundedParser === true),
+      );
       if (init) {
         try {
           ws = new WebSocketImpl(relayUrl, init);
@@ -700,9 +745,16 @@ export async function queryRelay(
     };
 
     let errored = false;
-    ws.onerror = () => {
+    let frameLimitError = false;
+    let nonFrameError = false;
+    ws.onerror = (errEvent) => {
       // An error is followed by a close; the close handler decides (timeout covers no close).
       errored = true;
+      if (isFrameLimitError(errEvent)) {
+        frameLimitError = true;
+      } else if (isExplicitNonFrameError(errEvent)) {
+        nonFrameError = true;
+      }
     };
 
     ws.onclose = (closeEvent) => {
@@ -711,10 +763,18 @@ export async function queryRelay(
         finish(true, null);
       } else if (
         closeEvent &&
-        (closeEvent.code === 1009 || (closeEvent.code === 1006 && errored && opened && boundedParser))
+        (closeEvent.code === 1009 ||
+          (closeEvent.code === 1006 &&
+            errored &&
+            opened &&
+            boundedParser &&
+            !nonFrameError &&
+            (frameLimitError || isFrameLimitError(closeEvent) || !isExplicitNonFrameError(closeEvent))))
       ) {
-        // Frame larger than the bound (close 1009; Node 24's parser fails the connection with an
-        // error and close 1006 instead): truncated-but-usable, verified events are kept.
+        // Frame larger than the bound (close 1009; Node's undici ByteParser aborts oversize
+        // frames with an opaque empty ErrorEvent and close 1006). Explicit non-frame network/TLS
+        // errors fail immediately (`nonFrameError`), and runUpdateOffers' `no_eose_empty_preserve`
+        // guard ensures an opaque 1006 with 0 verified events never wipes a non-empty offers.json.
         truncated = true;
         finish(true, "frame too large");
       } else {
@@ -925,6 +985,12 @@ export function validateOfferEvent(
   }
 
   const note = sanitizeDisplayText(extracted.rawNote, 140);
+  if (
+    /no1dinv1:/i.test(note) ||
+    /no1dinv1:/i.test(sanitizeDisplayText(extracted.rawNote, Math.max(140, extracted.rawNote.length)))
+  ) {
+    return reject("invite code not allowed in note");
+  }
 
   return {
     ok: true,
@@ -1330,6 +1396,36 @@ async function isRateLimited(outputPath, nowMs) {
   return nowMs - parsed.ms < RATE_LIMIT_MS;
 }
 
+async function hasExistingNonEmptyOffers(outputPath) {
+  let st;
+  try {
+    st = await fs.lstat(outputPath);
+  } catch {
+    return false;
+  }
+  if (!st.isFile() || st.isSymbolicLink() || st.size > MAX_OFFERS_BYTES) {
+    return false;
+  }
+  let raw;
+  try {
+    raw = await fs.readFile(outputPath, "utf8");
+  } catch {
+    return false;
+  }
+  let existing;
+  try {
+    existing = JSON.parse(raw);
+  } catch {
+    return false;
+  }
+  return (
+    isPlainObject(existing) &&
+    existing.sample !== true &&
+    Array.isArray(existing.offers) &&
+    existing.offers.length > 0
+  );
+}
+
 async function writeFileAtomic(targetPath, content) {
   const resolved = path.resolve(targetPath);
   const dir = path.dirname(resolved);
@@ -1456,6 +1552,10 @@ export async function runUpdateOffers({
   maxFramesPerRelay = Math.max(maxEventsPerRelay * 4, MAX_FRAMES_PER_RELAY),
   maxOfferPages = MAX_OFFER_PAGES,
   maxOutputOffers = MAX_OFFERS_COUNT,
+  maxAuthorsPerQuery = MAX_AUTHORS_PER_QUERY,
+  maxPass2Authors = MAX_OFFERS_COUNT,
+  pass2DeadlineMs = PASS2_DEADLINE_MS,
+  boundedParser = false,
   WebSocketImpl = globalThis.WebSocket,
   queryRelayImpl = null,
 } = {}) {
@@ -1517,6 +1617,7 @@ export async function runUpdateOffers({
       ? queryRelayImpl(url, filters, opts)
       : queryRelay(url, filters, {
           WebSocketImpl,
+          boundedParser,
           ...opts,
           verifiedById,
         });
@@ -1637,6 +1738,11 @@ export async function runUpdateOffers({
         ) {
           break;
         }
+        if (page === maxPages - 1) {
+          truncated = true;
+          lastReason = "pagination limit reached";
+          break;
+        }
         until = oldestTs - 1;
       }
 
@@ -1668,9 +1774,11 @@ export async function runUpdateOffers({
     };
   }
 
-  // 4. Collect Pass-1 events strictly from succeeded/usable relays
+  // 4. Collect Pass-1 events strictly from succeeded/usable relays and resolve
+  //    NIP-33 (pubkey, d) replaceability BEFORE Pass 2 so closed/taken/expired
+  //    offers never trigger author follow-up queries.
   const taggedEvents = [];
-  const validOfferAuthors = new Set();
+  const latestPass1ByAddr = new Map();
   for (const r of succeededRelays) {
     if (!Array.isArray(r.events)) continue;
     for (const ev of r.events) {
@@ -1686,23 +1794,70 @@ export async function runUpdateOffers({
           verifiedById,
           allowExpired: true,
         });
-        if (check.ok) validOfferAuthors.add(ev.pubkey);
+        if (!check.ok) continue;
+        const offer = check.offer;
+        const addrKey = `${offer.pubkey}:${offer.d}`;
+        const prev = latestPass1ByAddr.get(addrKey);
+        if (
+          !prev ||
+          offer.createdAtSec > prev.createdAtSec ||
+          (offer.createdAtSec === prev.createdAtSec && offer.eventId < prev.eventId)
+        ) {
+          latestPass1ByAddr.set(addrKey, offer);
+        }
       }
     }
   }
 
+  const pass1OpenOffers = [];
+  for (const offer of latestPass1ByAddr.values()) {
+    if (offer.status === "open" && !offer.expired && offer.decoded) {
+      pass1OpenOffers.push(offer);
+    }
+  }
+  pass1OpenOffers.sort((a, b) => {
+    if (b.createdAtSec !== a.createdAtSec) return b.createdAtSec - a.createdAtSec;
+    return a.eventId < b.eventId ? -1 : a.eventId > b.eventId ? 1 : 0;
+  });
+
+  const effectiveMaxOutput =
+    Number.isInteger(maxOutputOffers) && maxOutputOffers > 0 ? maxOutputOffers : MAX_OFFERS_COUNT;
+  const effectivePass2AuthorCap =
+    Number.isInteger(maxPass2Authors) && maxPass2Authors > 0
+      ? Math.min(maxPass2Authors, MAX_OFFERS_COUNT)
+      : MAX_OFFERS_COUNT;
+  const validOfferAuthors = new Set();
+  for (const offer of pass1OpenOffers.slice(0, effectiveMaxOutput)) {
+    validOfferAuthors.add(offer.pubkey);
+    if (validOfferAuthors.size >= effectivePass2AuthorCap) break;
+  }
+
   // 5. Pass 2: Fetch heartbeats (32872) and NIP-09 deletions (kind 5) scoped strictly
-  //    to `authors` of valid Pass-1 offers, with independent per-filter event budgets.
+  //    to `authors` of winning Pass-1 open offers, with author cap + total wall-clock deadline.
   const authorList = [...validOfferAuthors].sort();
   if (authorList.length > 0) {
+    const effectiveAuthorsPerQuery =
+      Number.isInteger(maxAuthorsPerQuery) && maxAuthorsPerQuery > 0
+        ? maxAuthorsPerQuery
+        : MAX_AUTHORS_PER_QUERY;
+    const effectivePass2DeadlineMs =
+      typeof pass2DeadlineMs === "number" && Number.isFinite(pass2DeadlineMs) && pass2DeadlineMs > 0
+        ? pass2DeadlineMs
+        : PASS2_DEADLINE_MS;
     const authorChunks = [];
-    for (let i = 0; i < authorList.length; i += MAX_AUTHORS_PER_QUERY) {
-      authorChunks.push(authorList.slice(i, i + MAX_AUTHORS_PER_QUERY));
+    for (let i = 0; i < authorList.length; i += effectiveAuthorsPerQuery) {
+      authorChunks.push(authorList.slice(i, i + effectiveAuthorsPerQuery));
     }
 
+    const pass2DeadlineAt = Date.now() + effectivePass2DeadlineMs;
     await Promise.all(
       succeededRelays.map(async (r) => {
         for (const authors of authorChunks) {
+          const remainingMs = pass2DeadlineAt - Date.now();
+          if (remainingMs <= 0) {
+            r.truncated = true;
+            break;
+          }
           const followupFilters = buildAuthorFollowupFilters({
             nowSec,
             authors,
@@ -1714,7 +1869,7 @@ export async function runUpdateOffers({
           let followRes;
           try {
             followRes = await runSingleQuery(r.url, followupFilters, {
-              timeoutMs,
+              timeoutMs: Math.min(timeoutMs, remainingMs),
               maxTotalBytes: maxRelayBytes,
               maxFrameBytes,
               maxEventBytes,
@@ -1752,6 +1907,39 @@ export async function runUpdateOffers({
     maxOutputOffers,
     verifiedById,
   });
+
+  // Preserve any existing non-empty offers.json if the board would be wiped to []
+  // under suspicious incomplete relay conditions (no relay reached EOSE with 0 verified
+  // events, or every responding relay was truncated and yielded 0 valid offers).
+  if (offers.length === 0) {
+    const anyRelayEose = succeededRelays.some((r) => r.eose === true);
+    const totalVerifiedEvents = succeededRelays.reduce(
+      (sum, r) => sum + (Array.isArray(r.events) ? r.events.length : 0),
+      0,
+    );
+    const allRelaysTruncated = succeededRelays.every((r) => r.truncated === true);
+
+    if (!anyRelayEose && totalVerifiedEvents === 0 && (await hasExistingNonEmptyOffers(outputPath))) {
+      return {
+        ok: false,
+        skipped: false,
+        reason: "no_eose_empty_preserve",
+        error:
+          "No relay reached EOSE and zero verified events were received; existing offers.json left untouched.",
+        relayResults,
+      };
+    }
+    if (allRelaysTruncated && (await hasExistingNonEmptyOffers(outputPath))) {
+      return {
+        ok: false,
+        skipped: false,
+        reason: "all_relays_truncated_empty",
+        error:
+          "Every responding relay was truncated and returned 0 valid offers; existing offers.json left untouched.",
+        relayResults,
+      };
+    }
+  }
 
   // 5. Build candidate offers.json payload (trimming offers if JSON would exceed 1 MB cap,
   // then recomputing relay accepted counts and duplicate/Bob flags on the final trimmed set)

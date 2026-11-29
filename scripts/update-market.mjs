@@ -27,6 +27,7 @@ import {
   EXPIRE_AFTER_MS,
   MAX_FUTURE_SKEW_MS,
   MAX_MARKET_BYTES,
+  MIN_POSITIVE_NUM,
   parseMarketSnapshot,
   parseUtcIsoStrict,
 } from "../js/market-data.js";
@@ -37,11 +38,13 @@ export const MAX_RESPONSE_BYTES = MAX_MARKET_BYTES; // 1_048_576 (1 MB)
 export const RATE_LIMIT_MS = 10 * 60 * 1000; // 600_000 ms (10 minutes)
 export const ETH_CROSS_CHECK_MAX_DIFF = 0.02; // 2%
 export const PRODUCER_SHARE_MAX_DIFF_PTS = 3; // 3 percentage points
-export const DEFAULT_NOID_VENUE = "SafeTrade NOID/USDT";
+export const DEFAULT_NOID_VENUE = "SafeTrade NOID-USDT";
 export const ALLOWED_NOID_VENUES = Object.freeze({
   safetrade: "SafeTrade",
-  "safetrade noid/usdt": "SafeTrade NOID/USDT",
-  "safetrade noid/usd": "SafeTrade NOID/USD",
+  "safetrade noid/usdt": "SafeTrade NOID-USDT",
+  "safetrade noid-usdt": "SafeTrade NOID-USDT",
+  "safetrade noid/usd": "SafeTrade NOID-USD",
+  "safetrade noid-usd": "SafeTrade NOID-USD",
 });
 export const DEFAULT_WINDOW_BLOCKS = 144;
 
@@ -368,9 +371,9 @@ export async function fetchJsonStrict(
 
 /**
  * Parses `https://noidium.com/api/v1/overview` `noid_usd` section.
- * Validates finite `price_usd > 0`, finite `volume_24h_usd >= 0`, valid UTC `ts`
+ * Validates finite `price_usd >= MIN_POSITIVE_NUM`, finite `volume_24h_usd >= 0`, valid UTC `ts`
  * (ISO or unix-s/ms), boolean `stale`, and the venue from `source` + `pair` (defaulting to
- * `"SafeTrade NOID/USDT"`).
+ * `"SafeTrade NOID-USDT"` without `/` for 0.2.0 desktop compatibility).
  */
 export function parseNoidiumOverview(payload) {
   if (!isPlainObject(payload) || !isPlainObject(payload.noid_usd)) {
@@ -379,7 +382,12 @@ export function parseNoidiumOverview(payload) {
   const entry = payload.noid_usd;
 
   const price = entry.price_usd;
-  if (typeof price !== "number" || !Number.isFinite(price) || price <= 0 || price > MAX_USD_PRICE) {
+  if (
+    typeof price !== "number" ||
+    !Number.isFinite(price) ||
+    price < MIN_POSITIVE_NUM ||
+    price > MAX_USD_PRICE
+  ) {
     return null;
   }
 
@@ -439,7 +447,7 @@ export function parseCoinGeckoEthUsd(payload) {
     return null;
   }
   const usd = payload.ethereum.usd;
-  if (typeof usd !== "number" || !Number.isFinite(usd) || usd <= 0 || usd > MAX_USD_PRICE) {
+  if (typeof usd !== "number" || !Number.isFinite(usd) || usd < MIN_POSITIVE_NUM || usd > MAX_USD_PRICE) {
     return null;
   }
   return usd;
@@ -468,7 +476,7 @@ export function parseKrakenEthUsd(payload) {
   } else if (typeof rawLast === "string" && /^\d+(?:\.\d+)?$/.test(rawLast.trim())) {
     price = Number(rawLast.trim());
   }
-  if (!Number.isFinite(price) || price <= 0 || price > MAX_USD_PRICE) {
+  if (!Number.isFinite(price) || price < MIN_POSITIVE_NUM || price > MAX_USD_PRICE) {
     return null;
   }
   return price;
@@ -476,18 +484,18 @@ export function parseKrakenEthUsd(payload) {
 
 /**
  * Cross-checks CoinGecko and Kraken ETH/USD quotes. Returns midpoint rounded to
- * 2 decimals and `"CoinGecko + Kraken"` ONLY when both quotes are finite `> 0`
+ * 2 decimals and `"CoinGecko + Kraken"` ONLY when both quotes are finite `>= MIN_POSITIVE_NUM`
  * and agree within 2% (`|a - b| / min(a, b) <= 0.02`).
  */
 export function crossCheckEthUsd(coinGeckoUsd, krakenUsd) {
   if (
     typeof coinGeckoUsd !== "number" ||
     !Number.isFinite(coinGeckoUsd) ||
-    coinGeckoUsd <= 0 ||
+    coinGeckoUsd < MIN_POSITIVE_NUM ||
     coinGeckoUsd > MAX_USD_PRICE ||
     typeof krakenUsd !== "number" ||
     !Number.isFinite(krakenUsd) ||
-    krakenUsd <= 0 ||
+    krakenUsd < MIN_POSITIVE_NUM ||
     krakenUsd > MAX_USD_PRICE
   ) {
     return { ethUsd: null, source: null, agreed: false, diffRatio: null };
@@ -497,6 +505,9 @@ export function crossCheckEthUsd(coinGeckoUsd, krakenUsd) {
     return { ethUsd: null, source: null, agreed: false, diffRatio };
   }
   const midpoint = roundTo((coinGeckoUsd + krakenUsd) / 2, 2);
+  if (!Number.isFinite(midpoint) || midpoint < MIN_POSITIVE_NUM) {
+    return { ethUsd: null, source: null, agreed: false, diffRatio };
+  }
   return {
     ethUsd: midpoint,
     source: "CoinGecko + Kraken",

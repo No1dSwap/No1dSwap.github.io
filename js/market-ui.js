@@ -244,7 +244,7 @@ export async function mountMarketStrip(options = {}) {
   // 5. Disclaimer footer
   const disclaimer = el("p", {
     className: "market-disclaimer",
-    text: `${DISCLAIMER_TEXT} Display only — prices never enter invitation codes, no1d-invite: links, the Inspector, or copied text.`,
+    text: `${DISCLAIMER_TEXT} Display only — prices never enter no1dinv1: codes, the Inspector, or copied text.`,
   });
 
   strip.appendChild(head);

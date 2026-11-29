@@ -1527,14 +1527,14 @@ export function mountBoardWidgets(options = {}) {
       spellcheck: "false",
       autocomplete: "off",
       placeholder:
-        "Paste a no1dinv1:... code, a no1d-invite://invite?code=... link, or raw 9-key invitation JSON",
+        "Paste a no1dinv1:... invitation code or raw 9-key invitation JSON",
     });
 
     const inspectField = el("div", { className: "form-field form-field-full" }, [
       el("label", {
         className: "form-label",
         for: "inspect-code-input",
-        text: "Invitation code, no1d-invite: link, or 9-key JSON",
+        text: "Invitation code (no1dinv1:) or 9-key JSON",
       }),
       inspectTextarea,
       el("span", {

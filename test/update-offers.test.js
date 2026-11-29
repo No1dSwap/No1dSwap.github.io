@@ -1838,6 +1838,533 @@ test("Pagination (until), expired open replacement-before-expiry, and rejecting 
   const smuggledRes = validateOfferEvent(smuggledNoteEv, { nowSec: BASE_NOW_SEC, minPowBits: 6 });
   assert.equal(smuggledRes.ok, false);
   assert.match(smuggledRes.reason, /note tag/i);
+
+  // 4. L-LOW-9: Reject no1dinv1: smuggled in note via zero-width chars, uppercase, or content tail
+  for (const bypassNote of [
+    `See no1d\u200binv1:fake`,
+    `See NO1DINV1:fake`,
+    `See No1d\u200cInv1:fake`,
+  ]) {
+    const bypassEv = makeSignedOfferEvent({
+      secretKey: SK_MAKER_1,
+      d: "ff112233445566778899aabbccddeef0",
+      code: code1,
+      note: bypassNote,
+      powBits: 6,
+    });
+    const res = validateOfferEvent(bypassEv, { nowSec: BASE_NOW_SEC, minPowBits: 6 });
+    assert.equal(res.ok, false, `must reject note bypass: ${JSON.stringify(bypassNote)}`);
+    assert.match(res.reason, /invite code not allowed in note/i);
+  }
+  const contentTailBypass = finalizeNostrEvent(
+    mineNip13Pow(
+      {
+        kind: OFFER_KIND,
+        created_at: BASE_NOW_SEC - 60,
+        tags: [
+          ["d", "ff112233445566778899aabbccddeef1"],
+          ["t", PUBLIC_WEB_BOARD_TAG],
+          ["expiration", String(BASE_NOW_SEC + 3600)],
+        ],
+        content: `${code1} also check NO1D\u200bINV1:fake`,
+      },
+      schnorrGetPublicKey(SK_MAKER_1),
+      6,
+    ),
+    SK_MAKER_1,
+    { auxRand: AUX_ZERO },
+  );
+  const tailRes = validateOfferEvent(contentTailBypass, { nowSec: BASE_NOW_SEC, minPowBits: 6 });
+  assert.equal(tailRes.ok, false);
+  assert.match(tailRes.reason, /invite code not allowed in note/i);
+});
+
+test("L-01: Pass-2 NIP-09 kind:5 deletions without ['k','32871'] are fetched and delete open offers", async () => {
+  const pub = schnorrGetPublicKey(SK_MAKER_1);
+  const followup = buildAuthorFollowupFilters({ nowSec: BASE_NOW_SEC, authors: [pub] });
+  const delFilter = followup.find((f) => f.kinds.includes(DELETION_KIND));
+  assert.ok(delFilter);
+  assert.equal(delFilter["#k"], undefined, "Pass-2 deletion filter must not require #k");
+  assert.deepEqual(delFilter.authors, [pub]);
+
+  const offer1 = makeSignedOfferEvent({
+    secretKey: SK_MAKER_1,
+    d: "a1000000000000000000000000000001",
+    code: makeInviteCode({ network: "mainnet", noidAmount: "150", ethAmount: "0.03", seed: 111 }),
+    createdAt: BASE_NOW_SEC - 120,
+    expiration: BASE_NOW_SEC + 3600,
+    powBits: 6,
+  });
+  const offer2 = makeSignedOfferEvent({
+    secretKey: SK_MAKER_1,
+    d: "a1000000000000000000000000000002",
+    code: makeInviteCode({ network: "mainnet", noidAmount: "160", ethAmount: "0.032", seed: 112 }),
+    createdAt: BASE_NOW_SEC - 110,
+    expiration: BASE_NOW_SEC + 3600,
+    powBits: 6,
+  });
+  // Deletions WITHOUT ["k", "32871"] (one by e-tag, one by a-tag)
+  const delByE = finalizeNostrEvent(
+    {
+      kind: DELETION_KIND,
+      created_at: BASE_NOW_SEC - 30,
+      tags: [["e", offer1.id]],
+      content: "",
+    },
+    SK_MAKER_1,
+    { auxRand: AUX_ZERO },
+  );
+  const delByA = finalizeNostrEvent(
+    {
+      kind: DELETION_KIND,
+      created_at: BASE_NOW_SEC - 20,
+      tags: [["a", `${OFFER_KIND}:${pub}:${"a1000000000000000000000000000002"}`]],
+      content: "",
+    },
+    SK_MAKER_1,
+    { auxRand: AUX_ZERO },
+  );
+
+  const { FakeWebSocket: DelNoKWS } = makeMockWebSocketClass({
+    "wss://nos.lol": {
+      onCreate: (ws) => ws.onopen?.(),
+      onSend: (ws, msg) => {
+        const parsed = JSON.parse(msg);
+        if (parsed[0] === "REQ") {
+          const subId = parsed[1];
+          const reqFilters = parsed.slice(2);
+          if (reqFilters.some((f) => f.kinds.includes(OFFER_KIND))) {
+            ws.deliver(["EVENT", subId, offer1]);
+            ws.deliver(["EVENT", subId, offer2]);
+          } else if (reqFilters.some((f) => f.kinds.includes(DELETION_KIND))) {
+            ws.deliver(["EVENT", subId, delByE]);
+            ws.deliver(["EVENT", subId, delByA]);
+          }
+          ws.deliver(["EOSE", subId]);
+        }
+      },
+    },
+  });
+
+  await withTempDir(async (dir) => {
+    const outPath = path.join(dir, "offers.json");
+    const res = await runUpdateOffers({
+      outputPath: outPath,
+      relays: ["wss://nos.lol"],
+      nowMs: BASE_NOW_MS,
+      minPowBits: 6,
+      WebSocketImpl: DelNoKWS,
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.payload.offers.length, 0);
+  });
+});
+
+test("F-20: generic post-open error + close(1006) under boundedParser fails and preserves previous offers.json", async () => {
+  const existingOffer = makeSignedOfferEvent({
+    secretKey: SK_MAKER_1,
+    d: "f2000000000000000000000000000001",
+    code: makeInviteCode({ network: "mainnet", noidAmount: "200", ethAmount: "0.04", seed: 115 }),
+    createdAt: BASE_NOW_SEC - 1200,
+    expiration: BASE_NOW_SEC + 3600,
+    powBits: 6,
+  });
+
+  // 1. Generic post-open TCP/TLS reset + close(1006) with boundedParser: true -> ok: false
+  const { FakeWebSocket: ResetWS } = makeMockWebSocketClass({
+    "wss://nos.lol": {
+      onCreate: (ws) => ws.onopen?.(),
+      onSend: (ws, msg) => {
+        const parsed = JSON.parse(msg);
+        if (parsed[0] === "REQ") {
+          ws.onerror?.({ error: new Error("read ECONNRESET"), message: "read ECONNRESET" });
+          ws.onclose?.({ code: 1006, reason: "" });
+        }
+      },
+    },
+  });
+
+  const qReset = await queryRelay("wss://nos.lol", buildOfferFilter({ nowSec: BASE_NOW_SEC }), {
+    WebSocketImpl: ResetWS,
+    boundedParser: true,
+    minPowBits: 6,
+  });
+  assert.equal(qReset.ok, false);
+  assert.equal(qReset.truncated, false);
+  assert.equal(qReset.reason, "socket error");
+
+  // 2. Actual payload/frame-limit error + close(1006) with boundedParser: true -> ok: true, truncated: true
+  const { FakeWebSocket: FrameLimitWS } = makeMockWebSocketClass({
+    "wss://nos.lol": {
+      onCreate: (ws) => ws.onopen?.(),
+      onSend: (ws, msg) => {
+        const parsed = JSON.parse(msg);
+        if (parsed[0] === "REQ") {
+          ws.onerror?.({ error: new RangeError("Max payload size exceeded"), message: "Max payload size exceeded" });
+          ws.onclose?.({ code: 1006, reason: "" });
+        }
+      },
+    },
+  });
+  const qLimit = await queryRelay("wss://nos.lol", buildOfferFilter({ nowSec: BASE_NOW_SEC }), {
+    WebSocketImpl: FrameLimitWS,
+    boundedParser: true,
+    minPowBits: 6,
+  });
+  assert.equal(qLimit.ok, true);
+  assert.equal(qLimit.truncated, true);
+  assert.equal(qLimit.eose, false);
+  assert.equal(qLimit.reason, "frame too large");
+
+  // 3. runUpdateOffers preserves existing non-empty offers.json on BOTH generic reset AND zero-event non-EOSE truncation
+  await withTempDir(async (dir) => {
+    const outPath = path.join(dir, "offers.json");
+    // Seed a valid non-empty offers.json from an earlier run (>10 min ago)
+    const { FakeWebSocket: SeedWS } = makeMockWebSocketClass({
+      "wss://nos.lol": {
+        onCreate: (ws) => ws.onopen?.(),
+        onSend: (ws, msg) => {
+          const parsed = JSON.parse(msg);
+          if (parsed[0] === "REQ") {
+            const subId = parsed[1];
+            const reqFilters = parsed.slice(2);
+            if (reqFilters.some((f) => f.kinds.includes(OFFER_KIND))) {
+              ws.deliver(["EVENT", subId, existingOffer]);
+            }
+            ws.deliver(["EOSE", subId]);
+          }
+        },
+      },
+    });
+    const seeded = await runUpdateOffers({
+      outputPath: outPath,
+      relays: ["wss://nos.lol"],
+      nowMs: BASE_NOW_MS - 15 * 60 * 1000,
+      minPowBits: 6,
+      WebSocketImpl: SeedWS,
+    });
+    assert.equal(seeded.ok, true);
+    assert.equal(seeded.payload.offers.length, 1);
+    const prevBytes = await fs.readFile(outPath);
+
+    // 3a. Generic post-open error + close(1006) under boundedParser: true -> fails and preserves file
+    const rReset = await runUpdateOffers({
+      outputPath: outPath,
+      relays: ["wss://nos.lol"],
+      nowMs: BASE_NOW_MS,
+      minPowBits: 6,
+      boundedParser: true,
+      WebSocketImpl: ResetWS,
+    });
+    assert.equal(rReset.ok, false);
+    assert.equal(rReset.reason, "all_relays_failed");
+    assert.deepEqual(await fs.readFile(outPath), prevBytes);
+
+    // 3b. Frame-limit close(1006) with 0 verified events & no EOSE -> refuses to wipe existing non-empty offers.json
+    const rLimitEmpty = await runUpdateOffers({
+      outputPath: outPath,
+      relays: ["wss://nos.lol"],
+      nowMs: BASE_NOW_MS,
+      minPowBits: 6,
+      boundedParser: true,
+      WebSocketImpl: FrameLimitWS,
+    });
+    assert.equal(rLimitEmpty.ok, false);
+    assert.equal(rLimitEmpty.reason, "no_eose_empty_preserve");
+    assert.deepEqual(await fs.readFile(outPath), prevBytes);
+  });
+});
+
+test("F-22 & M-14: NIP-33 pre-Pass-2 filtering excludes closed/expired authors, caps Pass-2 authors, and enforces Pass-2 deadline", async () => {
+  const pub1 = schnorrGetPublicKey(SK_MAKER_1);
+  const pub2 = schnorrGetPublicKey(SK_MAKER_2);
+  const pub3 = schnorrGetPublicKey(SK_MAKER_3);
+
+  // Maker 1: valid open offer (newest)
+  const open1 = makeSignedOfferEvent({
+    secretKey: SK_MAKER_1,
+    d: "b1000000000000000000000000000001",
+    code: makeInviteCode({ network: "mainnet", noidAmount: "100", ethAmount: "0.02", seed: 121 }),
+    createdAt: BASE_NOW_SEC - 60,
+    expiration: BASE_NOW_SEC + 3600,
+    powBits: 6,
+  });
+  // Maker 2: older open offer superseded by a newer "closed" tombstone on same (pubkey, d)
+  const oldOpen2 = makeSignedOfferEvent({
+    secretKey: SK_MAKER_2,
+    d: "b2000000000000000000000000000002",
+    code: makeInviteCode({ network: "mainnet", noidAmount: "120", ethAmount: "0.024", seed: 122 }),
+    createdAt: BASE_NOW_SEC - 300,
+    expiration: BASE_NOW_SEC + 3600,
+    powBits: 6,
+    status: "open",
+  });
+  const closed2 = makeSignedOfferEvent({
+    secretKey: SK_MAKER_2,
+    d: "b2000000000000000000000000000002",
+    code: "",
+    createdAt: BASE_NOW_SEC - 100,
+    expiration: BASE_NOW_SEC + 3600,
+    powBits: 6,
+    status: "closed",
+  });
+  // Maker 3: expired open offer
+  const expired3 = makeSignedOfferEvent({
+    secretKey: SK_MAKER_3,
+    d: "b3000000000000000000000000000003",
+    code: makeInviteCode({ network: "mainnet", noidAmount: "130", ethAmount: "0.026", seed: 123 }),
+    createdAt: BASE_NOW_SEC - 200,
+    expiration: BASE_NOW_SEC - 10,
+    powBits: 6,
+    status: "open",
+  });
+
+  // 1. Only pub1 (winning open & unexpired) is queried in Pass 2; pub2 (closed) and pub3 (expired) are excluded
+  const pass2AuthorsSeen = [];
+  await withTempDir(async (dir) => {
+    const outPath = path.join(dir, "offers.json");
+    const res = await runUpdateOffers({
+      outputPath: outPath,
+      relays: ["wss://nos.lol"],
+      nowMs: BASE_NOW_MS,
+      minPowBits: 6,
+      queryRelayImpl: async (url, filters) => {
+        if (filters.some((f) => f.kinds.includes(OFFER_KIND))) {
+          return {
+            url,
+            ok: true,
+            reason: null,
+            events: [open1, oldOpen2, closed2, expired3],
+            eventsReceived: 4,
+            bytesReceived: 1024,
+            violations: 0,
+            rawFilterMatches: 4,
+            oldestFilterCreatedAt: BASE_NOW_SEC - 300,
+            truncated: false,
+            eose: true,
+          };
+        }
+        pass2AuthorsSeen.push(filters[0].authors);
+        return {
+          url,
+          ok: true,
+          reason: null,
+          events: [],
+          eventsReceived: 0,
+          bytesReceived: 64,
+          violations: 0,
+          rawFilterMatches: 0,
+          oldestFilterCreatedAt: null,
+          truncated: false,
+          eose: true,
+        };
+      },
+    });
+    assert.equal(res.ok, true);
+    assert.deepEqual(pass2AuthorsSeen, [[pub1]]);
+    assert.equal(res.payload.offers.length, 1);
+    assert.equal(res.payload.offers[0].pubkey, pub1);
+  });
+
+  // 2. Pass-2 author cap selects only the newest open offers' authors, and Pass-2 deadline bounds chunks
+  const open2Active = makeSignedOfferEvent({
+    secretKey: SK_MAKER_2,
+    d: "b2000000000000000000000000000099",
+    code: makeInviteCode({ network: "mainnet", noidAmount: "140", ethAmount: "0.028", seed: 124 }),
+    createdAt: BASE_NOW_SEC - 90,
+    expiration: BASE_NOW_SEC + 3600,
+    powBits: 6,
+  });
+  const open3Active = makeSignedOfferEvent({
+    secretKey: SK_MAKER_3,
+    d: "b3000000000000000000000000000099",
+    code: makeInviteCode({ network: "mainnet", noidAmount: "150", ethAmount: "0.030", seed: 125 }),
+    createdAt: BASE_NOW_SEC - 150, // oldest of the 3
+    expiration: BASE_NOW_SEC + 3600,
+    powBits: 6,
+  });
+
+  const cappedAuthors = [];
+  await withTempDir(async (dir) => {
+    const outPath = path.join(dir, "offers.json");
+    const res = await runUpdateOffers({
+      outputPath: outPath,
+      relays: ["wss://nos.lol"],
+      nowMs: BASE_NOW_MS,
+      minPowBits: 6,
+      maxPass2Authors: 2,
+      queryRelayImpl: async (url, filters) => {
+        if (filters.some((f) => f.kinds.includes(OFFER_KIND))) {
+          return {
+            url,
+            ok: true,
+            reason: null,
+            events: [open3Active, open1, open2Active],
+            eventsReceived: 3,
+            bytesReceived: 1024,
+            violations: 0,
+            rawFilterMatches: 3,
+            oldestFilterCreatedAt: BASE_NOW_SEC - 150,
+            truncated: false,
+            eose: true,
+          };
+        }
+        cappedAuthors.push(...filters[0].authors);
+        return { url, ok: true, reason: null, events: [], eventsReceived: 0, bytesReceived: 64, violations: 0, eose: true };
+      },
+    });
+    assert.equal(res.ok, true);
+    assert.deepEqual(cappedAuthors.sort(), [pub1, pub2].sort());
+    assert.equal(cappedAuthors.includes(pub3), false);
+  });
+
+  // 3. Pass-2 wall-clock deadline stops subsequent chunks when elapsed
+  let pass2ChunksRun = 0;
+  await withTempDir(async (dir) => {
+    const outPath = path.join(dir, "offers.json");
+    const res = await runUpdateOffers({
+      outputPath: outPath,
+      relays: ["wss://nos.lol"],
+      nowMs: BASE_NOW_MS,
+      minPowBits: 6,
+      maxAuthorsPerQuery: 1,
+      maxPass2Authors: 3,
+      pass2DeadlineMs: 45,
+      queryRelayImpl: async (url, filters) => {
+        if (filters.some((f) => f.kinds.includes(OFFER_KIND))) {
+          return {
+            url,
+            ok: true,
+            reason: null,
+            events: [open1, open2Active, open3Active],
+            eventsReceived: 3,
+            bytesReceived: 1024,
+            violations: 0,
+            rawFilterMatches: 3,
+            oldestFilterCreatedAt: BASE_NOW_SEC - 150,
+            truncated: false,
+            eose: true,
+          };
+        }
+        pass2ChunksRun += 1;
+        await new Promise((r) => setTimeout(r, 55));
+        return { url, ok: true, reason: null, events: [], eventsReceived: 0, bytesReceived: 64, violations: 0, eose: true };
+      },
+    });
+    assert.equal(res.ok, true);
+    assert.equal(pass2ChunksRun, 1, "Pass-2 deadline must stop remaining chunks after budget is exhausted");
+    assert.equal(res.relayResults[0].truncated, true);
+  });
+});
+
+test("M-13: Pass-1 pagination limit marks relay truncated and refuses to overwrite non-empty offers.json with []", async () => {
+  const existingOffer = makeSignedOfferEvent({
+    secretKey: SK_MAKER_1,
+    d: "d1300000000000000000000000000001",
+    code: makeInviteCode({ network: "mainnet", noidAmount: "250", ethAmount: "0.05", seed: 130 }),
+    createdAt: BASE_NOW_SEC - 1200,
+    expiration: BASE_NOW_SEC + 3600,
+    powBits: 6,
+  });
+
+  // 3 pages x 3 zero-PoW spam events at descending timestamps > offerSince exhaust maxOfferPages=3
+  const spamPages = [0, 1, 2].map((page) =>
+    [0, 1, 2].map((i) =>
+      makeSignedOfferEvent({
+        secretKey: SK_MAKER_2,
+        d: `d13${String(page)}${String(i).padStart(28, "0")}`,
+        code: makeInviteCode({ network: "sepolia", noidAmount: "5", ethAmount: "0.001", seed: 131 + page * 3 + i }),
+        createdAt: BASE_NOW_SEC - (page * 100 + i * 10 + 10),
+        powBits: 0,
+      }),
+    ),
+  );
+
+  let pageIndex = 0;
+  const { FakeWebSocket: SpamExhaustWS } = makeMockWebSocketClass({
+    "wss://nos.lol": {
+      onCreate: (ws) => ws.onopen?.(),
+      onSend: (ws, msg) => {
+        const parsed = JSON.parse(msg);
+        if (parsed[0] === "REQ") {
+          const subId = parsed[1];
+          const reqFilters = parsed.slice(2);
+          if (reqFilters.some((f) => f.kinds.includes(OFFER_KIND))) {
+            const batch = spamPages[pageIndex] || [];
+            pageIndex += 1;
+            for (const ev of batch) ws.deliver(["EVENT", subId, ev]);
+          }
+          ws.deliver(["EOSE", subId]);
+        }
+      },
+    },
+  });
+
+  await withTempDir(async (dir) => {
+    const outPath = path.join(dir, "offers.json");
+
+    // 1. With no prior file: marks relay truncated=true with reason="pagination limit reached"
+    pageIndex = 0;
+    const freshRes = await runUpdateOffers({
+      outputPath: outPath,
+      relays: ["wss://nos.lol"],
+      nowMs: BASE_NOW_MS,
+      minPowBits: 8,
+      maxEventsPerRelay: 3,
+      maxOfferPages: 3,
+      WebSocketImpl: SpamExhaustWS,
+    });
+    assert.equal(freshRes.ok, true);
+    assert.equal(freshRes.payload.offers.length, 0);
+    assert.equal(freshRes.relayResults[0].truncated, true);
+    assert.equal(freshRes.relayResults[0].reason, "pagination limit reached");
+    assert.equal(freshRes.payload.relays[0].truncated, true);
+
+    // 2. Seed a non-empty offers.json, then re-run against spam-exhausted relay -> preserves existing file!
+    const { FakeWebSocket: SeedWS } = makeMockWebSocketClass({
+      "wss://nos.lol": {
+        onCreate: (ws) => ws.onopen?.(),
+        onSend: (ws, msg) => {
+          const parsed = JSON.parse(msg);
+          if (parsed[0] === "REQ") {
+            const subId = parsed[1];
+            const reqFilters = parsed.slice(2);
+            if (reqFilters.some((f) => f.kinds.includes(OFFER_KIND))) {
+              ws.deliver(["EVENT", subId, existingOffer]);
+            }
+            ws.deliver(["EOSE", subId]);
+          }
+        },
+      },
+    });
+    const seeded = await runUpdateOffers({
+      outputPath: outPath,
+      relays: ["wss://nos.lol"],
+      nowMs: BASE_NOW_MS - 15 * 60 * 1000,
+      force: true,
+      minPowBits: 6,
+      WebSocketImpl: SeedWS,
+    });
+    assert.equal(seeded.ok, true);
+    assert.equal(seeded.payload.offers.length, 1);
+    const prevBytes = await fs.readFile(outPath);
+
+    pageIndex = 0;
+    const wipedAttempt = await runUpdateOffers({
+      outputPath: outPath,
+      relays: ["wss://nos.lol"],
+      nowMs: BASE_NOW_MS,
+      minPowBits: 8,
+      maxEventsPerRelay: 3,
+      maxOfferPages: 3,
+      WebSocketImpl: SpamExhaustWS,
+    });
+    assert.equal(wipedAttempt.ok, false);
+    assert.equal(wipedAttempt.reason, "all_relays_truncated_empty");
+    assert.equal(wipedAttempt.relayResults[0].truncated, true);
+    assert.equal(wipedAttempt.relayResults[0].reason, "pagination limit reached");
+    assert.deepEqual(await fs.readFile(outPath), prevBytes);
+  });
 });
 
 // Minimal zero-dependency RFC 6455 loopback server for real Node WebSocket testing

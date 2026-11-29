@@ -113,8 +113,9 @@ export const PROTOCOL_CONSTANTS = Object.freeze({
     observedRangePct: "45% to 63%",
     lastDayPct: "52.7%",
     measuredDateUtc: "2026-11-08",
-    toolRefusalPct: 35,
-    bobApprovalCeilingPct: 65,
+    warnPct: 35,
+    loudWarnPct: 50,
+    refusesOnHighShare: false,
     boardWarning:
       "A listing is not a check. The program checks the terms; the miner limit still applies to the ETH side.",
   }),
@@ -131,7 +132,7 @@ export const PROTOCOL_CONSTANTS = Object.freeze({
     uriScheme: URI_SCHEME,
     uriPrefix: URI_PREFIX,
     uriBehaviorNote:
-      "Pre-fill only — identical to pasting the code. Never approves, deposits, starts a step, or skips the check-line match. The OS handler lives in the desktop program.",
+      "Pre-fill only — identical to pasting the code. Never approves, deposits, starts a step, or skips the check-line match. No OS link handler is registered; copy and paste the bare no1dinv1: code into the desktop program.",
     desktopInternalOrigin: "no1d://app",
     version: 1,
     checksumBytes: CHECKSUM_BYTES,

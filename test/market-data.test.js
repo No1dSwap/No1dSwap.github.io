@@ -458,6 +458,13 @@ test("parseMarketSnapshot fails closed on missing/invalid fields, <=0/NaN number
     validSampleObj({ parano1d: { top_producer_share_pct: 75, window_blocks: 144, measured_at: "invalid" } }),
     validSampleObj({ eth_gas_gwei: 0 }),
     validSampleObj({ eth_gas_gwei: -1 }),
+    // M-15: sub-MIN_POSITIVE_NUM values must fail closed (preventing Infinity implied rates)
+    validSampleObj({ noid_usd: 1e-305 }),
+    validSampleObj({ noid_usd: 1e-13 }),
+    validSampleObj({ noid_usd: Number.MIN_VALUE }),
+    validSampleObj({ eth_usd: 1e-305 }),
+    validSampleObj({ eth_usd: 1e-13 }),
+    validSampleObj({ eth_gas_gwei: 1e-13 }),
   ];
   for (const bad of invalidCases) {
     const res = parseMarketSnapshot(bad, now);
@@ -468,6 +475,13 @@ test("parseMarketSnapshot fails closed on missing/invalid fields, <=0/NaN number
     assert.equal(res.ethUsd, null);
     assert.equal(res.noidUsd, null);
   }
+
+  // Boundary: exactly MIN_POSITIVE_NUM (1e-12) is accepted with finite implied rates
+  const atFloor = parseMarketSnapshot(validSampleObj({ noid_usd: 1e-12, eth_usd: 3200 }), now);
+  assert.equal(atFloor.ok, true);
+  assert.equal(atFloor.hasPrices, true);
+  assert.ok(Number.isFinite(atFloor.impliedNoidPerEth) && atFloor.impliedNoidPerEth > 0);
+  assert.ok(Number.isFinite(atFloor.impliedEthPerNoid) && atFloor.impliedEthPerNoid > 0);
 });
 
 test("loadSameOriginSnapshot blocks external URLs before fetch, enforces 1 MB cap, and fails closed", async () => {

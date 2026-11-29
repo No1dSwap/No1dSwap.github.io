@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 432" role="img" aria-labelledby="diag-title diag-desc">
   <title id="diag-title">No1d Swap Trust Boundary and Two-Chain Architecture</title>
-  <desc id="diag-desc">Diagram contrasting the untrusted static web bulletin board (public offers and no1dinv1 codes, zero keys, zero signing) handing off via copied code or pre-fill-only no1d-invite URI across a trust boundary to the local desktop app (sealed OS keystore, native Rust ZK prover, multi-hour watcher), which settles atomically across the Parano1d HTLC (1-instruction Pruv, NOID locked first) and Ethereum HTLC (Poseidon2b hashlock, reveal on ETH).</desc>
+  <desc id="diag-desc">Diagram contrasting the untrusted static web bulletin board (public offers and no1dinv1 codes, zero keys, zero signing) handing off via copied no1dinv1: code across a trust boundary to the local desktop app (sealed OS keystore, native Rust ZK prover, multi-hour watcher), which settles atomically across the Parano1d HTLC (1-instruction Pruv, NOID locked first) and Ethereum HTLC (Poseidon2b hashlock, reveal on ETH).</desc>
 
   <defs>
     <marker id="arrow-due" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
@@ -68,7 +68,7 @@
     <line x1="286" y1="216" x2="386" y2="216" stroke="#f0b44c" stroke-width="2.2" marker-end="url(#arrow-due)"/>
 
     <rect x="286" y="232" width="106" height="24" rx="4" fill="#0c1614" stroke="#31433e" stroke-width="1"/>
-    <text x="339" y="248" text-anchor="middle" fill="#b8c5c0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">no1d-invite://</text>
+    <text x="339" y="248" text-anchor="middle" fill="#b8c5c0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">no1dinv1: paste</text>
     <text x="339" y="271" text-anchor="middle" fill="#93a39d" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="10">pre-fill only</text>
   </g>
 
@@ -101,7 +101,7 @@
     <!-- Module 4 -->
     <rect x="414" y="334" width="272" height="50" rx="6" fill="#132120" stroke="#1c2927" stroke-width="1"/>
     <text x="426" y="354" fill="#e6edea" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="600">Fail-Closed Verification Gates</text>
-    <text x="426" y="372" fill="#b8c5c0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11.5">4x4 check line · caps · miner share gate</text>
+    <text x="426" y="372" fill="#b8c5c0" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11.5">4x4 check line · caps · miner share warning</text>
   </g>
 
   <!-- ARROWS: Zone 2 -> Zone 3 -->

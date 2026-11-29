@@ -88,8 +88,8 @@ export function isSameOriginPath(url) {
   return true;
 }
 
-function isFinitePositive(val, maxVal) {
-  return typeof val === "number" && Number.isFinite(val) && val > 0 && val <= maxVal;
+function isFinitePositive(val, maxVal, minVal = MIN_POSITIVE_NUM) {
+  return typeof val === "number" && Number.isFinite(val) && val >= minVal && val <= maxVal;
 }
 
 /**
@@ -376,9 +376,17 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
   const ethUsd = hasEthPrice ? rawEthUsd : null;
   const hasNoidPrice = pricesVisible && rawNoidUsd !== null && !noidPriceExpired;
   const noidUsd = hasNoidPrice ? rawNoidUsd : null;
-  const hasPrices = hasEthPrice && hasNoidPrice;
-  const impliedNoidPerEth = hasPrices ? ethUsd / noidUsd : null;
-  const impliedEthPerNoid = hasPrices ? noidUsd / ethUsd : null;
+  const rawImpliedNoidPerEth = hasEthPrice && hasNoidPrice ? ethUsd / noidUsd : null;
+  const rawImpliedEthPerNoid = hasEthPrice && hasNoidPrice ? noidUsd / ethUsd : null;
+  const hasPrices =
+    hasEthPrice &&
+    hasNoidPrice &&
+    Number.isFinite(rawImpliedNoidPerEth) &&
+    rawImpliedNoidPerEth > 0 &&
+    Number.isFinite(rawImpliedEthPerNoid) &&
+    rawImpliedEthPerNoid > 0;
+  const impliedNoidPerEth = hasPrices ? rawImpliedNoidPerEth : null;
+  const impliedEthPerNoid = hasPrices ? rawImpliedEthPerNoid : null;
 
   let status = freshness;
   let statusLabel = "Reference only";

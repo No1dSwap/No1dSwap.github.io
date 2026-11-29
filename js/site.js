@@ -402,6 +402,7 @@ function initCopyButtons() {
  */
 function syncReleaseConstants() {
   const versionLabel = `v${PROTOCOL_CONSTANTS.version}`;
+  const releaseUrl = `https://github.com/${PROTOCOL_CONSTANTS.repo}/releases/tag/${versionLabel}`;
   const macFile = PROTOCOL_CONSTANTS.installers.macosArm64;
   const winFile = PROTOCOL_CONSTANTS.installers.windows;
   const commands = {
@@ -414,6 +415,12 @@ function syncReleaseConstants() {
 
   document.querySelectorAll("[data-release-version]").forEach((el) => {
     el.textContent = versionLabel;
+  });
+  document.querySelectorAll("a[data-release-link]").forEach((el) => {
+    el.setAttribute("href", releaseUrl);
+  });
+  document.querySelectorAll("[data-release-cta]").forEach((el) => {
+    el.textContent = `Open the ${versionLabel} release`;
   });
   document.querySelectorAll("[data-installer-mac]").forEach((el) => {
     el.textContent = macFile;

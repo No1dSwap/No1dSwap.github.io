@@ -62,6 +62,7 @@ export const NETWORK_SPECS = Object.freeze({
 const NOID_MICRO_RE = /^[1-9][0-9]{0,15}$/;
 const ETH_WEI_RE = /^[1-9][0-9]{0,30}$/;
 const ETH_ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
+const ZERO_ETH_ADDRESS = "0x0000000000000000000000000000000000000000";
 const BASE64URL_RE = /^[A-Za-z0-9_-]+$/;
 const DEC_NOID_RE = /^(0|[1-9][0-9]{0,9})(\.[0-9]{1,6})?$/;
 const DEC_ETH_RE = /^(0|[1-9][0-9]{0,12})(\.[0-9]{1,18})?$/;
@@ -895,6 +896,12 @@ export function parseInvitationJson(text, meta = {}) {
   if (bobNoidErr) return fail("VALUE", `Invalid Bob NOID address: ${bobNoidErr}.`, "bob_noid");
   const bobEthErr = ethAddressProblem(o.bob_eth);
   if (bobEthErr) return fail("VALUE", `Invalid Bob Ethereum address: ${bobEthErr}.`, "bob_eth");
+  if (o.bob_eth.toLowerCase() === ZERO_ETH_ADDRESS) {
+    return fail("VALUE", "Invalid Bob Ethereum address: zero address is not allowed.", "bob_eth");
+  }
+  if (o.bob_eth.toLowerCase() === o.contract.toLowerCase()) {
+    return fail("VALUE", "Invalid Bob Ethereum address: cannot be the HTLC contract address.", "bob_eth");
+  }
 
   if (!spec.allowedContractVersions.includes(o.contract_version)) {
     return fail(
@@ -1148,6 +1155,9 @@ export function buildInvitationJson(offer) {
   const bobEthErr = ethAddressProblem(bobEth);
   if (bobEthErr) return fail(`Bob's Ethereum address ${bobEthErr}.`, "bobEth");
 
+  if (bobEth.toLowerCase() === ZERO_ETH_ADDRESS) {
+    return fail("Bob's Ethereum address cannot be the zero address.", "bobEth");
+  }
   if (bobEth.toLowerCase() === contract.toLowerCase()) {
     return fail("Bob's Ethereum address cannot be the HTLC contract address.", "bobEth");
   }

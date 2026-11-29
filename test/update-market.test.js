@@ -226,7 +226,7 @@ test("happy path atomic write validates via parseMarketSnapshot with zero leftov
     assert.equal(parsed.sources.ethUsd, "CoinGecko + Kraken");
     assert.equal(parsed.noidUsd, 0.64);
     assert.equal(parsed.sources.noidUsd, "Noidium");
-    assert.equal(parsed.noidUsdVenue, "SafeTrade NOID/USDT");
+    assert.equal(parsed.noidUsdVenue, "SafeTrade NOID-USDT");
     assert.equal(parsed.noidVolume24hUsd, 15200);
     assert.equal(parsed.noidPriceTsUtc, "2026-11-26T13:55:00Z");
     assert.equal(parsed.noidPriceStale, false);
@@ -915,5 +915,84 @@ test("CLI entry supports --help and exits 0 cleanly on rate-limited file without
     const parsedOut = JSON.parse(stdout.trim());
     assert.deepEqual(parsedOut, { skipped: true, reason: "rate_limited" });
     assert.equal(await fs.readFile(outPath, "utf8"), freshPayload);
+  });
+});
+
+test("L-02: emitted noid_usd_venue omits '/' for 0.2.0 desktop marketref compatibility", () => {
+  // Desktop 0.2.0 marketref.js VENUE regex (forbids '/')
+  const DESKTOP_020_VENUE_RE = /^[A-Za-z0-9][A-Za-z0-9 .,()&'+-]{0,59}$/;
+  assert.equal(DEFAULT_NOID_VENUE, "SafeTrade NOID-USDT");
+  assert.match(DEFAULT_NOID_VENUE, DESKTOP_020_VENUE_RE);
+  for (const venue of Object.values(ALLOWED_NOID_VENUES)) {
+    assert.match(venue, DESKTOP_020_VENUE_RE, `venue ${venue} must satisfy 0.2.0 desktop regex`);
+    assert.equal(venue.includes("/"), false);
+  }
+
+  const ts = "2026-11-26T13:55:00Z";
+  assert.equal(
+    parseNoidiumOverview({
+      noid_usd: { price_usd: 0.64, ts, stale: false, volume_24h_usd: 15000, source: "SafeTrade", pair: "NOID/USDT" },
+    }).venue,
+    "SafeTrade NOID-USDT",
+  );
+  assert.equal(
+    parseNoidiumOverview({
+      noid_usd: { price_usd: 0.64, ts, stale: false, volume_24h_usd: 15000, source: "SafeTrade", pair: "NOID/USD" },
+    }).venue,
+    "SafeTrade NOID-USD",
+  );
+  assert.equal(
+    parseNoidiumOverview({
+      noid_usd: { price_usd: 0.64, ts, stale: false, volume_24h_usd: 15000, source: "SafeTrade", pair: "NOID-USDT" },
+    }).venue,
+    "SafeTrade NOID-USDT",
+  );
+});
+
+test("M-15: update-market enforces MIN_POSITIVE_NUM (1e-12) floor on all quotes", async () => {
+  const ts = "2026-11-26T13:55:00Z";
+  for (const tiny of [1e-305, 1e-13, Number.MIN_VALUE]) {
+    assert.equal(
+      parseNoidiumOverview({
+        noid_usd: { price_usd: tiny, ts, stale: false, volume_24h_usd: 15000, source: "SafeTrade", pair: "NOID/USDT" },
+      }),
+      null,
+    );
+    assert.equal(parseCoinGeckoEthUsd({ ethereum: { usd: tiny } }), null);
+    assert.equal(parseKrakenEthUsd({ error: [], result: { XETHZUSD: { c: [tiny, "1"] } } }), null);
+    assert.equal(crossCheckEthUsd(tiny, tiny).agreed, false);
+    assert.equal(crossCheckEthUsd(tiny, tiny).ethUsd, null);
+  }
+  // Sub-cent ETH/USD quotes that round to 0.00 at 2 decimals must not emit ethUsd: 0
+  assert.equal(crossCheckEthUsd(0.001, 0.001).agreed, false);
+  assert.equal(crossCheckEthUsd(0.001, 0.001).ethUsd, null);
+
+  // Full runUpdate with tiny Noidium price_usd: 1e-305 yields noid_usd: null (never Infinity implied rate)
+  await withTempDir(async (dir) => {
+    const outPath = path.join(dir, "market.json");
+    const res = await runUpdate({
+      outputPath: outPath,
+      fetchImpl: makeMockFetch(
+        defaultRoutes({
+          [ENDPOINTS.noidium]: () =>
+            makeJsonResponse({
+              noid_usd: {
+                price_usd: 1e-305,
+                ts,
+                stale: false,
+                volume_24h_usd: 15000,
+                source: "SafeTrade",
+                pair: "NOID/USDT",
+              },
+            }),
+        }),
+      ),
+      nowMs: BASE_NOW_MS,
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.payload.noid_usd, null);
+    assert.equal(res.snapshot.hasNoidPrice, false);
+    assert.equal(res.snapshot.hasPrices, false);
+    assert.equal(res.snapshot.impliedNoidPerEth, null);
   });
 });
