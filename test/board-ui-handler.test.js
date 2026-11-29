@@ -50,7 +50,7 @@ test("F-21 & L-LOW-10: no visible no1d-invite advertising, stale miner gates, or
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.doesNotMatch(html, /about hourly/i);
   assert.match(html, /every 10 minutes/i);
-  const releaseTagMatches = html.match(/releases\/tag\/v0\.2\.0/g) || [];
+  const releaseTagMatches = html.match(/releases\/tag\/v0\.2\.1/g) || [];
   const wiredLinks = html.match(/data-release-link/g) || [];
   assert.ok(releaseTagMatches.length >= 4);
   assert.equal(wiredLinks.length, releaseTagMatches.length);

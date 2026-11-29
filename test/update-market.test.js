@@ -729,7 +729,7 @@ test("NOID/USD: handles stale, low volume, unix-s/ms vs ISO ts, default venue, a
 test("Strict HTTP fetch wrapper: 10 s timeout, >1 MB cap, redirect error, HTTPS-only, plain User-Agent", async (t) => {
   assert.equal(FETCH_TIMEOUT_MS, 10_000);
   assert.equal(MAX_RESPONSE_BYTES, 1_048_576);
-  assert.equal(USER_AGENT, "no1d-swap-board/0.2.0");
+  assert.equal(USER_AGENT, "no1d-swap-board/0.2.1");
 
   // 1. Non-HTTPS rejection for public endpoints & insecure remote RPC rejection
   assert.throws(() => assertPublicHttpsUrl("http://noidium.com/api/v1/overview"), /non-HTTPS/i);

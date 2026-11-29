@@ -32,7 +32,7 @@ import {
   parseUtcIsoStrict,
 } from "../js/market-data.js";
 
-export const USER_AGENT = "no1d-swap-board/0.2.0";
+export const USER_AGENT = "no1d-swap-board/0.2.1";
 export const FETCH_TIMEOUT_MS = 10_000;
 export const MAX_RESPONSE_BYTES = MAX_MARKET_BYTES; // 1_048_576 (1 MB)
 export const RATE_LIMIT_MS = 10 * 60 * 1000; // 600_000 ms (10 minutes)
@@ -288,7 +288,7 @@ async function readBodyBytesBounded(response, maxBytes, signal) {
  * - 10 s AbortController timeout
  * - 1 MB streamed/counted response cap before JSON parsing
  * - `redirect: "error"` plus explicit 3xx rejection
- * - Plain `User-Agent` header (`no1d-swap-board/0.2.0`)
+ * - Plain `User-Agent` header (`no1d-swap-board/0.2.1`)
  */
 export async function fetchJsonStrict(
   url,
