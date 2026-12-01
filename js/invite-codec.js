@@ -21,7 +21,7 @@ export const CHECKSUM_BYTES = 4;
 export const MAX_JSON_DEPTH = 8;
 
 export const ERC20_HTLC_CODE_HASH =
-  "0xdc7dd41470603b2ae7ca1c8cc56f63a4315ef31568ef1b5e2ea4382aacfa1b38";
+  "0x65d500701bc70b5debdcf416e717145462120e62c6443ea13db47ed3a65a7804";
 
 export const KEYS = Object.freeze([
   "kind",
@@ -70,8 +70,7 @@ export const NETWORK_SPECS = Object.freeze({
     label: "Sepolia Testnet",
     chainId: 11155111,
     pinnedContract: "0x48Ce4D6cf3c175737532017e82B9261b51F8E5eF",
-    // TODO(sepolia-deploy): swap in real deployed Sepolia HTLCPoseidonERC20 address.
-    pinnedErc20Contract: "0x5E9011A00000000000000000000000000000E2C0",
+    pinnedErc20Contract: "0x429D59e032043dAf10f60D35a9f100E9519f75c0",
     allowedContractVersions: Object.freeze([1, 2]),
     maxNoidMicro: 20_000_000n,
     maxEthWei: 10_000_000_000_000_000n,
@@ -147,8 +146,7 @@ export const ASSET_SPECS = Object.freeze({
       decimals: 6,
       isErc20: true,
       inviteVersion: 2,
-      // TODO(sepolia-deploy): swap in real deployed Sepolia test USDT address.
-      token: "0x5E9011a000000000000000000000000000005D70",
+      token: "0x1adE36a1905c705CE492c4889c0509D4F2e64467",
       issuer: "Tether",
       pinnedContract: NETWORK_SPECS.sepolia.pinnedErc20Contract,
       codeHash: ERC20_HTLC_CODE_HASH,
