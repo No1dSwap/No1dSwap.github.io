@@ -26,6 +26,8 @@ export const MAX_USD_PRICE = 1e9;
 export const MAX_VOLUME_USD = 1e15;
 export const MAX_GAS_GWEI = 1e6;
 export const MAX_CALC_AMOUNT = 1e9;
+export const MAX_HISTORY_POINTS = 64;
+const MIN_VALID_EPOCH_S = Math.floor(Date.UTC(2020, 0, 1) / 1000);
 
 const MAINNET_MAX_NOID = Number(NETWORK_SPECS.mainnet.maxNoid); // 20000
 const MAINNET_MAX_ETH = Number(NETWORK_SPECS.mainnet.maxEth); // 1
@@ -151,9 +153,219 @@ function failSnapshot(error) {
     hasPrices: false,
     parano1d: null,
     ethGasGwei: null,
+    safetradeBook: null,
+    noidHistory7d: null,
     sources: null,
     error,
   };
+}
+
+function parseSimFill(rawSim) {
+  if (!isPlainObject(rawSim)) return null;
+  const target = rawSim.target_noid;
+  const filled = rawSim.filled_noid;
+  const fullFill = rawSim.full_fill;
+  if (typeof target !== "number" || !Number.isFinite(target) || target <= 0 || target > MAX_VOLUME_USD) {
+    return null;
+  }
+  if (
+    typeof filled !== "number" ||
+    !Number.isFinite(filled) ||
+    filled < 0 ||
+    filled > target + 1e-6
+  ) {
+    return null;
+  }
+  if (typeof fullFill !== "boolean") return null;
+  if (fullFill && (filled <= 0 || Math.abs(filled - target) > 0.01)) {
+    return null;
+  }
+
+  let avgPrice = null;
+  let slippagePct = null;
+  if (filled > 0) {
+    if (!isFinitePositive(rawSim.avg_price, MAX_USD_PRICE)) return null;
+    if (
+      typeof rawSim.slippage_pct !== "number" ||
+      !Number.isFinite(rawSim.slippage_pct) ||
+      rawSim.slippage_pct < -100 ||
+      rawSim.slippage_pct > 100000
+    ) {
+      return null;
+    }
+    avgPrice = rawSim.avg_price;
+    slippagePct = rawSim.slippage_pct;
+  } else {
+    if (rawSim.avg_price !== null || rawSim.slippage_pct !== null || fullFill) {
+      return null;
+    }
+  }
+
+  return Object.freeze({
+    targetNoid: target,
+    filledNoid: filled,
+    fullFill,
+    avgPrice,
+    slippagePct,
+  });
+}
+
+function parseSafeTradeBook(rawBook, now, snapshotIsStale, snapshotIsExpired) {
+  if (rawBook === undefined || rawBook === null || snapshotIsExpired) return null;
+  if (!isPlainObject(rawBook)) return null;
+
+  const ts = parseUtcWithinSkew(rawBook.ts, now);
+  if (!ts) return null;
+  const ageMs = Math.max(0, now - ts.ms);
+  if (ageMs > EXPIRE_AFTER_MS) return null;
+  if (typeof rawBook.stale !== "boolean") return null;
+
+  if (
+    !isFinitePositive(rawBook.best_bid, MAX_USD_PRICE) ||
+    !isFinitePositive(rawBook.best_ask, MAX_USD_PRICE) ||
+    !isFinitePositive(rawBook.mid, MAX_USD_PRICE) ||
+    rawBook.best_bid > rawBook.best_ask
+  ) {
+    return null;
+  }
+  if (
+    typeof rawBook.spread_pct !== "number" ||
+    !Number.isFinite(rawBook.spread_pct) ||
+    rawBook.spread_pct < 0 ||
+    rawBook.spread_pct > 10000
+  ) {
+    return null;
+  }
+  if (
+    !Number.isSafeInteger(rawBook.levels_bid) ||
+    rawBook.levels_bid < 1 ||
+    rawBook.levels_bid > 50 ||
+    !Number.isSafeInteger(rawBook.levels_ask) ||
+    rawBook.levels_ask < 1 ||
+    rawBook.levels_ask > 50
+  ) {
+    return null;
+  }
+  for (const key of ["bid_depth_noid", "bid_depth_usd", "ask_depth_noid", "ask_depth_usd"]) {
+    const val = rawBook[key];
+    if (typeof val !== "number" || !Number.isFinite(val) || val < 0 || val > MAX_VOLUME_USD) {
+      return null;
+    }
+  }
+
+  const simSell5000 = parseSimFill(rawBook.sim_sell_5000);
+  const simBuy5000 = parseSimFill(rawBook.sim_buy_5000);
+  const simSell20000 = parseSimFill(rawBook.sim_sell_20000);
+  const simBuy20000 = parseSimFill(rawBook.sim_buy_20000);
+  if (!simSell5000 || !simBuy5000 || !simSell20000 || !simBuy20000) {
+    return null;
+  }
+
+  return Object.freeze({
+    tsUtc: ts.iso,
+    ageMs,
+    isStale: Boolean(snapshotIsStale || rawBook.stale || ageMs > STALE_AFTER_MS),
+    bestBid: rawBook.best_bid,
+    bestAsk: rawBook.best_ask,
+    mid: rawBook.mid,
+    spreadPct: rawBook.spread_pct,
+    levelsBid: rawBook.levels_bid,
+    levelsAsk: rawBook.levels_ask,
+    bidDepthNoid: rawBook.bid_depth_noid,
+    bidDepthUsd: rawBook.bid_depth_usd,
+    askDepthNoid: rawBook.ask_depth_noid,
+    askDepthUsd: rawBook.ask_depth_usd,
+    simSell5000,
+    simBuy5000,
+    simSell20000,
+    simBuy20000,
+  });
+}
+
+function parseReorgsSummary(rawReorgs, now, snapshotIsExpired) {
+  if (rawReorgs === undefined || rawReorgs === null || snapshotIsExpired) return null;
+  if (!isPlainObject(rawReorgs)) return null;
+
+  const recentCount = rawReorgs.recent_count;
+  const maxDepth = rawReorgs.max_depth;
+  const orphanedTotal = rawReorgs.orphaned_total;
+  const topHeight = rawReorgs.top_height;
+
+  if (!Number.isSafeInteger(recentCount) || recentCount < 0 || recentCount > 50) return null;
+  if (!Number.isSafeInteger(maxDepth) || maxDepth < 0 || maxDepth > 1_000_000) return null;
+  if (!Number.isSafeInteger(orphanedTotal) || orphanedTotal < 0) return null;
+  if (!Number.isSafeInteger(topHeight) || topHeight < 1) return null;
+
+  if (recentCount === 0) {
+    if (maxDepth !== 0 || rawReorgs.span_blocks !== null || rawReorgs.last_reorg_at !== null) {
+      return null;
+    }
+    return Object.freeze({
+      recentCount: 0,
+      maxDepth: 0,
+      spanBlocks: null,
+      lastReorgAtUtc: null,
+      orphanedTotal,
+      topHeight,
+    });
+  }
+
+  if (maxDepth < 1) return null;
+  const spanBlocks = rawReorgs.span_blocks;
+  if (!Number.isSafeInteger(spanBlocks) || spanBlocks < 0 || spanBlocks > topHeight) return null;
+  const lastReorg = parseUtcWithinSkew(rawReorgs.last_reorg_at, now);
+  if (!lastReorg) return null;
+
+  return Object.freeze({
+    recentCount,
+    maxDepth,
+    spanBlocks,
+    lastReorgAtUtc: lastReorg.iso,
+    orphanedTotal,
+    topHeight,
+  });
+}
+
+function parseNoidHistory7d(rawHistory, now, snapshotIsExpired) {
+  if (rawHistory === undefined || rawHistory === null || snapshotIsExpired) return null;
+  if (!Array.isArray(rawHistory) || rawHistory.length < 2 || rawHistory.length > MAX_HISTORY_POINTS) {
+    return null;
+  }
+
+  const points = [];
+  let prevT = -1;
+  let minUsd = Infinity;
+  let maxUsd = -Infinity;
+  for (const entry of rawHistory) {
+    if (!Array.isArray(entry) || entry.length !== 2) return null;
+    const [t, price] = entry;
+    if (
+      !Number.isSafeInteger(t) ||
+      t < MIN_VALID_EPOCH_S ||
+      t >= 1e11 ||
+      t * 1000 > now + MAX_FUTURE_SKEW_MS ||
+      t <= prevT
+    ) {
+      return null;
+    }
+    if (!isFinitePositive(price, MAX_USD_PRICE)) return null;
+    prevT = t;
+    if (price < minUsd) minUsd = price;
+    if (price > maxUsd) maxUsd = price;
+    points.push(Object.freeze([t, price]));
+  }
+
+  const first = points[0][1];
+  const last = points[points.length - 1][1];
+  const change7dPct = ((last - first) / first) * 100;
+  if (!Number.isFinite(change7dPct)) return null;
+
+  return Object.freeze({
+    points: Object.freeze(points),
+    change7dPct,
+    minUsd,
+    maxUsd,
+  });
 }
 
 /**
@@ -401,6 +613,10 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
     statusLabel = "Sample data";
   }
 
+  const safetradeBook = parseSafeTradeBook(obj.safetrade_book, now, isStale, isExpired);
+  const parano1dReorgs = parseReorgsSummary(obj.parano1d.reorgs, now, isExpired);
+  const noidHistory7d = parseNoidHistory7d(obj.noid_history_7d, now, isExpired);
+
   return {
     ok: true,
     v: 1,
@@ -443,8 +659,11 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
       measuredAtUtc: measured ? measured.iso : null,
       measuredAtMs: measured ? measured.ms : null,
       measuredAtAgeMs,
+      reorgs: parano1dReorgs,
     }),
     ethGasGwei,
+    safetradeBook,
+    noidHistory7d,
   };
 }
 

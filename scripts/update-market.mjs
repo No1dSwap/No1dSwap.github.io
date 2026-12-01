@@ -54,7 +54,14 @@ export const ENDPOINTS = Object.freeze({
   kraken: "https://api.kraken.com/0/public/Ticker?pair=XETHZUSD",
   noidexplorer: "https://noidexplorer.org/api/premium/miners?range=4h",
   noidiumBlocks: "https://api.noidium.com/v1/blocks?limit=500",
+  noidiumBook: "https://api.noidium.com/v1/markets/safetrade/noidusdt/book?limit=50",
+  noidiumArchive: "https://api.noidium.com/v1/archive",
+  noidiumPrice7d: "https://api.noidium.com/v1/noid-price?days=7",
 });
+
+export const BOOK_MAX_LEVELS = 50;
+export const ARCHIVE_MAX_REORGS = 50;
+export const PRICE_HISTORY_MAX_POINTS = 48;
 
 export const MIN_WINDOW_BLOCKS_FOR_SHARE = 300;
 /** Window used when Noidium is the only reachable source (seconds). */
@@ -69,11 +76,18 @@ export const SHARE_SOURCES = Object.freeze({ both: "noidexplorer+noidium", noidi
 export const NOIDIUM_MAX_PAGES = 3;
 export const NOIDIUM_MAX_INVALID_RATIO = 0.05;
 const MINER_ADDRESS_RE = /^o1[02-9ac-hj-np-z]{20,100}$/;
+const NOIDIUM_API_HOST = "api.noidium.com";
+const NOIDIUM_API_KEY_RE = /^nk_(?:live|test)_[a-z0-9]{56}$/;
+const NOIDIUM_PARTNER_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 const MAX_USD_PRICE = 1e9;
 const MAX_VOLUME_USD = 1e15;
 const MAX_GAS_GWEI = 1e6;
 const MIN_VALID_EPOCH_MS = Date.UTC(2020, 0, 1);
+const MIN_VALID_EPOCH_S = Math.floor(MIN_VALID_EPOCH_MS / 1000);
+const BOOK_MAX_RAW_LEVELS = 500;
+const ARCHIVE_MAX_RAW_REORGS = 500;
+const PRICE_HISTORY_MAX_RAW_POINTS = 10_000;
 const TEXT_DECODER_FATAL = new TextDecoder("utf-8", { fatal: true });
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
@@ -90,6 +104,11 @@ function toUtcIso(ms) {
 function roundTo(value, decimals) {
   const factor = 10 ** decimals;
   return Math.round(value * factor) / factor;
+}
+
+function roundPrice(value) {
+  if (value >= 0.0001) return roundTo(value, 8);
+  return Number(value.toPrecision(6));
 }
 
 /**
@@ -283,6 +302,45 @@ async function readBodyBytesBounded(response, maxBytes, signal) {
 }
 
 /**
+ * Builds optional Noidium authentication or partner attribution headers
+ * strictly for `https://api.noidium.com` requests. Never attaches Noidium
+ * headers to any other host, ignores malformed values without logging them,
+ * and prefers `NOIDIUM_API_KEY` over `NOIDIUM_PARTNER_ID`.
+ * @param {unknown} url
+ * @param {Record<string, string|undefined>} [env=process.env]
+ * @returns {Record<string, string>}
+ */
+export function buildNoidiumHeaders(url, env = process.env) {
+  if (typeof url !== "string" || !url.trim() || !env || typeof env !== "object") {
+    return {};
+  }
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return {};
+  }
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.hostname.toLowerCase() !== NOIDIUM_API_HOST ||
+    (parsed.port !== "" && parsed.port !== "443") ||
+    parsed.username ||
+    parsed.password
+  ) {
+    return {};
+  }
+  const apiKey = typeof env.NOIDIUM_API_KEY === "string" ? env.NOIDIUM_API_KEY : "";
+  if (NOIDIUM_API_KEY_RE.test(apiKey)) {
+    return { Authorization: `Bearer ${apiKey}` };
+  }
+  const partnerId = typeof env.NOIDIUM_PARTNER_ID === "string" ? env.NOIDIUM_PARTNER_ID : "";
+  if (NOIDIUM_PARTNER_ID_RE.test(partnerId)) {
+    return { "X-Noidium-Partner": partnerId };
+  }
+  return {};
+}
+
+/**
  * Strict JSON HTTP fetch wrapper:
  * - Enforces HTTPS for public endpoints (or HTTPS / loopback HTTP for RPC)
  * - 10 s AbortController timeout
@@ -300,6 +358,7 @@ export async function fetchJsonStrict(
     method = "GET",
     headers = {},
     body = undefined,
+    env = process.env,
   } = {},
 ) {
   if (allowHttpLocal) {
@@ -320,6 +379,7 @@ export async function fetchJsonStrict(
   }
 
   try {
+    const noidiumHeaders = allowHttpLocal ? {} : buildNoidiumHeaders(url, env);
     const requestInit = {
       method,
       redirect: "error",
@@ -327,6 +387,7 @@ export async function fetchJsonStrict(
       headers: {
         "User-Agent": USER_AGENT,
         Accept: "application/json",
+        ...noidiumHeaders,
         ...headers,
       },
     };
@@ -435,6 +496,299 @@ export function parseNoidiumOverview(payload) {
     venue,
     source: "Noidium",
   };
+}
+
+function simulateOrderBookFill(levels, targetNoid, mid, side) {
+  let remaining = targetNoid;
+  let filledNoid = 0;
+  let totalUsd = 0;
+  for (const lvl of levels) {
+    if (remaining <= 0) break;
+    const take = Math.min(remaining, lvl.amount);
+    filledNoid += take;
+    totalUsd += take * lvl.price;
+    remaining -= take;
+  }
+  const fullFill = remaining <= 1e-9;
+  const effectiveFilled = fullFill ? targetNoid : filledNoid;
+  if (filledNoid <= 0 || !Number.isFinite(totalUsd) || !Number.isFinite(filledNoid)) {
+    return {
+      target_noid: targetNoid,
+      filled_noid: 0,
+      full_fill: false,
+      avg_price: null,
+      slippage_pct: null,
+    };
+  }
+  const avgPrice = totalUsd / filledNoid;
+  if (!Number.isFinite(avgPrice) || avgPrice < MIN_POSITIVE_NUM) {
+    return {
+      target_noid: targetNoid,
+      filled_noid: 0,
+      full_fill: false,
+      avg_price: null,
+      slippage_pct: null,
+    };
+  }
+  const rawSlip = side === "sell" ? ((mid - avgPrice) / mid) * 100 : ((avgPrice - mid) / mid) * 100;
+  const slipRounded = roundTo(rawSlip, 2);
+  return {
+    target_noid: targetNoid,
+    filled_noid: roundTo(effectiveFilled, 2),
+    full_fill: fullFill,
+    avg_price: roundPrice(avgPrice),
+    slippage_pct: Object.is(slipRounded, -0) ? 0 : slipRounded,
+  };
+}
+
+/**
+ * Parses `https://api.noidium.com/v1/markets/safetrade/noidusdt/book?limit=50`.
+ * Validates positive finite prices and amounts, sorts bids descending and asks
+ * ascending, caps to `BOOK_MAX_LEVELS` (50) per side, rejects crossed or
+ * malformed books, and computes top-50 liquidity plus 5,000 / 20,000 NOID
+ * simulated fill slippage versus mid price.
+ * @param {unknown} payload
+ */
+export function parseNoidiumBook(payload) {
+  if (!isPlainObject(payload)) return null;
+
+  const tsVal = normalizeUtcIso(payload.ts);
+  if (!tsVal) return null;
+  let effectiveTs = tsVal;
+  if (payload.source_ts !== undefined && payload.source_ts !== null) {
+    const sourceTsVal = normalizeUtcIso(payload.source_ts);
+    if (!sourceTsVal) return null;
+    effectiveTs = sourceTsVal;
+  }
+
+  if (payload.stale !== undefined && typeof payload.stale !== "boolean") {
+    return null;
+  }
+  const stale = payload.stale === true;
+
+  if (!Array.isArray(payload.bids) || !Array.isArray(payload.asks)) return null;
+  if (
+    payload.bids.length === 0 ||
+    payload.asks.length === 0 ||
+    payload.bids.length > BOOK_MAX_RAW_LEVELS ||
+    payload.asks.length > BOOK_MAX_RAW_LEVELS
+  ) {
+    return null;
+  }
+
+  const parseLevels = (rawLevels) => {
+    const out = [];
+    for (const entry of rawLevels) {
+      if (!isPlainObject(entry)) return null;
+      const { price, amount } = entry;
+      if (
+        typeof price !== "number" ||
+        !Number.isFinite(price) ||
+        price < MIN_POSITIVE_NUM ||
+        price > MAX_USD_PRICE
+      ) {
+        return null;
+      }
+      if (
+        typeof amount !== "number" ||
+        !Number.isFinite(amount) ||
+        amount <= 0 ||
+        amount > MAX_VOLUME_USD
+      ) {
+        return null;
+      }
+      out.push({ price, amount });
+    }
+    return out;
+  };
+
+  const parsedBids = parseLevels(payload.bids);
+  const parsedAsks = parseLevels(payload.asks);
+  if (!parsedBids || !parsedAsks) return null;
+
+  parsedBids.sort((a, b) => b.price - a.price);
+  parsedAsks.sort((a, b) => a.price - b.price);
+
+  const bids = parsedBids.slice(0, BOOK_MAX_LEVELS);
+  const asks = parsedAsks.slice(0, BOOK_MAX_LEVELS);
+
+  const bestBid = bids[0].price;
+  const bestAsk = asks[0].price;
+  if (bestBid > bestAsk) return null;
+
+  const mid = (bestBid + bestAsk) / 2;
+  if (!Number.isFinite(mid) || mid < MIN_POSITIVE_NUM) return null;
+  const spreadPct = ((bestAsk - bestBid) / mid) * 100;
+  if (!Number.isFinite(spreadPct) || spreadPct < 0) return null;
+
+  let bidDepthNoid = 0;
+  let bidDepthUsd = 0;
+  for (const lvl of bids) {
+    bidDepthNoid += lvl.amount;
+    bidDepthUsd += lvl.amount * lvl.price;
+  }
+  let askDepthNoid = 0;
+  let askDepthUsd = 0;
+  for (const lvl of asks) {
+    askDepthNoid += lvl.amount;
+    askDepthUsd += lvl.amount * lvl.price;
+  }
+  if (
+    !Number.isFinite(bidDepthNoid) ||
+    !Number.isFinite(bidDepthUsd) ||
+    !Number.isFinite(askDepthNoid) ||
+    !Number.isFinite(askDepthUsd) ||
+    bidDepthNoid > MAX_VOLUME_USD ||
+    bidDepthUsd > MAX_VOLUME_USD ||
+    askDepthNoid > MAX_VOLUME_USD ||
+    askDepthUsd > MAX_VOLUME_USD
+  ) {
+    return null;
+  }
+
+  return {
+    ts: effectiveTs,
+    stale,
+    best_bid: roundPrice(bestBid),
+    best_ask: roundPrice(bestAsk),
+    mid: roundPrice(mid),
+    spread_pct: roundTo(spreadPct, 4),
+    levels_bid: bids.length,
+    levels_ask: asks.length,
+    bid_depth_noid: roundTo(bidDepthNoid, 2),
+    bid_depth_usd: roundTo(bidDepthUsd, 2),
+    ask_depth_noid: roundTo(askDepthNoid, 2),
+    ask_depth_usd: roundTo(askDepthUsd, 2),
+    sim_sell_5000: simulateOrderBookFill(bids, 5000, mid, "sell"),
+    sim_buy_5000: simulateOrderBookFill(asks, 5000, mid, "buy"),
+    sim_sell_20000: simulateOrderBookFill(bids, 20000, mid, "sell"),
+    sim_buy_20000: simulateOrderBookFill(asks, 20000, mid, "buy"),
+  };
+}
+
+/**
+ * Parses `https://api.noidium.com/v1/archive` into a compact reorg summary.
+ * Caps observed reorg count at `ARCHIVE_MAX_REORGS` (50, newest first).
+ * @param {unknown} payload
+ */
+export function parseNoidiumArchive(payload) {
+  if (!isPlainObject(payload)) return null;
+  if (!Number.isSafeInteger(payload.top) || payload.top <= 0) return null;
+  if (!Number.isSafeInteger(payload.orphaned) || payload.orphaned < 0) return null;
+  if (!Array.isArray(payload.reorgs) || payload.reorgs.length > ARCHIVE_MAX_RAW_REORGS) {
+    return null;
+  }
+
+  const parsed = [];
+  for (const item of payload.reorgs) {
+    if (!isPlainObject(item)) return null;
+    if (!Number.isSafeInteger(item.depth) || item.depth <= 0 || item.depth > 1_000_000) {
+      return null;
+    }
+    if (
+      !Number.isSafeInteger(item.fork_height) ||
+      item.fork_height <= 0 ||
+      item.fork_height > payload.top
+    ) {
+      return null;
+    }
+    const atIso = normalizeUtcIso(item.at);
+    if (!atIso) return null;
+    const atMs = Date.parse(atIso);
+    if (!Number.isFinite(atMs)) return null;
+    parsed.push({
+      atIso,
+      atMs,
+      forkHeight: item.fork_height,
+      depth: item.depth,
+    });
+  }
+
+  if (parsed.length === 0) {
+    return {
+      recent_count: 0,
+      max_depth: 0,
+      span_blocks: null,
+      last_reorg_at: null,
+      orphaned_total: payload.orphaned,
+      top_height: payload.top,
+    };
+  }
+
+  parsed.sort((a, b) => b.atMs - a.atMs || b.forkHeight - a.forkHeight);
+  const recent = parsed.slice(0, ARCHIVE_MAX_REORGS);
+
+  let maxDepth = 0;
+  let minForkHeight = Infinity;
+  for (const entry of recent) {
+    if (entry.depth > maxDepth) maxDepth = entry.depth;
+    if (entry.forkHeight < minForkHeight) minForkHeight = entry.forkHeight;
+  }
+
+  return {
+    recent_count: recent.length,
+    max_depth: maxDepth,
+    span_blocks: payload.top - minForkHeight,
+    last_reorg_at: recent[0].atIso,
+    orphaned_total: payload.orphaned,
+    top_height: payload.top,
+  };
+}
+
+/**
+ * Parses `https://api.noidium.com/v1/noid-price?days=7` into a compact,
+ * strictly monotonic array of at most `PRICE_HISTORY_MAX_POINTS` (48)
+ * `[unix_seconds, price_usd]` pairs, preserving the exact first and last points.
+ * @param {unknown} payload
+ * @returns {Array<[number, number]>|null}
+ */
+export function parseNoidiumPriceHistory(payload) {
+  if (!isPlainObject(payload) || !Array.isArray(payload.history)) return null;
+  if (payload.history.length < 2 || payload.history.length > PRICE_HISTORY_MAX_RAW_POINTS) {
+    return null;
+  }
+
+  const parsed = [];
+  for (let i = 0; i < payload.history.length; i += 1) {
+    const item = payload.history[i];
+    if (!isPlainObject(item)) return null;
+    if (!Number.isSafeInteger(item.t) || item.t < MIN_VALID_EPOCH_S || item.t >= 1e11) {
+      return null;
+    }
+    const price = item.price_usd;
+    if (
+      typeof price !== "number" ||
+      !Number.isFinite(price) ||
+      price < MIN_POSITIVE_NUM ||
+      price > MAX_USD_PRICE
+    ) {
+      return null;
+    }
+    parsed.push({ t: item.t, price, idx: i });
+  }
+
+  parsed.sort((a, b) => a.t - b.t || a.idx - b.idx);
+  const deduped = [];
+  for (const entry of parsed) {
+    if (deduped.length > 0 && deduped[deduped.length - 1].t === entry.t) {
+      deduped[deduped.length - 1] = entry;
+    } else {
+      deduped.push(entry);
+    }
+  }
+  if (deduped.length < 2) return null;
+
+  if (deduped.length <= PRICE_HISTORY_MAX_POINTS) {
+    return deduped.map((entry) => [entry.t, roundPrice(entry.price)]);
+  }
+
+  const out = [];
+  const lastIdx = deduped.length - 1;
+  for (let i = 0; i < PRICE_HISTORY_MAX_POINTS; i += 1) {
+    const idx = Math.round((i * lastIdx) / (PRICE_HISTORY_MAX_POINTS - 1));
+    out.push([deduped[idx].t, roundPrice(deduped[idx].price)]);
+  }
+  return out;
 }
 
 /**
@@ -855,6 +1209,7 @@ async function writeFileAtomic(targetPath, content) {
  * @param {number} [options.timeoutMs=FETCH_TIMEOUT_MS] - Per-request timeout ms.
  * @param {number} [options.maxBytes=MAX_RESPONSE_BYTES] - Per-response byte cap.
  * @param {object} [options.endpoints=ENDPOINTS] - Endpoint URL map (must be HTTPS).
+ * @param {Record<string, string|undefined>} [options.env=process.env] - Environment map for optional Noidium auth/partner headers.
  */
 export async function runUpdate({
   outputPath,
@@ -865,6 +1220,7 @@ export async function runUpdate({
   timeoutMs = FETCH_TIMEOUT_MS,
   maxBytes = MAX_RESPONSE_BYTES,
   endpoints = ENDPOINTS,
+  env = process.env,
 } = {}) {
   if (typeof outputPath !== "string" || !outputPath.trim()) {
     return { ok: false, skipped: false, reason: "invalid_output_path", error: "outputPath is required." };
@@ -878,15 +1234,20 @@ export async function runUpdate({
     return { ok: true, skipped: true, reason: "rate_limited", outputPath };
   }
 
-  const fetchOpts = { fetchImpl, timeoutMs, maxBytes, allowHttpLocal: false };
+  const fetchOpts = { fetchImpl, timeoutMs, maxBytes, allowHttpLocal: false, env };
 
   // 2. Fetch public sources concurrently; individual failures are isolated and fail closed.
-  const [noidiumRes, cgRes, krakenRes, explorerRes] = await Promise.allSettled([
-    fetchJsonStrict(endpoints.noidium, fetchOpts),
-    fetchJsonStrict(endpoints.coingecko, fetchOpts),
-    fetchJsonStrict(endpoints.kraken, fetchOpts),
-    fetchJsonStrict(endpoints.noidexplorer, fetchOpts),
-  ]);
+  //    Order book, archive reorg metrics, and 7-day price history are strictly best-effort.
+  const [noidiumRes, cgRes, krakenRes, explorerRes, bookRes, archiveRes, price7dRes] =
+    await Promise.allSettled([
+      fetchJsonStrict(endpoints.noidium, fetchOpts),
+      fetchJsonStrict(endpoints.coingecko, fetchOpts),
+      fetchJsonStrict(endpoints.kraken, fetchOpts),
+      fetchJsonStrict(endpoints.noidexplorer, fetchOpts),
+      endpoints.noidiumBook ? fetchJsonStrict(endpoints.noidiumBook, fetchOpts) : Promise.resolve(null),
+      endpoints.noidiumArchive ? fetchJsonStrict(endpoints.noidiumArchive, fetchOpts) : Promise.resolve(null),
+      endpoints.noidiumPrice7d ? fetchJsonStrict(endpoints.noidiumPrice7d, fetchOpts) : Promise.resolve(null),
+    ]);
 
   let noidResult = noidiumRes.status === "fulfilled" ? parseNoidiumOverview(noidiumRes.value) : null;
   if (noidResult && Date.parse(noidResult.ts) > now + MAX_FUTURE_SKEW_MS) {
@@ -898,6 +1259,30 @@ export async function runUpdate({
 
   const explorerResult =
     explorerRes.status === "fulfilled" ? parseNoidExplorerMiners(explorerRes.value, now) : null;
+
+  let bookResult = bookRes.status === "fulfilled" ? parseNoidiumBook(bookRes.value) : null;
+  if (bookResult && Date.parse(bookResult.ts) > now + MAX_FUTURE_SKEW_MS) {
+    bookResult = null;
+  }
+
+  let archiveResult = archiveRes.status === "fulfilled" ? parseNoidiumArchive(archiveRes.value) : null;
+  if (
+    archiveResult &&
+    archiveResult.last_reorg_at !== null &&
+    Date.parse(archiveResult.last_reorg_at) > now + MAX_FUTURE_SKEW_MS
+  ) {
+    archiveResult = null;
+  }
+
+  let historyResult =
+    price7dRes.status === "fulfilled" ? parseNoidiumPriceHistory(price7dRes.value) : null;
+  if (
+    historyResult &&
+    historyResult.length > 0 &&
+    historyResult[historyResult.length - 1][0] * 1000 > now + MAX_FUTURE_SKEW_MS
+  ) {
+    historyResult = null;
+  }
 
   // 3. Parano1d producer-share cross-check against a second public indexer (Noidium).
   let noidiumWindow = null;
@@ -981,8 +1366,11 @@ export async function runUpdate({
       window_blocks: producerResult.windowBlocks,
       measured_at: producerResult.measuredAt,
       share_source: producerResult.source,
+      reorgs: archiveResult,
     },
     eth_gas_gwei: ethGasGwei,
+    safetrade_book: bookResult,
+    noid_history_7d: historyResult,
   };
 
   // 6. Total failure check: if all core data failed, leave existing market.json untouched.
