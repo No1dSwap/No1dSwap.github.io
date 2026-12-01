@@ -1056,3 +1056,62 @@ test("v: 2 fail-closed rejections: unknown keys, eth_wei, non-allowlisted/wrong-
   assert.equal(rMainV2Ver.ok, false);
   assert.equal(rMainV2Ver.code, "VERSION");
 });
+
+test("A3-#5b: buildInvitationJson and encodeInvite fail closed on undeployed mainnet ERC-20 even with custom contract", () => {
+  const customContract = "0x1111111111111111111111111111111111111111";
+
+  for (const [network, asset] of [
+    ["mainnet", "USDT"],
+    ["mainnet", "USDC"],
+    ["production", "USDT"],
+    ["production", "USDC"],
+  ]) {
+    const offer = {
+      network,
+      asset,
+      contract: customContract,
+      noidAmount: "100",
+      tokenAmount: "64",
+      bobNoid: SAMPLE_NOID,
+      bobEth: SAMPLE_ETH,
+    };
+
+    const built = buildInvitationJson(offer);
+    assert.equal(built.ok, false, `buildInvitationJson must fail closed for ${network} ${asset}`);
+    assert.equal(built.field, "contract");
+    assert.match(built.error, /ERC-20 mainnet HTLC not yet deployed/i);
+    assert.match(built.error, /not yet deployed/i);
+
+    const enc = encodeInvite(offer);
+    assert.equal(enc.ok, false, `encodeInvite must fail closed for ${network} ${asset}`);
+    assert.equal(enc.field, "contract");
+    assert.match(enc.error, /ERC-20 mainnet HTLC not yet deployed/i);
+    assert.match(enc.error, /not yet deployed/i);
+  }
+
+  // Sepolia USDT/USDC (pinned ERC-20 HTLC) and mainnet native ETH v: 1 remain unaffected
+  for (const asset of ["USDT", "USDC"]) {
+    const sep = encodeInvite({
+      network: "sepolia",
+      asset,
+      noidAmount: "10",
+      tokenAmount: "5",
+      bobNoid: SAMPLE_NOID,
+      bobEth: SAMPLE_ETH,
+    });
+    assert.equal(sep.ok, true, `Sepolia ${asset} encodeInvite must succeed`);
+    assert.equal(sep.contractPinned, true);
+    assert.equal(sep.raw.v, 2);
+  }
+
+  const mainEth = encodeInvite({
+    network: "mainnet",
+    noidAmount: "100",
+    ethAmount: "0.02",
+    bobNoid: SAMPLE_NOID,
+    bobEth: SAMPLE_ETH,
+  });
+  assert.equal(mainEth.ok, true);
+  assert.equal(mainEth.contractPinned, true);
+  assert.equal(mainEth.raw.v, 1);
+});

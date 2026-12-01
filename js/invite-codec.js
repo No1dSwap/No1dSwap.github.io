@@ -1489,13 +1489,18 @@ export function buildInvitationJson(offer) {
   }
 
   // Contract address (defaults to pinned contract for the chosen network & asset)
-  const rawContract = typeof offer.contract === "string" ? offer.contract.trim() : "";
-  const contract = rawContract || assetSpec.pinnedContract;
-  if (!contract) {
+  // Fail closed whenever an ERC-20 network has no deployed/pinned HTLC contract,
+  // even if a custom offer.contract was passed programmatically (desktop parity).
+  if (isErc20 && !assetSpec.pinnedContract) {
     return fail(
       `ERC-20 ${network} HTLC not yet deployed; no pinned contract address is available.`,
       "contract",
     );
+  }
+  const rawContract = typeof offer.contract === "string" ? offer.contract.trim() : "";
+  const contract = rawContract || assetSpec.pinnedContract;
+  if (!contract) {
+    return fail("Contract address is required.", "contract");
   }
   const contractErr = ethAddressProblem(contract);
   if (contractErr) return fail(`Contract address ${contractErr}.`, "contract");
