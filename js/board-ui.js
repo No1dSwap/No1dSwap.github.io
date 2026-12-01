@@ -1602,7 +1602,10 @@ export function mountBoardWidgets(options = {}) {
             emptyMsg =
               "Live Nostr offers are unavailable because the snapshot is older than 6 h (expired). Refresh offers or paste a mainnet code into the Inspector below.";
           } else if (state.pairFilter === "USDT" || state.pairFilter === "USDC") {
-            emptyMsg = `No active mainnet NOID / ${state.pairFilter} offers are currently listed (mainnet ERC-20 HTLC is not yet deployed; built-in samples are Sepolia-only).`;
+            const pinned = ASSET_SPECS.mainnet[state.pairFilter]?.pinnedContract;
+            emptyMsg = pinned
+              ? `No active mainnet NOID / ${state.pairFilter} offers are currently listed (built-in samples are Sepolia-only). Paste a mainnet code into the Inspector below to check its format.`
+              : `No active mainnet NOID / ${state.pairFilter} offers are currently listed (mainnet ERC-20 HTLC is not yet deployed; built-in samples are Sepolia-only).`;
           } else {
             emptyMsg =
               "No active mainnet Nostr offers are currently listed (built-in samples are Sepolia-only). Paste a mainnet code into the Inspector below to check its format.";

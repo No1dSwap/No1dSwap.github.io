@@ -780,13 +780,33 @@ test("DOM-free security audit: zero HTML-string sinks in JS, resolveOfferForDisp
   }
 });
 
-test("parseOffersSnapshot defense-in-depth for ERC-20 v: 2: keeps pinned Sepolia USDT/USDC and drops undeployed mainnet / hostile v: 2 entries", () => {
+test("parseOffersSnapshot defense-in-depth for ERC-20 v: 2: keeps pinned Mainnet & Sepolia USDT/USDC and drops unpinned/wrong-contract/hostile v: 2 entries", () => {
   const encodeRaw = (obj) => {
     const payload = Buffer.from(JSON.stringify(obj), "utf8");
     const csum = Buffer.from(sha256(payload).subarray(0, 4));
     return `no1dinv1:${Buffer.concat([payload, csum]).toString("base64url")}`;
   };
 
+  const PINNED_MAINNET_ERC20 = "0x921f6A054D99cAf681D74Ca1508476B914F98507";
+  assert.equal(ASSET_SPECS.mainnet.USDT.pinnedContract, PINNED_MAINNET_ERC20);
+  assert.equal(ASSET_SPECS.mainnet.USDC.pinnedContract, PINNED_MAINNET_ERC20);
+
+  const mainUsdtPinned = encodeInvite({
+    network: "mainnet",
+    asset: "USDT",
+    noidAmount: "100",
+    tokenAmount: "64",
+    bobNoid: makeTestNoidAddr(59),
+    bobEth: makeTestEthAddr(59),
+  }).canonicalCode;
+  const mainUsdcPinned = encodeInvite({
+    network: "mainnet",
+    asset: "USDC",
+    noidAmount: "20000",
+    tokenAmount: "2500",
+    bobNoid: makeTestNoidAddr(60),
+    bobEth: makeTestEthAddr(60),
+  }).canonicalCode;
   const sepUsdtCode = encodeInvite({
     network: "sepolia",
     asset: "USDT",
@@ -816,6 +836,59 @@ test("parseOffersSnapshot defense-in-depth for ERC-20 v: 2: keeps pinned Sepolia
     token_amount: "64000000",
     bob_noid: makeTestNoidAddr(63),
     bob_eth: makeTestEthAddr(63),
+  });
+  const mainUsdtNativeHtlc = encodeRaw({
+    kind: "no1d-swap-invitation",
+    v: 2,
+    network: "mainnet",
+    asset: "USDT",
+    token: ASSET_SPECS.mainnet.USDT.token,
+    contract: NETWORK_SPECS.mainnet.pinnedContract, // native ETH HTLC 0x4e364c...
+    contract_version: 1,
+    noid_micronoid: "100000000",
+    token_amount: "64000000",
+    bob_noid: makeTestNoidAddr(67),
+    bob_eth: makeTestEthAddr(67),
+  });
+  const mainUsdcSepoliaHtlc = encodeRaw({
+    kind: "no1d-swap-invitation",
+    v: 2,
+    network: "mainnet",
+    asset: "USDC",
+    token: ASSET_SPECS.mainnet.USDC.token,
+    contract: ASSET_SPECS.sepolia.USDC.pinnedContract, // Sepolia ERC-20 HTLC 0xDD5e29...
+    contract_version: 1,
+    noid_micronoid: "100000000",
+    token_amount: "64000000",
+    bob_noid: makeTestNoidAddr(68),
+    bob_eth: makeTestEthAddr(68),
+  });
+  const mainUsdtOverCap = encodeRaw({
+    kind: "no1d-swap-invitation",
+    v: 2,
+    network: "mainnet",
+    asset: "USDT",
+    token: ASSET_SPECS.mainnet.USDT.token,
+    contract: PINNED_MAINNET_ERC20,
+    contract_version: 1,
+    noid_micronoid: "100000000",
+    token_amount: "2500000001", // > 2,500 USDT
+    bob_noid: makeTestNoidAddr(69),
+    bob_eth: makeTestEthAddr(69),
+  });
+  const mainUsdtWithEthWei = encodeRaw({
+    kind: "no1d-swap-invitation",
+    v: 2,
+    network: "mainnet",
+    asset: "USDT",
+    token: ASSET_SPECS.mainnet.USDT.token,
+    contract: PINNED_MAINNET_ERC20,
+    contract_version: 1,
+    noid_micronoid: "100000000",
+    token_amount: "64000000",
+    eth_wei: "1000000000000000",
+    bob_noid: makeTestNoidAddr(70),
+    bob_eth: makeTestEthAddr(70),
   });
   const overCapSepUsdt = encodeRaw({
     kind: "no1d-swap-invitation",
@@ -860,20 +933,29 @@ test("parseOffersSnapshot defense-in-depth for ERC-20 v: 2: keeps pinned Sepolia
   const snap = parseOffersSnapshot(
     makeRawSnapshot({
       offers: [
-        makeRawOffer({ event_id: makePowEventId("1"), d: "a".repeat(32), pubkey: "1".repeat(64), code: sepUsdtCode }),
-        makeRawOffer({ event_id: makePowEventId("2"), d: "b".repeat(32), pubkey: "2".repeat(64), code: sepUsdcCode }),
-        makeRawOffer({ event_id: makePowEventId("3"), d: "c".repeat(32), pubkey: "3".repeat(64), code: mainUsdtUnpinned }),
-        makeRawOffer({ event_id: makePowEventId("4"), d: "d".repeat(32), pubkey: "4".repeat(64), code: overCapSepUsdt }),
-        makeRawOffer({ event_id: makePowEventId("5"), d: "e".repeat(32), pubkey: "5".repeat(64), code: badTokenSepUsdt }),
-        makeRawOffer({ event_id: makePowEventId("6"), d: "f".repeat(32), pubkey: "6".repeat(64), code: bobEqToken }),
+        makeRawOffer({ event_id: makePowEventId("1"), d: "01".repeat(16), pubkey: "01".repeat(32), code: mainUsdtPinned }),
+        makeRawOffer({ event_id: makePowEventId("2"), d: "02".repeat(16), pubkey: "02".repeat(32), code: mainUsdcPinned }),
+        makeRawOffer({ event_id: makePowEventId("3"), d: "a".repeat(32), pubkey: "1".repeat(64), code: sepUsdtCode }),
+        makeRawOffer({ event_id: makePowEventId("4"), d: "b".repeat(32), pubkey: "2".repeat(64), code: sepUsdcCode }),
+        makeRawOffer({ event_id: makePowEventId("5"), d: "c".repeat(32), pubkey: "3".repeat(64), code: mainUsdtUnpinned }),
+        makeRawOffer({ event_id: makePowEventId("6"), d: "d".repeat(32), pubkey: "4".repeat(64), code: mainUsdtNativeHtlc }),
+        makeRawOffer({ event_id: makePowEventId("7"), d: "e".repeat(32), pubkey: "5".repeat(64), code: mainUsdcSepoliaHtlc }),
+        makeRawOffer({ event_id: makePowEventId("8"), d: "f".repeat(32), pubkey: "6".repeat(64), code: mainUsdtOverCap }),
+        makeRawOffer({ event_id: makePowEventId("9"), d: "10".repeat(16), pubkey: "7".repeat(64), code: mainUsdtWithEthWei }),
+        makeRawOffer({ event_id: makePowEventId("a"), d: "11".repeat(16), pubkey: "8".repeat(64), code: overCapSepUsdt }),
+        makeRawOffer({ event_id: makePowEventId("b"), d: "12".repeat(16), pubkey: "9".repeat(64), code: badTokenSepUsdt }),
+        makeRawOffer({ event_id: makePowEventId("c"), d: "13".repeat(16), pubkey: "a".repeat(64), code: bobEqToken }),
       ],
     }),
     BASE_NOW_MS,
   );
 
   assert.equal(snap.ok, true);
-  assert.equal(snap.offers.length, 2);
-  assert.equal(snap.droppedCount, 4);
-  const assets = snap.offers.map((o) => o.decoded.fields.asset).sort();
-  assert.deepEqual(assets, ["USDC", "USDT"]);
+  assert.equal(snap.offers.length, 4);
+  assert.equal(snap.droppedCount, 8);
+  const pairNets = snap.offers.map((o) => `${o.decoded.fields.network}:${o.decoded.fields.asset}`).sort();
+  assert.deepEqual(pairNets, ["mainnet:USDC", "mainnet:USDT", "sepolia:USDC", "sepolia:USDT"]);
+  for (const o of snap.offers.filter((x) => x.decoded.fields.network === "mainnet")) {
+    assert.equal(o.decoded.fields.contract, PINNED_MAINNET_ERC20);
+  }
 });

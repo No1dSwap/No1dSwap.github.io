@@ -134,7 +134,9 @@ export const PROTOCOL_CONSTANTS = Object.freeze({
     codeHash: ERC20_HTLC_CODE_HASH,
     minAppVersion: "0.3.0",
     mainnet: Object.freeze({
-      contract: ASSET_SPECS.mainnet.USDT.pinnedContract, // null until mainnet deployment is pinned
+      contract: ASSET_SPECS.mainnet.USDT.pinnedContract,
+      deployedDateUtc: "2026-12-01",
+      deployedBlock: 26537894,
       maxUsdt: ASSET_SPECS.mainnet.USDT.maxAmount,
       maxUsdc: ASSET_SPECS.mainnet.USDC.maxAmount,
       tokens: Object.freeze({

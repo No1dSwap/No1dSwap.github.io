@@ -64,7 +64,7 @@
         <h1 class="hero-title" id="hero-heading">Bridge-free NOID ↔ ETH, USDT &amp; USDC atomic swaps directly between two people.</h1>
 
         <p class="hero-sub">
-          A contract on Parano1d and an immutable contract on Ethereum hold the funds. Either both people get what they agreed on, or both get their own funds back after a deadline. No bridge, no wrapped token, no custodian, and no HTLC admin key. Release <span data-release-version>v0.2.1</span> settles <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span>; <strong>v0.3.0</strong> adds <span class="c-noid">NOID</span> ↔ <span class="c-usdt">USDT</span> and <span class="c-noid">NOID</span> ↔ <span class="c-usdc">USDC</span> ERC-20 swaps (mainnet ERC-20 stays fail-closed until its contract is deployed and pinned). Built for two people who have a reason to trust each other, and for small amounts.
+          A contract on Parano1d and an immutable contract on Ethereum hold the funds. Either both people get what they agreed on, or both get their own funds back after a deadline. No bridge, no wrapped token, no custodian, and no HTLC admin key. Release <span data-release-version>v0.2.1</span> settles <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span>; <strong>v0.3.0+</strong> adds <span class="c-noid">NOID</span> ↔ <span class="c-usdt">USDT</span> and <span class="c-noid">NOID</span> ↔ <span class="c-usdc">USDC</span> ERC-20 swaps (<code>HTLCPoseidonERC20</code> is deployed and pinned on Ethereum Mainnet; current signed download stays <span data-release-version>v0.2.1</span> until signed <code>v0.3.0</code> installers ship). Built for two people who have a reason to trust each other, and for small amounts.
         </p>
 
         <div class="trust-callout" role="note" aria-label="Trust boundary">
@@ -83,7 +83,7 @@
         <ul class="hero-facts" aria-label="Protocol facts at a glance">
           <li class="hero-fact">
             <span class="hero-fact-val"><span class="c-noid">20,000 NOID</span> / <span class="c-eth">1 ETH</span></span>
-            <span class="hero-fact-label">Mainnet cap · <span class="c-usdt">2,500 USDT</span> / <span class="c-usdc">2,500 USDC</span> (v0.3.0+, fail-closed until deployed)</span>
+            <span class="hero-fact-label">Mainnet cap · <span class="c-usdt">2,500 USDT</span> / <span class="c-usdc">2,500 USDC</span> (pinned on Mainnet · desktop v0.3.0+)</span>
           </li>
           <li class="hero-fact">
             <span class="hero-fact-val">~50 min</span>
@@ -393,7 +393,7 @@
                     <tr>
                       <td>
                         <span class="badge badge-mainnet">Mainnet</span>
-                        <div class="dim">Chain 1 · ETH v1 only</div>
+                        <div class="dim">Chain 1 · contract v1</div>
                       </td>
                       <td class="num c-noid">20,000 NOID</td>
                       <td class="num">
@@ -427,7 +427,7 @@
                 *Parano1d has no test network: the NOID is real money in every swap, including on Sepolia. Usual happy-path time is about <strong>50 minutes</strong> (most of it waiting for finality). Bob's post-reveal claim window is ≥ 75 min on mainnet (≥ 5 min on Sepolia).
               </p>
               <p class="form-hint">
-                †Mainnet <code>NOID ↔ USDT</code> and <code>NOID ↔ USDC</code> caps (up to <strong>2,500 USDT</strong> or <strong>2,500 USDC</strong> per swap) apply in <strong>v0.3.0+</strong> only once mainnet <code>HTLCPoseidonERC20</code> is deployed and pinned; until then, mainnet ERC-20 swaps fail closed on both this website and the desktop program.
+                †Mainnet <code>HTLCPoseidonERC20</code> is deployed and pinned on Ethereum Mainnet (up to <strong>2,500 USDT</strong> or <strong>2,500 USDC</strong> per swap); ERC-20 swaps require desktop <strong>v0.3.0+</strong> (current signed download stays <span data-release-version>v0.2.1</span> until signed <code>v0.3.0</code> installers ship).
               </p>
             </div>
           </div>
@@ -493,19 +493,33 @@
               </p>
             </article>
 
-            <article class="contract-box" aria-label="Pinned Ethereum HTLCPoseidonERC20 contract and canonical token pins">
+            <article class="contract-box" aria-label="Pinned Ethereum mainnet HTLCPoseidonERC20 contract and canonical token pins">
               <div class="contract-row">
-                <span class="chip chip-due">HTLCPoseidonERC20 · USDT &amp; USDC</span>
-                <span class="badge badge-due">Not yet deployed — fail-closed</span>
+                <span class="chip chip-safe">HTLCPoseidonERC20 · USDT &amp; USDC</span>
+                <span class="badge badge-mainnet">Mainnet · Sourcify exact match</span>
               </div>
 
               <div class="contract-row">
-                <span class="dim">Mainnet <code>HTLCPoseidonERC20</code> (<code>v0.3.0+</code>)</span>
-                <strong class="c-due">Not yet deployed — fail-closed</strong>
+                <span class="dim">Mainnet address (<code>v0.3.0+</code>)</span>
+                <button
+                  type="button"
+                  class="btn btn-copy"
+                  data-copy-text="0x921f6A054D99cAf681D74Ca1508476B914F98507"
+                  data-copy-label="HTLCPoseidonERC20 mainnet address"
+                >Copy address</button>
               </div>
-              <p class="form-hint">
-                Mainnet ERC-20 invitations are refused fail-closed on both this website and the desktop app until a mainnet contract is deployed, verified against source, and pinned.
-              </p>
+              <code class="contract-val">0x921f6A054D99cAf681D74Ca1508476B914F98507</code>
+
+              <div class="contract-row">
+                <span class="dim">Pinned bytecode hash (compiled into <code>swap-cli</code>)</span>
+                <button
+                  type="button"
+                  class="btn btn-copy"
+                  data-copy-text="0xb9237752a1eaca85e0d07a24d9861a63522b74aceb0211268123de1f840dd624"
+                  data-copy-label="HTLCPoseidonERC20 pinned code hash"
+                >Copy hash</button>
+              </div>
+              <code class="contract-val">0xb9237752a1eaca85e0d07a24d9861a63522b74aceb0211268123de1f840dd624</code>
 
               <div class="contract-tokens" aria-label="Canonical Ethereum mainnet token pins">
                 <div class="contract-row">
@@ -532,7 +546,11 @@
               </div>
 
               <p class="form-hint">
-                <strong>Runtime code hash check:</strong> both the desktop program (<code>swap-cli/src/params.rs</code>) and this website (<code>js/invite-codec.js</code>, <code>ERC20_HTLC_CODE_HASH</code>) verify <code>HTLCPoseidonERC20</code> by its exact pinned runtime <code>keccak256</code> code hash—never by address alone. Source: <code>eth/contracts/HTLCPoseidonERC20.sol</code>. Immutable, 0% fee—no owner, no admin key, no pause, no upgrade on the HTLC itself.
+                Deployed 2026-12-01 UTC (block 26,537,894) from a single-use key. Source: <code>eth/contracts/HTLCPoseidonERC20.sol</code>. Immutable, 0% fee—no owner, no admin key, no pause, no upgrade on the HTLC itself.
+              </p>
+
+              <p class="form-hint">
+                <strong>Runtime code hash check:</strong> both the desktop program (<code>swap-cli/src/params.rs</code>) and this website (<code>js/invite-codec.js</code>, <code>ERC20_HTLC_CODE_HASH</code>) verify <code>HTLCPoseidonERC20</code> by its exact pinned runtime <code>keccak256</code> code hash—never by address alone.
               </p>
             </article>
           </div>

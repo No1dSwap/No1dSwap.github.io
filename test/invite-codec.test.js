@@ -592,7 +592,12 @@ test("PROTOCOL_CONSTANTS and Sepolia-only DEMO_OFFERS satisfy all security & acc
   assert.equal(serializedConstants.includes("mevblocker"), false);
 
   assert.equal(PROTOCOL_CONSTANTS.erc20.codeHash, ERC20_HTLC_CODE_HASH);
-  assert.equal(PROTOCOL_CONSTANTS.erc20.mainnet.contract, null);
+  assert.equal(
+    PROTOCOL_CONSTANTS.erc20.mainnet.contract,
+    "0x921f6A054D99cAf681D74Ca1508476B914F98507",
+  );
+  assert.equal(PROTOCOL_CONSTANTS.erc20.mainnet.deployedDateUtc, "2026-12-01");
+  assert.equal(PROTOCOL_CONSTANTS.erc20.mainnet.deployedBlock, 26537894);
   assert.equal(PROTOCOL_CONSTANTS.erc20.mainnet.maxUsdt, "2500");
   assert.equal(PROTOCOL_CONSTANTS.erc20.mainnet.maxUsdc, "2500");
   assert.equal(PROTOCOL_CONSTANTS.erc20.sepolia.maxUsdt, "25");
@@ -715,17 +720,18 @@ test("v: 2 ERC-20 (USDT + USDC) round-trip, canonicalCode invariance, normalized
   assert.equal(ASSET_SPECS.mainnet.USDC.token, "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48");
   assert.equal(ASSET_SPECS.sepolia.USDT.token, "0x1adE36a1905c705CE492c4889c0509D4F2e64467");
   assert.equal(ASSET_SPECS.sepolia.USDC.token, "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238");
-  assert.equal(ASSET_SPECS.mainnet.USDT.pinnedContract, null);
-  assert.equal(ASSET_SPECS.mainnet.USDC.pinnedContract, null);
+  assert.equal(ASSET_SPECS.mainnet.USDT.pinnedContract, "0x921f6A054D99cAf681D74Ca1508476B914F98507");
+  assert.equal(ASSET_SPECS.mainnet.USDC.pinnedContract, "0x921f6A054D99cAf681D74Ca1508476B914F98507");
   assert.equal(ASSET_SPECS.sepolia.USDT.pinnedContract, "0xDD5e29c87DA2465e0Ecf7cc7805a6fBFBf608B33");
   assert.equal(ASSET_SPECS.sepolia.USDC.pinnedContract, "0xDD5e29c87DA2465e0Ecf7cc7805a6fBFBf608B33");
   assert.equal(ASSET_SPECS.mainnet.USDT.maxBaseUnits, 2_500_000_000n);
   assert.equal(ASSET_SPECS.sepolia.USDT.maxBaseUnits, 25_000_000n);
 
-  // Verify every allowlisted token and Sepolia ERC-20 HTLC passes EIP-55 checksum exactly
+  // Verify every allowlisted token and pinned Mainnet + Sepolia ERC-20 HTLC passes EIP-55 checksum exactly
   for (const addr of [
     ASSET_SPECS.mainnet.USDT.token,
     ASSET_SPECS.mainnet.USDC.token,
+    ASSET_SPECS.mainnet.USDT.pinnedContract,
     ASSET_SPECS.sepolia.USDT.token,
     ASSET_SPECS.sepolia.USDC.token,
     ASSET_SPECS.sepolia.USDT.pinnedContract,
@@ -733,6 +739,56 @@ test("v: 2 ERC-20 (USDT + USDC) round-trip, canonicalCode invariance, normalized
     assert.equal(toChecksumAddress(addr.toLowerCase()), addr);
     assert.equal(ethAddressProblem(addr), null);
   }
+
+  // Round-trip Mainnet USDT & USDC (pinned HTLCPoseidonERC20 0x921f6A05..., cap boundaries 20,000 NOID / 2,500 USDT|USDC)
+  const mainUsdtEnc = encodeInvite({
+    network: "mainnet",
+    asset: "USDT",
+    noidAmount: "20000",
+    tokenAmount: "2500",
+    bobNoid: SAMPLE_NOID,
+    bobEth: SAMPLE_ETH,
+  });
+  assert.equal(mainUsdtEnc.ok, true);
+  assert.equal(mainUsdtEnc.contractPinned, true);
+  assert.deepEqual(Object.keys(mainUsdtEnc.raw), [...KEYS_V2]);
+  assert.equal("eth_wei" in mainUsdtEnc.raw, false);
+  assert.equal(mainUsdtEnc.raw.contract, "0x921f6A054D99cAf681D74Ca1508476B914F98507");
+  assert.equal(mainUsdtEnc.raw.token, ASSET_SPECS.mainnet.USDT.token);
+  assert.equal(mainUsdtEnc.raw.token_amount, "2500000000");
+
+  const mainUsdtDec = decodeInvite(mainUsdtEnc.code);
+  assert.equal(mainUsdtDec.ok, true);
+  assert.equal(mainUsdtDec.contractPinned, true);
+  assert.equal(mainUsdtDec.fields.network, "mainnet");
+  assert.equal(mainUsdtDec.fields.asset, "USDT");
+  assert.equal(mainUsdtDec.fields.contract, "0x921f6A054D99cAf681D74Ca1508476B914F98507");
+  assert.equal(mainUsdtDec.fields.quote_amount, "2500");
+  assert.equal(mainUsdtDec.fields.issuer, "Tether");
+  assert.equal(requirePinnedContract(mainUsdtDec).ok, true);
+  const mainUsdtUri = buildInviteUri(mainUsdtEnc.code);
+  assert.equal(mainUsdtUri.ok, true);
+  assert.equal(parseInviteUri(mainUsdtUri.uri).canonicalCode, mainUsdtEnc.canonicalCode);
+
+  const mainUsdcEnc = encodeInvite({
+    network: "mainnet",
+    asset: "USDC",
+    noidAmount: "100",
+    tokenAmount: "64.5",
+    bobNoid: SAMPLE_NOID,
+    bobEth: SAMPLE_ETH,
+  });
+  assert.equal(mainUsdcEnc.ok, true);
+  assert.equal(mainUsdcEnc.contractPinned, true);
+  assert.equal(mainUsdcEnc.raw.contract, "0x921f6A054D99cAf681D74Ca1508476B914F98507");
+  assert.equal(mainUsdcEnc.raw.token, ASSET_SPECS.mainnet.USDC.token);
+  const mainUsdcDec = decodeInvite(mainUsdcEnc.code);
+  assert.equal(mainUsdcDec.ok, true);
+  assert.equal(mainUsdcDec.contractPinned, true);
+  assert.equal(mainUsdcDec.fields.asset, "USDC");
+  assert.equal(mainUsdcDec.fields.issuer, "Circle");
+  assert.equal(mainUsdcDec.fields.quote_amount, "64.5");
+  assert.equal(requirePinnedContract(mainUsdcDec).ok, true);
 
   // Round-trip Sepolia USDT (decimal tokenAmount, exact 6-decimal precision)
   const usdtEnc = encodeInvite({
@@ -838,7 +894,7 @@ test("v: 2 ERC-20 (USDT + USDC) round-trip, canonicalCode invariance, normalized
   assert.equal(rep.quoteInNoidLabel, "1 USDC = about 3 NOID");
 });
 
-test("v: 2 fail-closed rejections: unknown keys, eth_wei, non-allowlisted/wrong-network token, over-cap, collisions, and undeployed mainnet pin", () => {
+test("v: 2 fail-closed rejections: unknown keys, eth_wei, non-allowlisted/wrong-network token, over-cap, collisions, and unpinned mainnet/wrong contracts", () => {
   const sepUsdtBase = {
     kind: KIND,
     v: 2,
@@ -993,52 +1049,101 @@ test("v: 2 fail-closed rejections: unknown keys, eth_wei, non-allowlisted/wrong-
   assert.equal(rBobEqContract.ok, false);
   assert.equal(rBobEqContract.field, "bob_eth");
 
-  // 8. Mainnet undeployed ERC-20 HTLC fails closed!
+  // 8. Mainnet pinned ERC-20 HTLC accepts 0x921f6A05... and fails closed on every wrong/unpinned contract!
+  const PINNED_MAINNET_ERC20 = "0x921f6A054D99cAf681D74Ca1508476B914F98507";
+  assert.equal(getAssetSpec("mainnet", "USDT").pinnedContract, PINNED_MAINNET_ERC20);
+  assert.equal(getAssetSpec("mainnet", "USDC").pinnedContract, PINNED_MAINNET_ERC20);
+  assert.equal(isPinnedContract("mainnet", PINNED_MAINNET_ERC20, "USDT"), true);
+  assert.equal(isPinnedContract("mainnet", PINNED_MAINNET_ERC20, "USDC"), true);
+  assert.equal(isPinnedContract("mainnet", PINNED_MAINNET_ERC20, "ETH"), false);
   assert.equal(isPinnedContract("mainnet", UNPINNED_CONTRACT, "USDT"), false);
   assert.equal(isPinnedContract("mainnet", UNPINNED_CONTRACT, "USDC"), false);
+  assert.equal(isPinnedContract("mainnet", NETWORK_SPECS.mainnet.pinnedContract, "USDT"), false);
+  assert.equal(isPinnedContract("mainnet", NETWORK_SPECS.mainnet.pinnedContract, "USDC"), false);
+  assert.equal(isPinnedContract("mainnet", ASSET_SPECS.sepolia.USDT.pinnedContract, "USDT"), false);
+  assert.equal(isPinnedContract("sepolia", PINNED_MAINNET_ERC20, "USDT"), false);
   assert.equal(isPinnedContract("sepolia", NETWORK_SPECS.sepolia.pinnedContract, "USDT"), false);
   assert.equal(isPinnedContract("sepolia", ASSET_SPECS.sepolia.USDT.pinnedContract, "ETH"), false);
-  assert.equal(getAssetSpec("mainnet", "USDT").pinnedContract, null);
 
-  // encodeInvite without explicit contract refuses mainnet ERC-20
-  const encMainNoContract = encodeInvite({
-    network: "mainnet",
-    asset: "USDT",
-    noidAmount: "100",
-    tokenAmount: "64",
-    bobNoid: SAMPLE_NOID,
-    bobEth: SAMPLE_ETH,
-  });
-  assert.equal(encMainNoContract.ok, false);
-  assert.equal(encMainNoContract.field, "contract");
-
-  // Structurally valid mainnet USDT v: 2 decodes with contractPinned=false and fails requirePinnedContract closed
-  const mainUsdtCode = makeRawCode(
-    JSON.stringify({
-      ...sepUsdtBase,
-      network: "mainnet",
-      asset: "USDT",
-      token: ASSET_SPECS.mainnet.USDT.token,
-      contract: UNPINNED_CONTRACT,
-      noid_micronoid: "20000000000", // 20,000 NOID cap
-      token_amount: "2500000000", // 2,500 USDT cap
-    }),
+  // Mainnet v: 2 with native ETH HTLC (0x4e364c...) fails directly in decodeInvite
+  const rMainContractEqNative = decodeInvite(
+    makeRawCode(
+      JSON.stringify({
+        ...sepUsdtBase,
+        network: "mainnet",
+        asset: "USDT",
+        token: ASSET_SPECS.mainnet.USDT.token,
+        contract: NETWORK_SPECS.mainnet.pinnedContract,
+      }),
+    ),
   );
-  const decMainUsdt = decodeInvite(mainUsdtCode);
-  assert.equal(decMainUsdt.ok, true);
-  assert.equal(decMainUsdt.contractPinned, false);
-  assert.equal(decMainUsdt.uri, null);
-  assert.equal(decMainUsdt.checks.matchesPinnedContract, false);
-  assert.equal(decMainUsdt.fields.quote_amount, "2500");
+  assert.equal(rMainContractEqNative.ok, false);
+  assert.equal(rMainContractEqNative.field, "contract");
 
-  const pinMainUsdt = requirePinnedContract(decMainUsdt);
-  assert.equal(pinMainUsdt.ok, false);
-  assert.equal(pinMainUsdt.code, "UNPINNED_CONTRACT");
-  assert.match(pinMainUsdt.error, /ERC-20 mainnet HTLC not yet deployed/i);
+  // Mainnet v: 2 with eth_wei fails closed
+  const rMainEthWei = decodeInvite(
+    makeRawCode(
+      JSON.stringify({
+        ...sepUsdtBase,
+        network: "mainnet",
+        asset: "USDT",
+        token: ASSET_SPECS.mainnet.USDT.token,
+        contract: PINNED_MAINNET_ERC20,
+        eth_wei: "1000000000000000",
+      }),
+    ),
+  );
+  assert.equal(rMainEthWei.ok, false);
+  assert.equal(rMainEthWei.code, "UNEXPECTED_FIELD");
+  assert.equal(rMainEthWei.field, "eth_wei");
 
-  const uriMainUsdt = buildInviteUri(mainUsdtCode);
-  assert.equal(uriMainUsdt.ok, false);
-  assert.equal(uriMainUsdt.code, "UNPINNED_CONTRACT");
+  // Mainnet v: 2 with > 2,500 USDC fails closed
+  const rOverMainUsdc = decodeInvite(
+    makeRawCode(
+      JSON.stringify({
+        ...sepUsdtBase,
+        network: "mainnet",
+        asset: "USDC",
+        token: ASSET_SPECS.mainnet.USDC.token,
+        contract: PINNED_MAINNET_ERC20,
+        token_amount: "2500000001",
+      }),
+    ),
+  );
+  assert.equal(rOverMainUsdc.ok, false);
+  assert.equal(rOverMainUsdc.code, "CAPS");
+  assert.equal(rOverMainUsdc.field, "token_amount");
+
+  // Structurally valid mainnet USDT/USDC v: 2 with wrong/unpinned contracts (random or Sepolia ERC-20 HTLC)
+  // decode with contractPinned=false and fail requirePinnedContract and buildInviteUri closed
+  for (const wrongMainContract of [UNPINNED_CONTRACT, ASSET_SPECS.sepolia.USDT.pinnedContract]) {
+    const mainUsdtUnpinnedCode = makeRawCode(
+      JSON.stringify({
+        ...sepUsdtBase,
+        network: "mainnet",
+        asset: "USDT",
+        token: ASSET_SPECS.mainnet.USDT.token,
+        contract: wrongMainContract,
+        noid_micronoid: "20000000000", // 20,000 NOID cap
+        token_amount: "2500000000", // 2,500 USDT cap
+      }),
+    );
+    const decMainUsdt = decodeInvite(mainUsdtUnpinnedCode);
+    assert.equal(decMainUsdt.ok, true);
+    assert.equal(decMainUsdt.contractPinned, false);
+    assert.equal(decMainUsdt.uri, null);
+    assert.equal(decMainUsdt.checks.matchesPinnedContract, false);
+    assert.equal(decMainUsdt.fields.quote_amount, "2500");
+
+    const pinMainUsdt = requirePinnedContract(decMainUsdt);
+    assert.equal(pinMainUsdt.ok, false);
+    assert.equal(pinMainUsdt.code, "UNPINNED_CONTRACT");
+    assert.match(pinMainUsdt.error, /does not match the pinned contract for Ethereum Mainnet/i);
+
+    const uriMainUsdt = buildInviteUri(mainUsdtUnpinnedCode);
+    assert.equal(uriMainUsdt.ok, false);
+    assert.equal(uriMainUsdt.code, "UNPINNED_CONTRACT");
+  }
 
   // Mainnet v: 2 rejects contract_version: 2
   const rMainV2Ver = decodeInvite(
@@ -1048,7 +1153,7 @@ test("v: 2 fail-closed rejections: unknown keys, eth_wei, non-allowlisted/wrong-
         network: "mainnet",
         asset: "USDC",
         token: ASSET_SPECS.mainnet.USDC.token,
-        contract: UNPINNED_CONTRACT,
+        contract: PINNED_MAINNET_ERC20,
         contract_version: 2,
       }),
     ),
@@ -1057,7 +1162,8 @@ test("v: 2 fail-closed rejections: unknown keys, eth_wei, non-allowlisted/wrong-
   assert.equal(rMainV2Ver.code, "VERSION");
 });
 
-test("A3-#5b: buildInvitationJson and encodeInvite fail closed on undeployed mainnet ERC-20 even with custom contract", () => {
+test("Mainnet ERC-20 buildInvitationJson and encodeInvite pin 0x921f6A05... and refuse wrong/unpinned contracts", () => {
+  const PINNED_MAINNET_ERC20 = "0x921f6A054D99cAf681D74Ca1508476B914F98507";
   const customContract = "0x1111111111111111111111111111111111111111";
 
   for (const [network, asset] of [
@@ -1066,27 +1172,47 @@ test("A3-#5b: buildInvitationJson and encodeInvite fail closed on undeployed mai
     ["production", "USDT"],
     ["production", "USDC"],
   ]) {
-    const offer = {
+    // Default contract resolves to pinned Mainnet HTLCPoseidonERC20
+    const defaultOffer = {
       network,
       asset,
-      contract: customContract,
       noidAmount: "100",
       tokenAmount: "64",
       bobNoid: SAMPLE_NOID,
       bobEth: SAMPLE_ETH,
     };
+    const built = buildInvitationJson(defaultOffer);
+    assert.equal(built.ok, true, `buildInvitationJson must succeed for ${network} ${asset}`);
+    assert.equal(built.payload.v, 2);
+    assert.equal(built.payload.network, "mainnet");
+    assert.equal(built.payload.contract, PINNED_MAINNET_ERC20);
+    assert.equal("eth_wei" in built.payload, false);
 
-    const built = buildInvitationJson(offer);
-    assert.equal(built.ok, false, `buildInvitationJson must fail closed for ${network} ${asset}`);
-    assert.equal(built.field, "contract");
-    assert.match(built.error, /ERC-20 mainnet HTLC not yet deployed/i);
-    assert.match(built.error, /not yet deployed/i);
+    const enc = encodeInvite(defaultOffer);
+    assert.equal(enc.ok, true, `encodeInvite must succeed for ${network} ${asset}`);
+    assert.equal(enc.contractPinned, true);
+    assert.equal(enc.raw.contract, PINNED_MAINNET_ERC20);
+    assert.equal(requirePinnedContract(enc).ok, true);
 
-    const enc = encodeInvite(offer);
-    assert.equal(enc.ok, false, `encodeInvite must fail closed for ${network} ${asset}`);
-    assert.equal(enc.field, "contract");
-    assert.match(enc.error, /ERC-20 mainnet HTLC not yet deployed/i);
-    assert.match(enc.error, /not yet deployed/i);
+    // Unpinned custom contract or Sepolia ERC-20 contract fails requirePinnedContract & buildInviteUri closed
+    for (const unpinned of [customContract, ASSET_SPECS.sepolia.USDT.pinnedContract]) {
+      const encCustom = encodeInvite({ ...defaultOffer, contract: unpinned });
+      assert.equal(encCustom.ok, true);
+      assert.equal(encCustom.contractPinned, false);
+      assert.equal(encCustom.uri, null);
+      assert.equal(requirePinnedContract(encCustom).ok, false);
+      assert.equal(requirePinnedContract(encCustom).code, "UNPINNED_CONTRACT");
+      assert.equal(buildInviteUri(encCustom.code).ok, false);
+      assert.equal(buildInviteUri(encCustom.code).code, "UNPINNED_CONTRACT");
+    }
+
+    // Native ETH HTLC contract is rejected immediately at build/encode time for ERC-20
+    const encNative = encodeInvite({
+      ...defaultOffer,
+      contract: NETWORK_SPECS.mainnet.pinnedContract,
+    });
+    assert.equal(encNative.ok, false);
+    assert.equal(encNative.field, "contract");
   }
 
   // Sepolia USDT/USDC (pinned ERC-20 HTLC) and mainnet native ETH v: 1 remain unaffected

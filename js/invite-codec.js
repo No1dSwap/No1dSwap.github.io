@@ -56,8 +56,7 @@ export const NETWORK_SPECS = Object.freeze({
     label: "Ethereum Mainnet",
     chainId: 1,
     pinnedContract: "0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70",
-    // Mainnet HTLCPoseidonERC20 is not deployed yet — fail closed until pinned.
-    pinnedErc20Contract: null,
+    pinnedErc20Contract: "0x921f6A054D99cAf681D74Ca1508476B914F98507",
     allowedContractVersions: Object.freeze([1]),
     maxNoidMicro: 20_000_000_000n,
     maxEthWei: 1_000_000_000_000_000_000n,

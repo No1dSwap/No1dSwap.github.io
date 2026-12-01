@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   ASSET_SPECS,
   ERC20_HTLC_CODE_HASH,
+  NETWORK_SPECS,
   decodeInvite,
   encodeBech32m,
   encodeInvite,
@@ -406,34 +407,101 @@ test("v0.3.0 ERC-20 UI: zero HTML sinks/inline styles, pair filter (USDT before 
     assert.match(body.textContent, /Issuer risk \(Tether\)/);
     assert.equal(findOne(body, (n) => n.tagName === "A" && n.textContent.includes("Launch")), null);
 
-    // 6. Mainnet v: 2 code (undeployed ERC-20 HTLC) fails closed in Inspector and resolveOfferForDisplay
-    const mainUsdtPayload = Buffer.from(
-      JSON.stringify({
-        kind: "no1d-swap-invitation",
-        v: 2,
-        network: "mainnet",
-        asset: "USDT",
-        token: ASSET_SPECS.mainnet.USDT.token,
-        contract: toChecksumAddress("0x8888000000000000000000000000000000008888"),
-        contract_version: 1,
-        noid_micronoid: "100000000",
-        token_amount: "64000000",
-        bob_noid: nonSampleNoid,
-        bob_eth: nonSampleEth,
-      }),
-      "utf8",
-    );
-    const mainUsdtCsum = Buffer.from(sha256(mainUsdtPayload).subarray(0, 4));
-    const mainUsdtCode = `no1dinv1:${Buffer.concat([mainUsdtPayload, mainUsdtCsum]).toString("base64url")}`;
-    assert.equal(resolveOfferForDisplay({ code: mainUsdtCode }), null);
+    // 6a. Valid pinned Mainnet v: 2 USDT and USDC codes inspect & pass resolveOfferForDisplay
+    const mainUsdtPinned = encodeInvite({
+      network: "mainnet",
+      asset: "USDT",
+      noidAmount: "100",
+      tokenAmount: "64",
+      bobNoid: nonSampleNoid,
+      bobEth: nonSampleEth,
+    });
+    assert.equal(mainUsdtPinned.ok, true);
+    assert.equal(mainUsdtPinned.raw.contract, "0x921f6A054D99cAf681D74Ca1508476B914F98507");
+    assert.equal(mainUsdtPinned.contractPinned, true);
+    assert.notEqual(resolveOfferForDisplay({ code: mainUsdtPinned.canonicalCode }), null);
 
-    inspectTextarea.value = mainUsdtCode;
+    inspectTextarea.value = mainUsdtPinned.canonicalCode;
     inspectTextarea.dispatch("input");
-    assert.match(inspectRegion.textContent, /ERC-20 mainnet HTLC not yet deployed/i);
-    assert.equal(
-      findOne(inspectRegion, (n) => n.tagName === "BUTTON" && n.textContent.includes("Copy")),
-      null,
+    assert.match(inspectRegion.textContent, /Requires No1d Swap v0\.3\.0\+/);
+    assert.match(inspectRegion.textContent, new RegExp(ASSET_SPECS.mainnet.USDT.token));
+    assert.match(inspectRegion.textContent, /0x921f6A054D99cAf681D74Ca1508476B914F98507/);
+    assert.match(inspectRegion.textContent, /Issuer risk \(Tether\)/);
+    assert.ok(findOne(inspectRegion, (n) => n.tagName === "BUTTON" && n.textContent.includes("Copy")));
+
+    const mainUsdcPinned = encodeInvite({
+      network: "mainnet",
+      asset: "USDC",
+      noidAmount: "20000",
+      tokenAmount: "2500",
+      bobNoid: nonSampleNoid,
+      bobEth: nonSampleEth,
+    });
+    assert.equal(mainUsdcPinned.ok, true);
+    assert.equal(mainUsdcPinned.raw.contract, "0x921f6A054D99cAf681D74Ca1508476B914F98507");
+    assert.notEqual(resolveOfferForDisplay({ code: mainUsdcPinned.canonicalCode }), null);
+
+    inspectTextarea.value = mainUsdcPinned.canonicalCode;
+    inspectTextarea.dispatch("input");
+    assert.match(inspectRegion.textContent, /Requires No1d Swap v0\.3\.0\+/);
+    assert.match(inspectRegion.textContent, new RegExp(ASSET_SPECS.mainnet.USDC.token));
+    assert.match(inspectRegion.textContent, /0x921f6A054D99cAf681D74Ca1508476B914F98507/);
+    assert.match(inspectRegion.textContent, /Issuer risk \(Circle\)/);
+
+    // 6b. Unpinned/wrong Mainnet v: 2 contracts STILL fail closed in Inspector and resolveOfferForDisplay
+    for (const wrongContract of [
+      toChecksumAddress("0x8888000000000000000000000000000000008888"),
+      NETWORK_SPECS.mainnet.pinnedContract, // native ETH HTLC 0x4e364c...
+      ASSET_SPECS.sepolia.USDT.pinnedContract, // Sepolia ERC-20 HTLC 0xDD5e29...
+    ]) {
+      const badMainPayload = Buffer.from(
+        JSON.stringify({
+          kind: "no1d-swap-invitation",
+          v: 2,
+          network: "mainnet",
+          asset: "USDT",
+          token: ASSET_SPECS.mainnet.USDT.token,
+          contract: wrongContract,
+          contract_version: 1,
+          noid_micronoid: "100000000",
+          token_amount: "64000000",
+          bob_noid: nonSampleNoid,
+          bob_eth: nonSampleEth,
+        }),
+        "utf8",
+      );
+      const badMainCsum = Buffer.from(sha256(badMainPayload).subarray(0, 4));
+      const badMainCode = `no1dinv1:${Buffer.concat([badMainPayload, badMainCsum]).toString("base64url")}`;
+      assert.equal(resolveOfferForDisplay({ code: badMainCode }), null);
+
+      inspectTextarea.value = badMainCode;
+      inspectTextarea.dispatch("input");
+      assert.doesNotMatch(inspectRegion.textContent, /ERC-20 mainnet HTLC not yet deployed/i);
+      assert.equal(
+        findOne(inspectRegion, (n) => n.tagName === "BUTTON" && n.textContent.includes("Copy")),
+        null,
+      );
+    }
+
+    // 6c. Empty Mainnet USDT/USDC board filter shows pinned-contract empty copy (not "not yet deployed")
+    const mainnetFilterBtn = findOne(
+      boardRoot,
+      (n) => n.tagName === "BUTTON" && n.textContent === "Mainnet",
     );
+    assert.ok(mainnetFilterBtn);
+    mainnetFilterBtn.dispatch("click");
+    usdtFilterBtn.dispatch("click");
+    assert.match(
+      boardRoot.textContent,
+      /No active mainnet NOID \/ USDT offers are currently listed \(built-in samples are Sepolia-only\)\. Paste a mainnet code into the Inspector below to check its format\./,
+    );
+    assert.doesNotMatch(boardRoot.textContent, /not yet deployed/i);
+    usdcFilterBtn.dispatch("click");
+    assert.match(
+      boardRoot.textContent,
+      /No active mainnet NOID \/ USDC offers are currently listed \(built-in samples are Sepolia-only\)\. Paste a mainnet code into the Inspector below to check its format\./,
+    );
+    assert.doesNotMatch(boardRoot.textContent, /not yet deployed/i);
   } finally {
     globalThis.document = prevDoc;
     globalThis.window = prevWin;
@@ -931,17 +999,14 @@ test("L-14, L-15, L-16, L-18 & M-11 CSS/HTML/README static audit fixes", () => {
   assert.doesNotMatch(fontsReadme, /Copyright 2020 The Inter Project Authors/);
 });
 
-test("v0.3.0 ERC-20 launch copy: caps, Tether/Circle issuer risks, #contracts pins, fail-closed status, and zero placeholders/inline styles", () => {
+test("v0.3.0 ERC-20 launch copy: caps, Tether/Circle issuer risks, #contracts Mainnet pins, and zero placeholders/inline styles", () => {
   const html = readFileSync(path.join(ROOT_DIR, "index.html"), "utf8");
 
-  // Security invariants: zero inline styles, zero 5E9011 Sepolia placeholders, zero drifting ERC-20 hash copy, v0.2.1 downloads intact
+  // Security invariants: zero inline styles, zero 5E9011 Sepolia placeholders, zero stale undeployed copy, v0.2.1 downloads intact
   assert.doesNotMatch(html, /\sstyle\s*=/i, "index.html must contain zero inline style attributes");
   assert.doesNotMatch(html, /5e9011/i, "index.html must contain zero Sepolia 5E9011 placeholder strings");
-  assert.doesNotMatch(
-    html,
-    new RegExp(ERC20_HTLC_CODE_HASH, "i"),
-    "index.html should reference ERC20_HTLC_CODE_HASH rather than hardcoding a hash that drifts on re-pinning",
-  );
+  assert.doesNotMatch(html, /Not yet deployed — fail-closed/i, "index.html must not claim Mainnet HTLCPoseidonERC20 is undeployed");
+  assert.doesNotMatch(html, /fail-closed until deployed/i, "index.html hero must not claim Mainnet ERC-20 is undeployed");
   assert.doesNotMatch(html, /releases\/tag\/v0\.3\.0/, "download links must remain on v0.2.1 until signed v0.3.0 installers ship");
   assert.match(html, /releases\/tag\/v0\.2\.1/);
 
@@ -985,12 +1050,22 @@ test("v0.3.0 ERC-20 launch copy: caps, Tether/Circle issuer risks, #contracts pi
   assert.match(limitsSection, /Alice needs a small amount of ETH for gas/i);
   assert.match(limitsSection, /Bob sweeps ERC-20 before ETH/i);
 
-  // #contracts pinned contracts section: HTLCPoseidonV2 beside HTLCPoseidonERC20
+  // #contracts pinned contracts section: HTLCPoseidonV2 beside pinned Mainnet HTLCPoseidonERC20
   const contractsSection = html.slice(contractsStart, downloadStart);
   assert.match(contractsSection, /HTLCPoseidonV2/);
   assert.match(contractsSection, /0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70/);
   assert.match(contractsSection, /HTLCPoseidonERC20/);
-  assert.match(contractsSection, /Not yet deployed — fail-closed/);
+  assert.equal(ASSET_SPECS.mainnet.USDT.pinnedContract, "0x921f6A054D99cAf681D74Ca1508476B914F98507");
+  assert.equal(ASSET_SPECS.mainnet.USDC.pinnedContract, "0x921f6A054D99cAf681D74Ca1508476B914F98507");
+  assert.match(contractsSection, new RegExp(ASSET_SPECS.mainnet.USDT.pinnedContract));
+  assert.match(contractsSection, new RegExp(ERC20_HTLC_CODE_HASH));
+  assert.match(contractsSection, /<span class="chip chip-safe">HTLCPoseidonERC20 · USDT &amp; USDC<\/span>/);
+  assert.equal(
+    (contractsSection.match(/<span class="badge badge-mainnet">Mainnet · Sourcify exact match<\/span>/g) || []).length,
+    2,
+    "#contracts must show Mainnet · Sourcify exact match on both HTLCPoseidonV2 and HTLCPoseidonERC20",
+  );
+  assert.match(contractsSection, /Deployed 2026-12-01 UTC \(block 26,537,894\)/);
   assert.match(contractsSection, new RegExp(ASSET_SPECS.mainnet.USDT.token));
   assert.match(contractsSection, new RegExp(ASSET_SPECS.mainnet.USDC.token));
   assert.match(contractsSection, /Tether.*6 dec/i);
