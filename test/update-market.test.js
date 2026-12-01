@@ -413,7 +413,8 @@ async function runShare(routeOverrides) {
 
 test("Producer share: explorer + Noidium agree -> explorer share, window and time written", async () => {
   assert.equal(ENDPOINTS.noidexplorer, "https://noidexplorer.org/api/premium/miners?range=4h");
-  assert.equal(ENDPOINTS.noidiumBlocks, "https://noidium.com/api/v1/blocks?limit=500");
+  assert.equal(ENDPOINTS.noidium, "https://api.noidium.com/v1/overview");
+  assert.equal(ENDPOINTS.noidiumBlocks, "https://api.noidium.com/v1/blocks?limit=500");
   const res = await runShare({});
   assert.equal(res.payload.parano1d.top_producer_share_pct, 81.16);
   assert.equal(res.payload.parano1d.window_blocks, 467);
@@ -564,9 +565,9 @@ test("Producer share: non-canonical, out-of-window and duplicate Noidium blocks 
   // Orphaned block for the other miner inside the window (not canonical) must not count.
   noisy.push({ height: 1, hash: "00", ts: WIN_TO - 100, miner: OTHER_ADDR, canonical: false, orphaned_at: 9 });
   const win = await fetchNoidiumWindow(
-    "https://noidium.com/api/v1/blocks?limit=500",
+    "https://api.noidium.com/v1/blocks?limit=500",
     { from: WIN_FROM, to: WIN_TO },
-    { fetchImpl: makeMockFetch({ "https://noidium.com/api/v1/blocks?limit=500": () => makeJsonResponse(noisy) }) },
+    { fetchImpl: makeMockFetch({ "https://api.noidium.com/v1/blocks?limit=500": () => makeJsonResponse(noisy) }) },
   );
   assert.equal(win.windowBlocks, 467);
   assert.equal(win.topBlocks, 379);
@@ -732,15 +733,15 @@ test("Strict HTTP fetch wrapper: 10 s timeout, >1 MB cap, redirect error, HTTPS-
   assert.equal(USER_AGENT, "no1d-swap-board/0.2.1");
 
   // 1. Non-HTTPS rejection for public endpoints & insecure remote RPC rejection
-  assert.throws(() => assertPublicHttpsUrl("http://noidium.com/api/v1/overview"), /non-HTTPS/i);
+  assert.throws(() => assertPublicHttpsUrl("http://api.noidium.com/v1/overview"), /non-HTTPS/i);
   assert.throws(() => assertPublicHttpsUrl("file:///etc/passwd"), /non-HTTPS/i);
-  assert.throws(() => assertPublicHttpsUrl("https://user:pass@noidium.com/api"), /credentials/i);
+  assert.throws(() => assertPublicHttpsUrl("https://user:pass@api.noidium.com/v1/overview"), /credentials/i);
   assert.throws(() => assertRpcUrl("http://remote.example.com:8545"), /insecure RPC/i);
   assert.doesNotThrow(() => assertRpcUrl("http://127.0.0.1:8545"));
   assert.doesNotThrow(() => assertRpcUrl("https://rpc.example.com"));
 
   await assert.rejects(
-    fetchJsonStrict("http://noidium.com/api/v1/overview", {
+    fetchJsonStrict("http://api.noidium.com/v1/overview", {
       fetchImpl: async () => {
         throw new Error("Should never call fetchImpl for HTTP public URL");
       },

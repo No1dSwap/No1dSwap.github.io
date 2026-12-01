@@ -5,8 +5,25 @@
  *   - Mint (--safe): verified, checked, settled, and done states only.
  *   - Alarm (--alarm): invalid, danger, and rejected states only.
  *   - Coin colours (--noid, --eth): coin amounts, chain badges, and legs only.
- * Zero external fonts or third-party requests; system font stacks only.
+ * Self-hosted Space Grotesk & JetBrains Mono (SIL OFL 1.1, assets/fonts/);
+ * zero external fonts or third-party requests.
  */
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("../assets/fonts/SpaceGrotesk-wght.woff2") format("woff2");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("../assets/fonts/JetBrainsMono-wght.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   color-scheme: dark;
@@ -59,9 +76,9 @@
   --eth-bg:       rgba(147, 168, 255, 0.10);
   --eth-rule:     #2d3869;
 
-  /* Typography — pure local system stacks */
-  --font-sans:    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono:    ui-monospace, "SFMono-Regular", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  /* Typography — self-hosted variable fonts matching the desktop console */
+  --font-sans:    "Space Grotesk", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono:    "JetBrains Mono", ui-monospace, "SFMono-Regular", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
   --fs-xs:        0.75rem;      /* 12px */
   --fs-sm:        0.8125rem;    /* 13px */
