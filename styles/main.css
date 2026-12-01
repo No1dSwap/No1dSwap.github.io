@@ -1823,6 +1823,8 @@ section[tabindex="-1"]:focus {
 
 .seg {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   padding: 3px;
   border: 1px solid var(--rule-2);
   border-radius: var(--r-ctl);
@@ -2267,10 +2269,16 @@ section[tabindex="-1"]:focus {
   color: var(--ghost);
 }
 
-.form-input:hover,
+.form-input:not(:disabled):hover,
 .form-select:hover,
 .form-textarea:hover {
   border-color: var(--quiet);
+}
+
+.form-input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  border-color: var(--rule);
 }
 
 .form-input:focus-visible,

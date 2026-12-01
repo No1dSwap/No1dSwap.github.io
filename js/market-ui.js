@@ -336,6 +336,7 @@ export async function mountMarketStrip(options = {}) {
     calcAsset: "ETH",
     userEditedEthUsd: false,
     userEditedNoidUsd: false,
+    savedEthUsdInput: "",
   };
 
   clearNode(root);
@@ -433,6 +434,8 @@ export async function mountMarketStrip(options = {}) {
       text: pairOpt.label,
     });
     pBtn.addEventListener("click", () => {
+      const prevIsStable =
+        state.calcAsset === "USDT" || state.calcAsset === "USDC";
       state.calcAsset = pairOpt.id;
       for (const [k, b] of calcPairButtons.entries()) {
         b.setAttribute("aria-pressed", k === state.calcAsset ? "true" : "false");
@@ -444,6 +447,12 @@ export async function mountMarketStrip(options = {}) {
       optQuoteToNoid.value = isStable ? sym.toLowerCase() : "eth";
       optQuoteToNoid.textContent = `Enter ${sym} → estimate NOID`;
       sideSelect.value = prevWasQuote ? optQuoteToNoid.value : "noid";
+      if (isStable && !prevIsStable) {
+        state.savedEthUsdInput = ethUsdInput.value;
+        ethUsdInput.value = "";
+      } else if (!isStable && prevIsStable) {
+        ethUsdInput.value = state.savedEthUsdInput;
+      }
       ethUsdInput.disabled = isStable;
       ethUsdInput.setAttribute(
         "placeholder",
@@ -919,10 +928,14 @@ export async function mountMarketStrip(options = {}) {
 
     // Sync calculator reference inputs ONLY if user hasn't manually edited them
     if (!state.userEditedEthUsd) {
-      ethUsdInput.value =
+      const liveEthUsd =
         snap && snap.ok && snap.pricesVisible && snap.ethUsd !== null
           ? String(snap.ethUsd)
           : "";
+      state.savedEthUsdInput = liveEthUsd;
+      if (state.calcAsset === "ETH") {
+        ethUsdInput.value = liveEthUsd;
+      }
     }
     if (!state.userEditedNoidUsd) {
       noidUsdInput.value =
@@ -939,6 +952,7 @@ export async function mountMarketStrip(options = {}) {
   amountInput.addEventListener("input", renderCalculator);
   ethUsdInput.addEventListener("input", () => {
     state.userEditedEthUsd = true;
+    state.savedEthUsdInput = ethUsdInput.value;
     renderCalculator();
   });
   noidUsdInput.addEventListener("input", () => {

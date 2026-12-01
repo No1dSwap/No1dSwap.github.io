@@ -9,11 +9,16 @@ import {
   ASSET_SPECS,
   decodeInvite,
   encodeBech32m,
+  encodeInvite,
   sha256,
   toChecksumAddress,
 } from "../js/invite-codec.js";
-import { mountBoardWidgets, resolveOfferForDisplay } from "../js/board-ui.js";
-import { parseMarketSnapshot } from "../js/market-data.js";
+import {
+  computeOfferReferenceDiffText,
+  mountBoardWidgets,
+  resolveOfferForDisplay,
+} from "../js/board-ui.js";
+import { parseMarketSnapshot, setCurrentSnapshot } from "../js/market-data.js";
 import { mountMarketStrip } from "../js/market-ui.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -607,4 +612,320 @@ test("A1/A2/A3 market-ui.js DOM render: SVG sparkline, SafeTrade book depth, Par
   } finally {
     globalThis.document = prevDoc;
   }
+});
+
+test("H-6: USDT/USDC offer-ref-diff compares NOID/<ASSET> against 1/noidUsd matching ETH sign and magnitude", async () => {
+  const elementsById = new Map();
+  const boardRoot = new MockNode("div");
+  boardRoot.setAttribute("id", "bulletin-board-root");
+  elementsById.set("bulletin-board-root", boardRoot);
+
+  const marketRoot = new MockNode("div");
+  marketRoot.setAttribute("id", "market-strip-root");
+  elementsById.set("market-strip-root", marketRoot);
+
+  const body = new MockNode("body");
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  globalThis.window = {
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  };
+  globalThis.document = {
+    readyState: "complete",
+    body,
+    activeElement: null,
+    createElement: (tag) => new MockNode(tag),
+    createElementNS: (ns, tag) => new MockNode(tag, ns),
+    createTextNode: (txt) => {
+      const n = new MockNode("#text");
+      n._text = String(txt);
+      return n;
+    },
+    getElementById: (id) => {
+      if (elementsById.has(id)) return elementsById.get(id);
+      return findOne(body, (n) => n.id === id);
+    },
+    querySelector: () => null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+
+  try {
+    const nowMs = Date.parse("2026-11-26T20:30:00Z");
+    // noid_usd = $0.50 -> reference is 2 NOID / USDT and 6,400 NOID / ETH (at $3,200 ETH)
+    const snap = parseMarketSnapshot(
+      {
+        v: 1,
+        generated_at: "2026-11-26T20:25:00Z",
+        sources: { eth_usd: "CoinGecko + Kraken", noid_usd: "Noidium" },
+        eth_usd: 3200,
+        noid_usd: 0.5,
+        noid_usd_venue: "SafeTrade NOID USDT",
+        noid_volume_24h_usd: 15000,
+        noid_price_ts: "2026-11-26T20:25:00Z",
+        noid_price_stale: false,
+        parano1d: { top_producer_share_pct: null, window_blocks: 144, measured_at: "2026-11-26T20:25:00Z" },
+        eth_gas_gwei: null,
+      },
+      nowMs,
+    );
+    assert.equal(snap.ok, true);
+    assert.equal(snap.impliedNoidPerEth, 6400);
+
+    await mountMarketStrip({ snapshot: snap });
+
+    // Real mainnet ETH offer at 9,600 NOID / ETH (50% above 6,400 NOID / ETH reference)
+    const nonSampleNoid = encodeBech32m(new Uint8Array(32).fill(0x72), "o");
+    const nonSampleEth = toChecksumAddress("0x7200000000000000000000000000000000000072");
+    const mainEthEncoded = encodeInvite({
+      network: "mainnet",
+      ethAmount: "1",
+      noidAmount: "9600",
+      bobNoid: nonSampleNoid,
+      bobEth: nonSampleEth,
+    });
+    assert.equal(mainEthEncoded.ok, true);
+
+    mountBoardWidgets({
+      extraOffers: [
+        {
+          id: "mainnet-eth-9600",
+          code: mainEthEncoded.canonicalCode,
+          postedAtUtc: "2026-11-26T20:26:00Z",
+        },
+      ],
+      offersSnapshot: {
+        ok: true,
+        isSample: true,
+        offersVisible: false,
+        offers: [],
+        relays: [],
+      },
+      nowMs,
+    });
+
+    // Rendered DOM card for 9,600 NOID / ETH displays "50% above reference"
+    const diffNodes = findNodes(boardRoot, (n) => n.className === "offer-ref-diff");
+    assert.equal(diffNodes.length, 1);
+    assert.equal(diffNodes[0].textContent, "50% above reference");
+
+    // Equivalent mainnet-shaped 3 NOID / USDT (and USDC) offer: 300 NOID for 100 USDT
+    // Must produce "50% above reference ($1 peg assumed)" — matching ETH's sign and magnitude!
+    const usdtAbove = computeOfferReferenceDiffText(
+      {
+        network: "mainnet",
+        asset: "USDT",
+        quote_amount: "100",
+        noid_amount: "300",
+      },
+      snap,
+    );
+    assert.equal(usdtAbove, "50% above reference ($1 peg assumed)");
+
+    const usdcAbove = computeOfferReferenceDiffText(
+      {
+        network: "mainnet",
+        asset: "USDC",
+        quote_amount: "100",
+        noid_amount: "300",
+      },
+      snap,
+    );
+    assert.equal(usdcAbove, "50% above reference ($1 peg assumed)");
+
+    // Below-reference and at-reference parity checks
+    assert.equal(
+      computeOfferReferenceDiffText(
+        { network: "mainnet", asset: "USDT", quote_amount: "100", noid_amount: "100" },
+        snap,
+      ),
+      "50% below reference ($1 peg assumed)",
+    );
+    assert.equal(
+      computeOfferReferenceDiffText(
+        { network: "mainnet", asset: "ETH", eth_amount: "1", noid_amount: "3200" },
+        snap,
+      ),
+      "50% below reference",
+    );
+    assert.equal(
+      computeOfferReferenceDiffText(
+        { network: "mainnet", asset: "USDT", quote_amount: "100", noid_amount: "200" },
+        snap,
+      ),
+      "at reference ($1 peg assumed)",
+    );
+
+    // Works even when eth_usd === null, and stays hidden on Sepolia
+    const noEthSnap = parseMarketSnapshot(
+      {
+        v: 1,
+        generated_at: "2026-11-26T20:25:00Z",
+        sources: { eth_usd: null, noid_usd: "Noidium" },
+        eth_usd: null,
+        noid_usd: 0.5,
+        noid_usd_venue: "SafeTrade NOID USDT",
+        noid_volume_24h_usd: 15000,
+        noid_price_ts: "2026-11-26T20:25:00Z",
+        noid_price_stale: false,
+        parano1d: { top_producer_share_pct: null, window_blocks: 144, measured_at: "2026-11-26T20:25:00Z" },
+        eth_gas_gwei: null,
+      },
+      nowMs,
+    );
+    assert.equal(
+      computeOfferReferenceDiffText(
+        { network: "mainnet", asset: "USDT", quote_amount: "100", noid_amount: "300" },
+        noEthSnap,
+      ),
+      "50% above reference ($1 peg assumed)",
+    );
+    assert.equal(
+      computeOfferReferenceDiffText(
+        { network: "sepolia", asset: "USDT", quote_amount: "10", noid_amount: "30" },
+        noEthSnap,
+      ),
+      null,
+    );
+  } finally {
+    setCurrentSnapshot(null);
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin;
+  }
+});
+
+test("M-11: calculator clears and disables ethUsdInput in USDT/USDC mode and restores it on return to ETH", async () => {
+  const marketRoot = new MockNode("div");
+  marketRoot.setAttribute("id", "market-strip-root");
+
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    readyState: "complete",
+    body: new MockNode("body"),
+    createElement: (tag) => new MockNode(tag),
+    createElementNS: (ns, tag) => new MockNode(tag, ns),
+    createTextNode: (txt) => {
+      const n = new MockNode("#text");
+      n._text = String(txt);
+      return n;
+    },
+    getElementById: (id) => (id === "market-strip-root" ? marketRoot : null),
+    addEventListener: () => {},
+  };
+
+  try {
+    const nowMs = Date.parse("2026-11-26T20:30:00Z");
+    const makePayload = (ethUsd) =>
+      JSON.stringify({
+        v: 1,
+        generated_at: "2026-11-26T20:25:00Z",
+        sources: { eth_usd: "CoinGecko + Kraken", noid_usd: "Noidium" },
+        eth_usd: ethUsd,
+        noid_usd: 0.5,
+        noid_usd_venue: "SafeTrade NOID USDT",
+        noid_volume_24h_usd: 15000,
+        noid_price_ts: "2026-11-26T20:25:00Z",
+        noid_price_stale: false,
+        parano1d: { top_producer_share_pct: null, window_blocks: 144, measured_at: "2026-11-26T20:25:00Z" },
+        eth_gas_gwei: null,
+      });
+
+    let fetchCount = 0;
+    const ethPrices = [3200, 3500];
+    const fetchImpl = async () => {
+      const bodyStr = makePayload(ethPrices[Math.min(fetchCount++, ethPrices.length - 1)]);
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => String(Buffer.byteLength(bodyStr, "utf8")) },
+        text: async () => bodyStr,
+      };
+    };
+
+    await mountMarketStrip({ fetchImpl, nowMs });
+
+    const ethUsdInput = findOne(marketRoot, (n) => n.id === "calc-eth-usd");
+    const ethBtn = findOne(marketRoot, (n) => n.tagName === "BUTTON" && n.textContent === "NOID / ETH");
+    const usdtBtn = findOne(marketRoot, (n) => n.tagName === "BUTTON" && n.textContent === "NOID / USDT");
+    const usdcBtn = findOne(marketRoot, (n) => n.tagName === "BUTTON" && n.textContent === "NOID / USDC");
+    const refreshBtn = findOne(marketRoot, (n) => n.tagName === "BUTTON" && n.textContent === "Refresh snapshot");
+    assert.ok(ethUsdInput && ethBtn && usdtBtn && usdcBtn && refreshBtn);
+
+    // 1. Initial ETH mode populated from live snapshot
+    assert.equal(ethUsdInput.value, "3200");
+    assert.equal(ethUsdInput.disabled, false);
+
+    // 2. Switching ETH -> USDT stashes "3200", clears input so placeholder shows, and disables input
+    usdtBtn.dispatch("click");
+    assert.equal(ethUsdInput.value, "");
+    assert.equal(ethUsdInput.disabled, true);
+    assert.equal(ethUsdInput.getAttribute("placeholder"), "$1 peg assumed (ETH price unused)");
+
+    // 3. Switching USDT -> USDC does NOT overwrite stashed "3200" with ""
+    usdcBtn.dispatch("click");
+    assert.equal(ethUsdInput.value, "");
+    assert.equal(ethUsdInput.disabled, true);
+
+    // 4. Switching USDC -> ETH restores "3200" and re-enables input
+    ethBtn.dispatch("click");
+    assert.equal(ethUsdInput.value, "3200");
+    assert.equal(ethUsdInput.disabled, false);
+    assert.equal(ethUsdInput.getAttribute("placeholder"), "Reference ETH USD");
+
+    // 5. User-edited custom value survives ETH -> USDT -> ETH
+    ethUsdInput.value = "4000";
+    ethUsdInput.dispatch("input");
+    usdtBtn.dispatch("click");
+    assert.equal(ethUsdInput.value, "");
+    assert.equal(ethUsdInput.disabled, true);
+    ethBtn.dispatch("click");
+    assert.equal(ethUsdInput.value, "4000");
+    assert.equal(ethUsdInput.disabled, false);
+
+    // 6. Snapshot refresh while in USDT mode does NOT populate disabled ethUsdInput,
+    //    but updates the stashed live quote so returning to ETH restores "3500"
+    usdtBtn.dispatch("click");
+    assert.equal(ethUsdInput.value, "");
+    refreshBtn.dispatch("click");
+    await new Promise((r) => setImmediate(r));
+    assert.equal(ethUsdInput.value, "");
+    assert.equal(ethUsdInput.disabled, true);
+    ethBtn.dispatch("click");
+    assert.equal(ethUsdInput.value, "3500");
+    assert.equal(ethUsdInput.disabled, false);
+  } finally {
+    setCurrentSnapshot(null);
+    globalThis.document = prevDoc;
+  }
+});
+
+test("L-14, L-15, L-16, L-18 & M-11 CSS/HTML/README static audit fixes", () => {
+  const mainCss = readFileSync(path.join(ROOT_DIR, "styles", "main.css"), "utf8");
+  // L-14: .seg wraps on narrow mobile screens
+  assert.match(mainCss, /\.seg\s*\{[^}]*flex-wrap:\s*wrap;[^}]*max-width:\s*100%;/s);
+  // M-11: disabled input styling + non-disabled hover selector
+  assert.match(mainCss, /\.form-input:not\(:disabled\):hover,/);
+  assert.match(
+    mainCss,
+    /\.form-input:disabled\s*\{\s*opacity:\s*0\.55;\s*cursor:\s*not-allowed;\s*border-color:\s*var\(--rule\);\s*\}/,
+  );
+
+  // L-15: explicit ETH demo lookup rather than hardcoded DEMO_OFFERS[0]
+  assert.doesNotMatch(src, /const firstSepolia = DEMO_OFFERS\[0\] \|\| null;/);
+  assert.match(src, /const firstSepolia =\s*DEMO_OFFERS\.find\(/);
+
+  // L-16: zero double-space or stray-space typos around v0.2.1 in index.html
+  const html = readFileSync(path.join(ROOT_DIR, "index.html"), "utf8");
+  assert.doesNotMatch(html, /v0\.2\.1<\/span>\s+\./);
+  assert.doesNotMatch(html, /v0\.2\.1<\/span> {2,}for /);
+  // Keep live v0.2.1 release links intact
+  assert.match(html, /releases\/tag\/v0\.2\.1/);
+
+  // L-18: assets/fonts/README.md matches Inter-OFL.txt copyright verbatim
+  const fontsReadme = readFileSync(path.join(ROOT_DIR, "assets", "fonts", "README.md"), "utf8");
+  const interOfl = readFileSync(path.join(ROOT_DIR, "assets", "fonts", "Inter-OFL.txt"), "utf8");
+  assert.match(interOfl, /^Copyright \(c\) 2016 The Inter Project Authors/);
+  assert.match(fontsReadme, /Copyright \(c\) 2016 The Inter Project Authors/);
+  assert.doesNotMatch(fontsReadme, /Copyright 2020 The Inter Project Authors/);
 });

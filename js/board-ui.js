@@ -110,6 +110,51 @@ function issuerRiskNote(asset, issuer) {
   return `Issuer risk (${name}): ${asset} is a centralized ERC-20 token; ${name} can freeze addresses on-chain and the $1 peg is not guaranteed.`;
 }
 
+/**
+ * Computes the neutral display-only offer-vs-reference diff text strictly from
+ * decoded invitation fields and the current market snapshot.
+ * Every asset compares its displayed `NOID / <ASSET>` headline rate against
+ * the matching reference rate:
+ * - `ETH`: `NOID / ETH` against `snap.impliedNoidPerEth` (requires ETH & NOID quotes).
+ * - `USDT` / `USDC`: `NOID / <ASSET>` against `1 / snap.noidUsd` (`" ($1 peg assumed)"`;
+ *   works even when `eth_usd === null`).
+ * Returns `null` for non-mainnet offers, stale/expired/muted snapshots, or invalid rates.
+ * @param {object|null} fields
+ * @param {object|null} snap
+ * @returns {string|null}
+ */
+export function computeOfferReferenceDiffText(fields, snap) {
+  if (!fields || typeof fields !== "object") return null;
+  const asset = fields.asset || "ETH";
+  if (!canShowOfferReferenceDiff(snap, fields.network, asset)) {
+    return null;
+  }
+  const quoteAmount = fields.quote_amount || fields.eth_amount;
+  if (asset === "ETH") {
+    const decodedOfferNoidPerEth =
+      Number(fields.noid_amount) / Number(fields.eth_amount || quoteAmount);
+    return formatReferenceDiff(
+      decodedOfferNoidPerEth,
+      snap.impliedNoidPerEth,
+      "ETH",
+    );
+  }
+  if (asset === "USDT" || asset === "USDC") {
+    const decodedOfferNoidPerQuote =
+      Number(fields.noid_amount) / Number(quoteAmount);
+    const refNoidPerQuote =
+      typeof snap.noidUsd === "number" && snap.noidUsd > 0
+        ? 1 / snap.noidUsd
+        : null;
+    return formatReferenceDiff(
+      decodedOfferNoidPerQuote,
+      refNoidPerQuote,
+      asset,
+    );
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // Safe DOM helpers (createElement + textContent only)
 // ---------------------------------------------------------------------------
@@ -1145,32 +1190,14 @@ export function mountBoardWidgets(options = {}) {
 
       // Neutral display-only offer-vs-reference diff, computed STRICTLY from decoded fields
       // and shown ONLY for mainnet offers when the snapshot is fresh and unmuted.
-      // ETH requires both ETH & NOID quotes; USDT/USDC compares implied USD/NOID directly against snap.noidUsd ($1 peg assumed).
-      const snap = getCurrentSnapshot();
-      if (canShowOfferReferenceDiff(snap, f.network, asset)) {
-        let diffText = null;
-        if (asset === "ETH") {
-          const decodedOfferNoidPerEth =
-            Number(f.noid_amount) / Number(f.eth_amount);
-          diffText = formatReferenceDiff(
-            decodedOfferNoidPerEth,
-            snap.impliedNoidPerEth,
-            "ETH",
-          );
-        } else if (isErc20) {
-          const decodedOfferUsdPerNoid =
-            Number(quoteAmount) / Number(f.noid_amount);
-          diffText = formatReferenceDiff(
-            decodedOfferUsdPerNoid,
-            snap.noidUsd,
-            asset,
-          );
-        }
-        if (diffText) {
-          rateChildren.push(
-            el("span", { className: "offer-ref-diff", text: diffText }),
-          );
-        }
+      // Every asset compares its displayed `NOID / <ASSET>` rate against reference:
+      // - ETH: `NOID / ETH` vs `snap.impliedNoidPerEth` (requires both ETH & NOID quotes).
+      // - USDT / USDC: `NOID / <ASSET>` vs `1 / snap.noidUsd` ($1 peg assumed; works even when `eth_usd === null`).
+      const diffText = computeOfferReferenceDiffText(f, getCurrentSnapshot());
+      if (diffText) {
+        rateChildren.push(
+          el("span", { className: "offer-ref-diff", text: diffText }),
+        );
       }
 
       const rateBox = el("div", { className: "offer-rate" }, rateChildren);
@@ -1738,7 +1765,13 @@ export function mountBoardWidgets(options = {}) {
       }),
     ]);
 
-    const firstSepolia = DEMO_OFFERS[0] || null;
+    const firstSepolia =
+      DEMO_OFFERS.find((o) => {
+        const d = decodeInvite(o.code);
+        return d.ok && (!d.fields.asset || d.fields.asset === "ETH");
+      }) ||
+      DEMO_OFFERS[0] ||
+      null;
     const firstSepoliaUsdt =
       DEMO_OFFERS.find((o) => {
         const d = decodeInvite(o.code);

@@ -13,6 +13,6 @@ Three variable font files served same-origin under `font-src 'self'` with zero e
 | `JetBrainsMono-wght.woff2` | JetBrains Mono (variable weight 100–800) | `https://github.com/JetBrains/JetBrainsMono` (copied from `00Para/noid-swap` `ui/app/fonts/`) | `19371302b95d218af43299bce79ddbddd0bc364d` | `fonts/webfonts/JetBrainsMono[wght].woff2` | `31ec365b93e4bad6f202ce23352a56d01ca4462b2afc782ed2cf6fa42ca9ac0e` |
 
 Licence texts (SIL OFL 1.1):
-- `Inter-OFL.txt` (SHA-256 `262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a`, Copyright 2020 The Inter Project Authors)
+- `Inter-OFL.txt` (SHA-256 `262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a`, Copyright (c) 2016 The Inter Project Authors)
 - `SpaceGrotesk-OFL.txt` (SHA-256 `c6dec685825f73b18c20926fddc65e8315642e12986f15db0699170940a09efc`, Copyright 2020 The Space Grotesk Project Authors)
 - `JetBrainsMono-OFL.txt` (SHA-256 `a76abf002c49097d146e86740a3105a5d00450b1592e820a1109a8c5680cd697`, Copyright 2020 The JetBrains Mono Project Authors)

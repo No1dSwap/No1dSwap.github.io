@@ -639,12 +639,44 @@ test("USDT/USDC direct NOID/USD reference diff works even when eth_usd === null 
   );
   assert.equal(canShowOfferReferenceDiff(noNoid, "mainnet", "USDT"), false);
 
-  // Direct implied USD/NOID comparison clearly notes ($1 peg assumed)
-  assert.equal(formatReferenceDiff(0.64, noEthSnap.noidUsd, "USDT"), "at reference ($1 peg assumed)");
-  assert.equal(formatReferenceDiff(0.6, noEthSnap.noidUsd, "USDT"), "6% below reference ($1 peg assumed)");
-  assert.equal(formatReferenceDiff(0.68, noEthSnap.noidUsd, "USDC"), "6% above reference ($1 peg assumed)");
-  assert.equal(formatReferenceDiff(0.64, noEthSnap.noidUsd, { pegAssumed: true }), "at reference ($1 peg assumed)");
+  // Direct NOID / USDT & NOID / USDC comparison against 1 / snap.noidUsd clearly notes ($1 peg assumed)
+  // and matches the sign and magnitude of equivalent NOID / ETH offers.
+  const refNoidPerStable = 1 / noEthSnap.noidUsd; // 1 / 0.64 = 1.5625 NOID / USDT
+  assert.equal(
+    formatReferenceDiff(refNoidPerStable, refNoidPerStable, "USDT"),
+    "at reference ($1 peg assumed)",
+  );
+  assert.equal(
+    formatReferenceDiff(refNoidPerStable * 0.94, refNoidPerStable, "USDT"),
+    "6% below reference ($1 peg assumed)",
+  );
+  assert.equal(
+    formatReferenceDiff(refNoidPerStable * 1.06, refNoidPerStable, "USDC"),
+    "6% above reference ($1 peg assumed)",
+  );
+  assert.equal(
+    formatReferenceDiff(refNoidPerStable, refNoidPerStable, { pegAssumed: true }),
+    "at reference ($1 peg assumed)",
+  );
   assert.equal(formatReferenceDiff(4700, 5000, "ETH"), "6% below reference");
+
+  // H-6 parity check: at noid_usd = 0.50 (2 NOID / USDT, 6,400 NOID / ETH at $3,200 ETH),
+  // 3 NOID / USDT and 9,600 NOID / ETH are both 50% above reference (matching sign & magnitude).
+  const refAtHalfDollar = 1 / 0.5; // 2 NOID / USDT
+  assert.equal(
+    formatReferenceDiff(3, refAtHalfDollar, "USDT"),
+    "50% above reference ($1 peg assumed)",
+  );
+  assert.equal(
+    formatReferenceDiff(3, refAtHalfDollar, "USDC"),
+    "50% above reference ($1 peg assumed)",
+  );
+  assert.equal(formatReferenceDiff(9600, 6400, "ETH"), "50% above reference");
+  assert.equal(
+    formatReferenceDiff(1, refAtHalfDollar, "USDT"),
+    "50% below reference ($1 peg assumed)",
+  );
+  assert.equal(formatReferenceDiff(3200, 6400, "ETH"), "50% below reference");
 
   // Local rate calculator works for USDT & USDC without ethUsd and enforces 25 / 2,500 caps
   const sepOk = computeSwapEstimate({ amount: "10", side: "noid", noidUsd: 0.64, asset: "USDT" });

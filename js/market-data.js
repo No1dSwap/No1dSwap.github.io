@@ -811,8 +811,9 @@ export function canShowOfferReferenceDiff(snap, network, asset = "ETH") {
  * non-expired reference rate:
  * - `ETH` (default): compares NOID-per-ETH against `snap.impliedNoidPerEth` ->
  *   `"6% below reference"`, `"4% above reference"`, or `"at reference"`.
- * - `USDT` / `USDC`: compares implied USD-per-NOID directly against `snap.noidUsd`
- *   and clearly notes `($1 peg assumed)` -> e.g. `"6% below reference ($1 peg assumed)"`.
+ * - `USDT` / `USDC`: compares NOID-per-USDT / NOID-per-USDC against `1 / snap.noidUsd`
+ *   (matching each card's `NOID / <ASSET>` headline rate and desktop `marketref.js`)
+ *   and clearly notes `($1 peg assumed)` -> e.g. `"50% above reference ($1 peg assumed)"`.
  * Returns `null` if either input is missing/non-finite/non-positive.
  * @param {number|null} decodedOfferRate
  * @param {number|null} refRate
