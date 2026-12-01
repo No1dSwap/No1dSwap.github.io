@@ -10,8 +10,11 @@ import { fileURLToPath } from "node:url";
 import { parseMarketSnapshot } from "../js/market-data.js";
 import {
   ALLOWED_NOID_VENUES,
+  ARCHIVE_MAX_REORGS,
+  BOOK_MAX_LEVELS,
   DEFAULT_NOID_VENUE,
   ENDPOINTS,
+  PRICE_HISTORY_MAX_POINTS,
   SINGLE_SOURCE_MIN_SHARE_PCT,
   FETCH_TIMEOUT_MS,
   MAX_RESPONSE_BYTES,
@@ -19,11 +22,15 @@ import {
   USER_AGENT,
   assertPublicHttpsUrl,
   assertRpcUrl,
+  buildNoidiumHeaders,
   crossCheckEthUsd,
   crossCheckProducerShare,
   fetchJsonStrict,
   fetchNoidiumWindow,
+  parseNoidiumArchive,
   parseNoidiumBlocksPage,
+  parseNoidiumBook,
+  parseNoidiumPriceHistory,
   normalizeUtcIso,
   parseCoinGeckoEthUsd,
   parseKrakenEthUsd,
@@ -160,6 +167,60 @@ function noidiumBlocksHandler(all, { pageSize = 500, recorder = null } = {}) {
   };
 }
 
+function sampleBookPayload(overrides = {}) {
+  const ts = Math.floor(Date.parse("2026-11-26T13:57:00Z") / 1000);
+  return {
+    source: "SafeTrade",
+    pair: "NOID/USDT",
+    market: "noidusdt",
+    offchain: true,
+    ts,
+    source_ts: ts,
+    stale: false,
+    bids: [
+      { price: 0.635, amount: 3000, cum: 3000 },
+      { price: 0.61, amount: 5000, cum: 8000 },
+    ],
+    asks: [
+      { price: 0.645, amount: 4000, cum: 4000 },
+      { price: 0.67, amount: 6000, cum: 10000 },
+    ],
+    best_bid: 0.635,
+    best_ask: 0.645,
+    spread: 0.01,
+    spread_pct: 1.5625,
+    mid: 0.64,
+    depth_max: 10000,
+    ...overrides,
+  };
+}
+
+function sampleArchivePayload(overrides = {}) {
+  const newestAt = Math.floor(Date.parse("2026-11-26T13:42:00Z") / 1000);
+  return {
+    top: 356877,
+    canonical: 122380,
+    orphaned: 1745,
+    reorgs: [
+      { at: newestAt, fork_height: 356863, depth: 1, orphaned: "[[356864]]" },
+      { at: newestAt - 1800, fork_height: 356600, depth: 2, orphaned: "[[356601,356602]]" },
+    ],
+    ...overrides,
+  };
+}
+
+function samplePrice7dPayload(count = 100) {
+  const endTs = Math.floor(Date.parse("2026-11-26T13:55:00Z") / 1000);
+  const startTs = endTs - 7 * 86400;
+  const history = [];
+  for (let i = 0; i < count; i += 1) {
+    const t = Math.round(startTs + (i * (endTs - startTs)) / Math.max(1, count - 1));
+    const price = Number((0.56 + (0.08 * i) / Math.max(1, count - 1)).toFixed(6));
+    history.push({ t, price_usd: price, source: "SafeTrade" });
+  }
+  return { latest: history[history.length - 1], history };
+}
+
 function defaultRoutes(overrides = {}) {
   return {
     [ENDPOINTS.noidium]: () =>
@@ -188,6 +249,9 @@ function defaultRoutes(overrides = {}) {
       }),
     [ENDPOINTS.noidexplorer]: () => makeJsonResponse(explorerPayload()),
     [ENDPOINTS.noidiumBlocks]: noidiumBlocksHandler(noidiumChain()),
+    [ENDPOINTS.noidiumBook]: () => makeJsonResponse(sampleBookPayload()),
+    [ENDPOINTS.noidiumArchive]: () => makeJsonResponse(sampleArchivePayload()),
+    [ENDPOINTS.noidiumPrice7d]: () => makeJsonResponse(samplePrice7dPayload()),
     ...overrides,
   };
 }
@@ -204,7 +268,7 @@ test("happy path atomic write validates via parseMarketSnapshot with zero leftov
 
     assert.equal(res.ok, true);
     assert.equal(res.skipped, false);
-    assert.equal(calls.length, 5);
+    assert.equal(calls.length, 8);
 
     // Every outbound request must use plain User-Agent and redirect: "error".
     for (const { init } of calls) {
@@ -218,6 +282,10 @@ test("happy path atomic write validates via parseMarketSnapshot with zero leftov
     assert.deepEqual(entries, ["market.json"]);
 
     const diskText = await fs.readFile(outPath, "utf8");
+    const byteLen = Buffer.byteLength(diskText, "utf8");
+    assert.ok(byteLen < 8192, `expected emitted market.json < 8 KiB, got ${byteLen} bytes`);
+    assert.ok(byteLen <= 65536, `expected emitted market.json <= 64 KiB, got ${byteLen} bytes`);
+
     const parsed = parseMarketSnapshot(diskText, BASE_NOW_MS);
     assert.equal(parsed.ok, true);
     assert.equal(parsed.isSample, false);
@@ -236,6 +304,17 @@ test("happy path atomic write validates via parseMarketSnapshot with zero leftov
     assert.equal(parsed.parano1d.windowBlocks, 467);
     assert.equal(parsed.parano1d.measuredAtUtc, "2026-11-26T13:58:00Z");
     assert.equal(parsed.ethGasGwei, null);
+    // Best-effort Noidium enrichments (A1/A2/A3) are populated and strictly validated.
+    assert.ok(parsed.safetradeBook);
+    assert.equal(parsed.safetradeBook.bestBid, 0.635);
+    assert.equal(parsed.safetradeBook.bestAsk, 0.645);
+    assert.equal(parsed.safetradeBook.simSell5000.fullFill, true);
+    assert.equal(parsed.safetradeBook.simSell20000.fullFill, false);
+    assert.ok(parsed.parano1d.reorgs);
+    assert.equal(parsed.parano1d.reorgs.maxDepth, 2);
+    assert.equal(parsed.parano1d.reorgs.recentCount, 2);
+    assert.ok(parsed.noidHistory7d);
+    assert.equal(parsed.noidHistory7d.points.length, PRICE_HISTORY_MAX_POINTS);
   });
 });
 
@@ -291,7 +370,7 @@ test("10-minute rate limit skips all fetches when existing market.json is < 10 m
     });
     assert.equal(resAfter.ok, true);
     assert.equal(resAfter.skipped, false);
-    assert.equal(calls.length, 5);
+    assert.equal(calls.length, 8);
 
     // Future generated_at (> 5 min ahead) or malformed/rollover generated_at MUST NOT rate-limit.
     for (const badGen of [
@@ -310,7 +389,7 @@ test("10-minute rate limit skips all fetches when existing market.json is < 10 m
       });
       assert.equal(resFuture.ok, true, `expected update to run for generated_at=${badGen}`);
       assert.equal(resFuture.skipped, false, `must not rate-limit for generated_at=${badGen}`);
-      assert.equal(futureCalls.length, 5);
+      assert.equal(futureCalls.length, 8);
       assert.equal(resFuture.payload.generated_at, "2026-11-26T14:00:00Z");
     }
 
@@ -996,4 +1075,400 @@ test("M-15: update-market enforces MIN_POSITIVE_NUM (1e-12) floor on all quotes"
     assert.equal(res.snapshot.hasPrices, false);
     assert.equal(res.snapshot.impliedNoidPerEth, null);
   });
+});
+
+test("A1 parseNoidiumBook: full/partial fill math, slippage vs mid, 50-level cap, stale, malformed rejection, and best-effort isolation", async () => {
+  assert.equal(
+    ENDPOINTS.noidiumBook,
+    "https://api.noidium.com/v1/markets/safetrade/noidusdt/book?limit=50",
+  );
+  assert.equal(BOOK_MAX_LEVELS, 50);
+
+  // Exact live Noidium order-book math (thin book: partial 20k fill, exact vs-mid slippage)
+  const ts = 1796092596;
+  const book = parseNoidiumBook({
+    source: "SafeTrade",
+    pair: "NOID/USDT",
+    market: "noidusdt",
+    offchain: true,
+    ts,
+    source_ts: ts,
+    stale: false,
+    // Deliberately unsorted to verify bids desc / asks asc sorting
+    bids: [
+      { price: 0.08, amount: 5000, cum: 8000 },
+      { price: 0.1, amount: 3000, cum: 3000 },
+    ],
+    asks: [
+      { price: 0.14, amount: 4000, cum: 10000 },
+      { price: 0.12, amount: 6000, cum: 6000 },
+    ],
+  });
+  assert.ok(book);
+  assert.equal(book.stale, false);
+  assert.equal(book.best_bid, 0.1);
+  assert.equal(book.best_ask, 0.12);
+  assert.equal(book.mid, 0.11);
+  assert.equal(book.spread_pct, 18.1818);
+  assert.equal(book.levels_bid, 2);
+  assert.equal(book.levels_ask, 2);
+  assert.equal(book.bid_depth_noid, 8000);
+  assert.equal(book.bid_depth_usd, 700);
+  assert.equal(book.ask_depth_noid, 10000);
+  assert.equal(book.ask_depth_usd, 1280);
+  // Sell 5,000: 3,000 @ 0.10 ($300) + 2,000 @ 0.08 ($160) = $460 -> avg 0.092; slip vs 0.11 = 16.36%
+  assert.deepEqual(book.sim_sell_5000, {
+    target_noid: 5000,
+    filled_noid: 5000,
+    full_fill: true,
+    avg_price: 0.092,
+    slippage_pct: 16.36,
+  });
+  // Buy 5,000: 5,000 @ 0.12 ($600) -> avg 0.12; slip vs 0.11 = 9.09%
+  assert.deepEqual(book.sim_buy_5000, {
+    target_noid: 5000,
+    filled_noid: 5000,
+    full_fill: true,
+    avg_price: 0.12,
+    slippage_pct: 9.09,
+  });
+  // Sell 20,000: only 8,000 available -> partial fill, avg 0.0875, slip vs 0.11 = 20.45%
+  assert.deepEqual(book.sim_sell_20000, {
+    target_noid: 20000,
+    filled_noid: 8000,
+    full_fill: false,
+    avg_price: 0.0875,
+    slippage_pct: 20.45,
+  });
+  // Buy 20,000: only 10,000 available -> partial fill, avg 0.128, slip vs 0.11 = 16.36%
+  assert.deepEqual(book.sim_buy_20000, {
+    target_noid: 20000,
+    filled_noid: 10000,
+    full_fill: false,
+    avg_price: 0.128,
+    slippage_pct: 16.36,
+  });
+
+  // Cap at 50 levels per side and handle stale: true cleanly
+  const manyBids = Array.from({ length: 65 }, (_, i) => ({
+    price: Number((0.11 - i * 0.0005).toFixed(6)),
+    amount: 500,
+  }));
+  const manyAsks = Array.from({ length: 65 }, (_, i) => ({
+    price: Number((0.115 + i * 0.0005).toFixed(6)),
+    amount: 500,
+  }));
+  const capped = parseNoidiumBook({ ts, stale: true, bids: manyBids, asks: manyAsks });
+  assert.ok(capped);
+  assert.equal(capped.stale, true);
+  assert.equal(capped.levels_bid, 50);
+  assert.equal(capped.levels_ask, 50);
+  assert.equal(capped.bid_depth_noid, 25000);
+  assert.equal(capped.ask_depth_noid, 25000);
+  assert.equal(capped.sim_sell_20000.full_fill, true);
+  assert.equal(capped.sim_buy_20000.full_fill, true);
+
+  // Malformed payloads fail closed to null
+  for (const bad of [
+    null,
+    {},
+    { ts, bids: [], asks: [{ price: 0.12, amount: 10 }] },
+    { ts, bids: [{ price: 0.1, amount: 10 }], asks: [] },
+    { ts, bids: [{ price: 0.15, amount: 10 }], asks: [{ price: 0.12, amount: 10 }] }, // crossed book
+    { ts, bids: [{ price: -0.1, amount: 10 }], asks: [{ price: 0.12, amount: 10 }] },
+    { ts, bids: [{ price: 0.1, amount: 0 }], asks: [{ price: 0.12, amount: 10 }] },
+    { ts, bids: [{ price: 1e-13, amount: 10 }], asks: [{ price: 0.12, amount: 10 }] },
+    { ts, bids: [{ price: 0.1, amount: 10 }], asks: [{ price: 0.12, amount: NaN }] },
+    { ts: "invalid", bids: [{ price: 0.1, amount: 10 }], asks: [{ price: 0.12, amount: 10 }] },
+    { ts, source_ts: "bad", bids: [{ price: 0.1, amount: 10 }], asks: [{ price: 0.12, amount: 10 }] },
+    { ts, stale: "yes", bids: [{ price: 0.1, amount: 10 }], asks: [{ price: 0.12, amount: 10 }] },
+  ]) {
+    assert.equal(parseNoidiumBook(bad), null);
+  }
+
+  // Best-effort isolation: book failure must never break prices or block writing market.json
+  await withTempDir(async (dir) => {
+    const outPath = path.join(dir, "market.json");
+    const res = await runUpdate({
+      outputPath: outPath,
+      fetchImpl: makeMockFetch(
+        defaultRoutes({
+          [ENDPOINTS.noidiumBook]: () => makeJsonResponse("upstream down", { status: 503 }),
+        }),
+      ),
+      nowMs: BASE_NOW_MS,
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.payload.eth_usd, 3210);
+    assert.equal(res.payload.noid_usd, 0.64);
+    assert.equal(res.payload.safetrade_book, null);
+    assert.equal(res.snapshot.safetradeBook, null);
+  });
+});
+
+test("A2 parseNoidiumArchive: reorgs summary, 50-entry cap, empty reorgs, malformed rejection, and best-effort isolation", async () => {
+  assert.equal(ENDPOINTS.noidiumArchive, "https://api.noidium.com/v1/archive");
+  assert.equal(ARCHIVE_MAX_REORGS, 50);
+
+  const baseAt = 1796092298;
+  const parsed = parseNoidiumArchive({
+    top: 356877,
+    canonical: 122380,
+    orphaned: 1745,
+    reorgs: [
+      { at: baseAt - 300, fork_height: 356800, depth: 3, orphaned: "[[356801,356802,356803]]" },
+      { at: baseAt, fork_height: 356863, depth: 1, orphaned: "[[356864]]" },
+    ],
+  });
+  assert.deepEqual(parsed, {
+    recent_count: 2,
+    max_depth: 3,
+    span_blocks: 77,
+    last_reorg_at: new Date(baseAt * 1000).toISOString().replace(/\.\d{3}Z$/, "Z"),
+    orphaned_total: 1745,
+    top_height: 356877,
+  });
+
+  // Empty reorgs array is valid
+  const empty = parseNoidiumArchive({ top: 356877, canonical: 122380, orphaned: 0, reorgs: [] });
+  assert.deepEqual(empty, {
+    recent_count: 0,
+    max_depth: 0,
+    span_blocks: null,
+    last_reorg_at: null,
+    orphaned_total: 0,
+    top_height: 356877,
+  });
+
+  // More than 50 reorgs -> capped to 50 newest
+  const sixty = Array.from({ length: 60 }, (_, i) => ({
+    at: baseAt - i * 60,
+    fork_height: 356877 - (i + 1) * 10,
+    depth: i === 55 ? 9 : 1, // older than newest 50 -> excluded from max_depth
+    orphaned: "[]",
+  }));
+  const capped = parseNoidiumArchive({ top: 356877, canonical: 122380, orphaned: 200, reorgs: sixty });
+  assert.equal(capped.recent_count, 50);
+  assert.equal(capped.max_depth, 1);
+  assert.equal(capped.span_blocks, 500);
+
+  // Malformed payloads fail closed to null
+  for (const bad of [
+    null,
+    {},
+    { top: 0, orphaned: 0, reorgs: [] },
+    { top: 100, orphaned: -1, reorgs: [] },
+    { top: 100, orphaned: 0, reorgs: "not-array" },
+    { top: 100, orphaned: 0, reorgs: [{ at: baseAt, fork_height: 101, depth: 1 }] }, // fork > top
+    { top: 100, orphaned: 0, reorgs: [{ at: baseAt, fork_height: 99, depth: 0 }] }, // depth <= 0
+    { top: 100, orphaned: 0, reorgs: [{ at: "bad", fork_height: 99, depth: 1 }] },
+  ]) {
+    assert.equal(parseNoidiumArchive(bad), null);
+  }
+
+  // Best-effort isolation in runUpdate
+  await withTempDir(async (dir) => {
+    const outPath = path.join(dir, "market.json");
+    const res = await runUpdate({
+      outputPath: outPath,
+      fetchImpl: makeMockFetch(
+        defaultRoutes({
+          [ENDPOINTS.noidiumArchive]: () => makeJsonResponse("err", { status: 500 }),
+        }),
+      ),
+      nowMs: BASE_NOW_MS,
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.payload.parano1d.top_producer_share_pct, 81.16);
+    assert.equal(res.payload.parano1d.reorgs, null);
+    assert.equal(res.snapshot.parano1d.reorgs, null);
+  });
+});
+
+test("A3 parseNoidiumPriceHistory: downsampling <=48 pts preserving first/last, sorting, malformed rejection, and best-effort isolation", async () => {
+  assert.equal(ENDPOINTS.noidiumPrice7d, "https://api.noidium.com/v1/noid-price?days=7");
+  assert.equal(PRICE_HISTORY_MAX_POINTS, 48);
+
+  // 481-point realistic payload -> downsampled to exact 48 pts preserving exact first & last
+  const big = samplePrice7dPayload(481);
+  const down = parseNoidiumPriceHistory(big);
+  assert.ok(Array.isArray(down));
+  assert.equal(down.length, 48);
+  assert.deepEqual(down[0], [big.history[0].t, big.history[0].price_usd]);
+  assert.deepEqual(down[47], [big.history[480].t, big.history[480].price_usd]);
+  for (let i = 1; i < down.length; i += 1) {
+    assert.ok(down[i][0] > down[i - 1][0], "timestamps must remain strictly monotonic");
+  }
+
+  // Unsorted input with duplicate timestamp -> sorted & deduplicated cleanly
+  const unsorted = parseNoidiumPriceHistory({
+    history: [
+      { t: 1795490000, price_usd: 0.11 },
+      { t: 1795488656, price_usd: 0.09705941 },
+      { t: 1795490000, price_usd: 0.12 },
+      { t: 1795495000, price_usd: 0.105 },
+    ],
+  });
+  assert.deepEqual(unsorted, [
+    [1795488656, 0.09705941],
+    [1795490000, 0.12],
+    [1795495000, 0.105],
+  ]);
+
+  // Malformed payloads fail closed to null
+  for (const bad of [
+    null,
+    {},
+    { history: [] },
+    { history: [{ t: 1795488656, price_usd: 0.1 }] }, // < 2 points
+    { history: [{ t: 1795488656, price_usd: 0.1 }, { t: 1795488656, price_usd: 0.11 }] }, // 1 unique ts
+    { history: [{ t: 100, price_usd: 0.1 }, { t: 200, price_usd: 0.11 }] }, // pre-2020
+    { history: [{ t: 1795488656, price_usd: 0 }, { t: 1795489000, price_usd: 0.11 }] },
+    { history: [{ t: 1795488656, price_usd: 1e-13 }, { t: 1795489000, price_usd: 0.11 }] },
+    { history: [{ t: 1795488656, price_usd: NaN }, { t: 1795489000, price_usd: 0.11 }] },
+  ]) {
+    assert.equal(parseNoidiumPriceHistory(bad), null);
+  }
+
+  // Best-effort isolation in runUpdate
+  await withTempDir(async (dir) => {
+    const outPath = path.join(dir, "market.json");
+    const res = await runUpdate({
+      outputPath: outPath,
+      fetchImpl: makeMockFetch(
+        defaultRoutes({
+          [ENDPOINTS.noidiumPrice7d]: () => makeJsonResponse({ history: "broken" }),
+        }),
+      ),
+      nowMs: BASE_NOW_MS,
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.payload.noid_usd, 0.64);
+    assert.equal(res.payload.noid_history_7d, null);
+    assert.equal(res.snapshot.noidHistory7d, null);
+  });
+});
+
+test("A5 buildNoidiumHeaders: valid keys, partner fallback, malformed ignored & never leaked, strict api.noidium.com host isolation", async () => {
+  const liveKey = `nk_live_${"a1b2c3d4".repeat(7)}`; // 8 + 56 = 64 chars
+  const testKey = `nk_test_${"9z8y7x6w".repeat(7)}`;
+  assert.equal(liveKey.length, 64);
+  assert.equal(testKey.length, 64);
+
+  // Valid live & test keys on api.noidium.com
+  assert.deepEqual(buildNoidiumHeaders(ENDPOINTS.noidium, { NOIDIUM_API_KEY: liveKey }), {
+    Authorization: `Bearer ${liveKey}`,
+  });
+  assert.deepEqual(buildNoidiumHeaders(ENDPOINTS.noidiumBook, { NOIDIUM_API_KEY: testKey }), {
+    Authorization: `Bearer ${testKey}`,
+  });
+  // API key takes precedence over partner ID when both are valid
+  assert.deepEqual(
+    buildNoidiumHeaders(ENDPOINTS.noidium, {
+      NOIDIUM_API_KEY: liveKey,
+      NOIDIUM_PARTNER_ID: "no1d-swap",
+    }),
+    { Authorization: `Bearer ${liveKey}` },
+  );
+
+  // Partner ID fallback when API key is missing or malformed
+  assert.deepEqual(buildNoidiumHeaders(ENDPOINTS.noidium, { NOIDIUM_PARTNER_ID: "no1d-swap_01" }), {
+    "X-Noidium-Partner": "no1d-swap_01",
+  });
+  for (const badKey of [
+    "",
+    "nk_live_short",
+    `nk_live_${"A".repeat(56)}`, // uppercase rejected
+    `nk_prod_${"a".repeat(56)}`, // bad prefix
+    `${liveKey}x`, // 65 chars
+    `${liveKey}\r\nX-Inject: 1`,
+  ]) {
+    assert.deepEqual(buildNoidiumHeaders(ENDPOINTS.noidium, { NOIDIUM_API_KEY: badKey }), {});
+    assert.deepEqual(
+      buildNoidiumHeaders(ENDPOINTS.noidium, {
+        NOIDIUM_API_KEY: badKey,
+        NOIDIUM_PARTNER_ID: "no1d-swap",
+      }),
+      { "X-Noidium-Partner": "no1d-swap" },
+    );
+  }
+  for (const badPartner of ["", "-leading", "UPPER", "has space", "a".repeat(65), "ok\r\nX: 1"]) {
+    assert.deepEqual(
+      buildNoidiumHeaders(ENDPOINTS.noidium, { NOIDIUM_PARTNER_ID: badPartner }),
+      {},
+    );
+  }
+
+  // Strictly ZERO headers sent to CoinGecko, Kraken, NoidExplorer, HTTP, custom ports, or lookalike hosts
+  for (const otherUrl of [
+    ENDPOINTS.coingecko,
+    ENDPOINTS.kraken,
+    ENDPOINTS.noidexplorer,
+    "http://api.noidium.com/v1/overview",
+    "https://api.noidium.com:8443/v1/overview",
+    "https://evil.api.noidium.com/v1/overview",
+    "https://api.noidium.com.evil.com/v1/overview",
+    "http://127.0.0.1:8545",
+    "not-a-url",
+  ]) {
+    assert.deepEqual(
+      buildNoidiumHeaders(otherUrl, {
+        NOIDIUM_API_KEY: liveKey,
+        NOIDIUM_PARTNER_ID: "no1d-swap",
+      }),
+      {},
+      `must not attach Noidium headers to ${otherUrl}`,
+    );
+  }
+
+  // End-to-end runUpdate verification: Authorization sent ONLY to api.noidium.com, never to CoinGecko/Kraken/NoidExplorer/ETH RPC
+  await withTempDir(async (dir) => {
+    const outPath = path.join(dir, "market.json");
+    const calls = [];
+    const routes = defaultRoutes({
+      "http://127.0.0.1:8545": () =>
+        makeJsonResponse({ jsonrpc: "2.0", id: 1, result: "0x2faf0800" }),
+    });
+    const res = await runUpdate({
+      outputPath: outPath,
+      fetchImpl: makeMockFetch(routes, calls),
+      nowMs: BASE_NOW_MS,
+      ethRpcUrl: "http://127.0.0.1:8545",
+      env: { NOIDIUM_API_KEY: liveKey, NOIDIUM_PARTNER_ID: "no1d-swap" },
+    });
+    assert.equal(res.ok, true);
+    let noidiumHits = 0;
+    let nonNoidiumHits = 0;
+    for (const { url, init } of calls) {
+      const host = new URL(url).hostname;
+      if (host === "api.noidium.com") {
+        noidiumHits += 1;
+        assert.equal(init.headers.Authorization, `Bearer ${liveKey}`);
+        assert.equal(init.headers["X-Noidium-Partner"], undefined);
+      } else {
+        nonNoidiumHits += 1;
+        assert.equal(init.headers.Authorization, undefined, `Authorization leaked to ${url}`);
+        assert.equal(
+          init.headers["X-Noidium-Partner"],
+          undefined,
+          `X-Noidium-Partner leaked to ${url}`,
+        );
+      }
+    }
+    assert.equal(noidiumHits, 5); // overview, blocks, book, archive, price7d
+    assert.equal(nonNoidiumHits, 4); // coingecko, kraken, noidexplorer, eth rpc
+  });
+
+  // Error messages from fetchJsonStrict never leak API key value
+  await assert.rejects(
+    fetchJsonStrict(ENDPOINTS.noidium, {
+      fetchImpl: async () => makeJsonResponse("unauthorized", { status: 401 }),
+      env: { NOIDIUM_API_KEY: liveKey },
+    }),
+    (err) => {
+      assert.equal(String(err.message).includes(liveKey), false);
+      assert.equal(String(err.message).includes("Bearer"), false);
+      return true;
+    },
+  );
 });

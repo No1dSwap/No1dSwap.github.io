@@ -62,6 +62,9 @@ jobs:
           fi
 
       - name: Update market snapshot
+        env:
+          NOIDIUM_API_KEY: ${{ secrets.NOIDIUM_API_KEY }}
+          NOIDIUM_PARTNER_ID: ${{ secrets.NOIDIUM_PARTNER_ID }}
         run: node scripts/update-market.mjs --out _site/data/market.json --soft-fail --no-rate-limit
 
       - name: Fetch the live site's last good offers.json

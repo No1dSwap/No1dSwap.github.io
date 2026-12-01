@@ -50,6 +50,12 @@ h1, h2, h3, h4 {
   letter-spacing: var(--track-tight);
 }
 
+h1, h2, h3,
+.brand-name,
+.hero-title {
+  font-family: var(--font-display);
+}
+
 p {
   margin: 0 0 var(--s-3);
 }
@@ -1083,6 +1089,193 @@ section[tabindex="-1"]:focus {
   border-left-color: var(--rule-2);
 }
 
+/* 7-day NOID/USD pure-SVG sparkline */
+.asset-sparkline {
+  display: grid;
+  gap: 6px;
+  padding: var(--s-2) var(--s-3);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-ctl);
+}
+
+.sparkline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-3);
+}
+
+.sparkline-label {
+  font-size: var(--fs-xs);
+  color: var(--faint);
+}
+
+.sparkline-meta {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--quiet);
+}
+
+.sparkline-meta.sparkline-up {
+  color: var(--safe);
+}
+
+.sparkline-meta.sparkline-down {
+  color: var(--alarm);
+}
+
+.sparkline-meta.sparkline-flat {
+  color: var(--quiet);
+}
+
+.sparkline-svg {
+  width: 100%;
+  height: 42px;
+  display: block;
+}
+
+.sparkline-line {
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.sparkline-area {
+  stroke: none;
+  fill-opacity: 0.12;
+}
+
+.sparkline-dot {
+  stroke: var(--bg);
+  stroke-width: 1;
+}
+
+.sparkline-svg.sparkline-up .sparkline-line {
+  stroke: var(--safe);
+}
+
+.sparkline-svg.sparkline-up .sparkline-area,
+.sparkline-svg.sparkline-up .sparkline-dot {
+  fill: var(--safe);
+}
+
+.sparkline-svg.sparkline-down .sparkline-line {
+  stroke: var(--alarm);
+}
+
+.sparkline-svg.sparkline-down .sparkline-area,
+.sparkline-svg.sparkline-down .sparkline-dot {
+  fill: var(--alarm);
+}
+
+.sparkline-svg.sparkline-flat .sparkline-line {
+  stroke: var(--quiet);
+}
+
+.sparkline-svg.sparkline-flat .sparkline-area,
+.sparkline-svg.sparkline-flat .sparkline-dot {
+  fill: var(--quiet);
+}
+
+.asset-sparkline.is-stale,
+.sparkline-svg.is-stale {
+  opacity: 0.6;
+}
+
+.asset-sparkline.is-stale .sparkline-meta {
+  color: var(--faint);
+}
+
+.sparkline-svg.is-stale .sparkline-line {
+  stroke: var(--faint);
+}
+
+.sparkline-svg.is-stale .sparkline-area,
+.sparkline-svg.is-stale .sparkline-dot {
+  fill: var(--faint);
+}
+
+/* SafeTrade NOID/USDT order-book depth readout */
+.book-slot {
+  min-width: 0;
+}
+
+.book-panel {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-panel);
+  padding: var(--s-4) var(--s-5);
+  display: grid;
+  gap: var(--s-3);
+  box-shadow: var(--shadow-panel);
+}
+
+.book-panel.is-stale {
+  opacity: 0.72;
+}
+
+.book-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.book-title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.book-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.8fr);
+  gap: var(--s-3);
+}
+
+.book-cell {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  min-width: 0;
+  padding: var(--s-2) var(--s-3);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--rule-2);
+  border-radius: 0 var(--r-ctl) var(--r-ctl) 0;
+}
+
+.book-cell-impact.is-thin {
+  background: var(--due-bg);
+  border-color: var(--due-rule);
+  border-left-color: var(--due);
+}
+
+.book-cell-impact.is-thin .asset-fact-label {
+  color: var(--due);
+}
+
+.book-impact-line {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.book-subnote {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--faint);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 .market-facts-bar {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1113,6 +1306,16 @@ section[tabindex="-1"]:focus {
 
 .asset-fact-note {
   font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--quiet);
+}
+
+.asset-fact-reorg {
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px solid var(--due-rule);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
   line-height: 1.4;
   color: var(--quiet);
 }
@@ -1262,6 +1465,7 @@ section[tabindex="-1"]:focus {
     grid-template-columns: 1fr;
   }
 
+  .book-grid,
   .market-facts-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1277,6 +1481,7 @@ section[tabindex="-1"]:focus {
   }
 
   .asset-card,
+  .book-panel,
   .calc-panel {
     padding: var(--s-4);
   }
@@ -1285,6 +1490,7 @@ section[tabindex="-1"]:focus {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .book-grid,
   .market-facts-bar,
   .calc-grid {
     grid-template-columns: 1fr;

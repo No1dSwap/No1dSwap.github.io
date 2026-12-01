@@ -80,6 +80,227 @@ function clearNode(node) {
   }
 }
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function svgEl(tag, attrs = null, children = null) {
+  const node = document.createElementNS(SVG_NS, tag);
+  if (attrs) {
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === undefined || v === null || v === false) continue;
+      node.setAttribute(k, String(v));
+    }
+  }
+  if (children !== null && children !== undefined) {
+    const list = Array.isArray(children) ? children : [children];
+    for (const child of list) {
+      if (child) node.appendChild(child);
+    }
+  }
+  return node;
+}
+
+function buildNoidSparkline(history, muted) {
+  if (!history || !Array.isArray(history.points) || history.points.length < 2) {
+    return null;
+  }
+  if (typeof document.createElementNS !== "function") {
+    return null;
+  }
+
+  const pts = history.points;
+  const roundedChange = Math.round(history.change7dPct * 10) / 10;
+  let dirClass = "sparkline-flat";
+  let changeStr = "0.0%";
+  if (roundedChange > 0) {
+    dirClass = "sparkline-up";
+    changeStr = `+${roundedChange.toFixed(1)}%`;
+  } else if (roundedChange < 0) {
+    dirClass = "sparkline-down";
+    changeStr = `${roundedChange.toFixed(1)}%`;
+  }
+
+  const lowText = formatUsd(history.minUsd);
+  const highText = formatUsd(history.maxUsd);
+  const ariaLabel = `NOID 7-day USD trend: ${changeStr}, low ${lowText}, high ${highText}`;
+
+  const width = 180;
+  const height = 42;
+  const padX = 3;
+  const padY = 4;
+  const plotW = width - padX * 2;
+  const plotH = height - padY * 2;
+  const bottomY = (padY + plotH).toFixed(1);
+
+  const tMin = pts[0][0];
+  const tMax = pts[pts.length - 1][0];
+  const tSpan = tMax - tMin;
+  const pMin = history.minUsd;
+  const pMax = history.maxUsd;
+  const pSpan = pMax - pMin;
+
+  const coords = pts.map(([t, price]) => {
+    const x = tSpan > 0 ? padX + ((t - tMin) / tSpan) * plotW : padX;
+    const y = pSpan > 0 ? padY + (1 - (price - pMin) / pSpan) * plotH : padY + plotH / 2;
+    return [x.toFixed(1), y.toFixed(1)];
+  });
+
+  const polylinePts = coords.map(([x, y]) => `${x},${y}`).join(" ");
+  const areaPath =
+    `M ${coords[0][0]},${coords[0][1]} ` +
+    coords
+      .slice(1)
+      .map(([x, y]) => `L ${x},${y}`)
+      .join(" ") +
+    ` L ${coords[coords.length - 1][0]},${bottomY} L ${coords[0][0]},${bottomY} Z`;
+  const lastCoord = coords[coords.length - 1];
+
+  const staleCls = muted ? " is-stale" : "";
+  const svg = svgEl(
+    "svg",
+    {
+      class: `sparkline-svg ${dirClass}${staleCls}`,
+      viewBox: `0 0 ${width} ${height}`,
+      role: "img",
+      "aria-label": ariaLabel,
+      focusable: "false",
+    },
+    [
+      svgEl("path", { class: "sparkline-area", d: areaPath }),
+      svgEl("polyline", { class: "sparkline-line", fill: "none", points: polylinePts }),
+      svgEl("circle", {
+        class: "sparkline-dot",
+        cx: lastCoord[0],
+        cy: lastCoord[1],
+        r: "2.2",
+      }),
+    ],
+  );
+
+  return el("div", { className: `asset-sparkline ${dirClass}${staleCls}` }, [
+    el("div", { className: "sparkline-head" }, [
+      el("span", { className: "sparkline-label", text: "7d USD trend" }),
+      el("span", {
+        className: `sparkline-meta num ${dirClass}`,
+        text: `${changeStr} · ${lowText}–${highText}`,
+      }),
+    ]),
+    svg,
+  ]);
+}
+
+function formatBookSimLine(label, sim) {
+  if (!sim || sim.filledNoid <= 0) {
+    return `${label}: no visible liquidity`;
+  }
+  const slipStr =
+    sim.slippagePct !== null ? `${formatQuoteNumber(sim.slippagePct, 2)}% vs mid` : "—";
+  if (sim.fullFill) {
+    return `${label}: full fill at ${formatUsd(sim.avgPrice)} (${slipStr})`;
+  }
+  const pctFilled = Math.round((sim.filledNoid / sim.targetNoid) * 100);
+  return `${label}: partial ${formatQuoteNumber(sim.filledNoid, 0)} / ${formatQuoteNumber(sim.targetNoid, 0)} NOID (${pctFilled}%) · avg ${formatUsd(sim.avgPrice)} (${slipStr})`;
+}
+
+function formatCompactSim(sim) {
+  if (!sim || sim.filledNoid <= 0) return "no liquidity";
+  if (sim.fullFill) {
+    return `${formatQuoteNumber(sim.slippagePct, 2)}% vs mid`;
+  }
+  return `partial ${formatQuoteNumber(sim.filledNoid, 0)} NOID (${formatQuoteNumber(sim.slippagePct, 2)}% vs mid)`;
+}
+
+function buildSafeTradeBookPanel(book, isSample) {
+  const badges = [
+    el("span", { className: "badge badge-neutral", text: "Off-chain CEX · reference only" }),
+  ];
+  if (book.isStale) {
+    badges.push(el("span", { className: "badge badge-due", text: "book stale" }));
+  }
+  if (isSample) {
+    badges.push(el("span", { className: "badge badge-due", text: "Sample data" }));
+  }
+
+  const isThin20k = !book.simSell20000.fullFill || !book.simBuy20000.fullFill;
+  const spreadText = `${formatQuoteNumber(book.spreadPct, 2)}%`;
+
+  return el(
+    "div",
+    {
+      className: `book-panel${book.isStale ? " is-stale" : ""}`,
+      role: "region",
+      "aria-label": "SafeTrade NOID/USDT order book depth",
+    },
+    [
+      el("div", { className: "book-head" }, [
+        el("h3", {
+          className: "book-title",
+          text: "SafeTrade NOID/USDT order book (top 50 levels)",
+        }),
+        el("div", { className: "offer-badges" }, badges),
+      ]),
+      el("div", { className: "book-grid" }, [
+        el("div", { className: "book-cell" }, [
+          el("span", { className: "asset-fact-label", text: "Best bid / ask" }),
+          el("span", {
+            className: "asset-fact-val num",
+            text: `${formatUsd(book.bestBid)} / ${formatUsd(book.bestAsk)}`,
+          }),
+          el("span", {
+            className: "book-subnote num",
+            text: `Mid ${formatUsd(book.mid)} · spread ${spreadText}`,
+          }),
+        ]),
+        el("div", { className: "book-cell" }, [
+          el("span", {
+            className: "asset-fact-label",
+            text: `Visible bids (top ${book.levelsBid})`,
+          }),
+          el("span", {
+            className: "asset-fact-val num",
+            text: `${formatQuoteNumber(book.bidDepthNoid, 0)} NOID`,
+          }),
+          el("span", {
+            className: "book-subnote num",
+            text: `${formatUsdVolume(book.bidDepthUsd)} total bid depth`,
+          }),
+        ]),
+        el("div", { className: "book-cell" }, [
+          el("span", {
+            className: "asset-fact-label",
+            text: `Visible asks (top ${book.levelsAsk})`,
+          }),
+          el("span", {
+            className: "asset-fact-val num",
+            text: `${formatQuoteNumber(book.askDepthNoid, 0)} NOID`,
+          }),
+          el("span", {
+            className: "book-subnote num",
+            text: `${formatUsdVolume(book.askDepthUsd)} total ask depth`,
+          }),
+        ]),
+        el("div", { className: `book-cell book-cell-impact${isThin20k ? " is-thin" : ""}` }, [
+          el("span", {
+            className: "asset-fact-label",
+            text: "Illustrative 20,000 NOID book impact (mainnet cap)",
+          }),
+          el("span", {
+            className: "book-impact-line num",
+            text: formatBookSimLine("Sell 20,000", book.simSell20000),
+          }),
+          el("span", {
+            className: "book-impact-line num",
+            text: formatBookSimLine("Buy 20,000", book.simBuy20000),
+          }),
+          el("span", {
+            className: "book-subnote num",
+            text: `5,000 NOID: sell ${formatCompactSim(book.simSell5000)} · buy ${formatCompactSim(book.simBuy5000)}`,
+          }),
+        ]),
+      ]),
+    ],
+  );
+}
+
 function formatUtcShort(isoStr) {
   if (!isoStr || typeof isoStr !== "string") return "—";
   const d = new Date(isoStr);
@@ -139,6 +360,9 @@ export async function mountMarketStrip(options = {}) {
 
   // 2. Asset Cards container (NOID & ETH)
   const assetGrid = el("div", { className: "asset-grid" });
+
+  // 2b. Optional SafeTrade order-book depth slot (hidden when unavailable)
+  const bookSlot = el("div", { className: "book-slot", hidden: true });
 
   // 3. Small Facts Bar (Parano1d top producer, ETH gas, swap time, refund deadlines)
   const factsBar = el("div", {
@@ -292,6 +516,7 @@ export async function mountMarketStrip(options = {}) {
 
   strip.appendChild(head);
   strip.appendChild(assetGrid);
+  strip.appendChild(bookSlot);
   strip.appendChild(factsBar);
   strip.appendChild(calcPanel);
   strip.appendChild(disclaimer);
@@ -509,6 +734,11 @@ export async function mountMarketStrip(options = {}) {
       );
     }
 
+    const noidSparkline =
+      !isHidden && snap && snap.ok && snap.hasNoidPrice && snap.noidHistory7d
+        ? buildNoidSparkline(snap.noidHistory7d, noidMuted)
+        : null;
+
     const noidCard = el(
       "article",
       { className: `asset-card asset-card-noid${noidMutedCls}` },
@@ -521,6 +751,7 @@ export async function mountMarketStrip(options = {}) {
           el("div", { className: "offer-badges" }, noidHeadBadges),
         ]),
         el("div", { className: `asset-price-row${noidMutedCls}` }, noidPriceChildren),
+        noidSparkline,
         el("div", { className: "asset-facts" }, [
           makeFactCell("Address", "o1… (bech32m)"),
           makeFactCell("Block time", `~${PROTOCOL_CONSTANTS.parano1d.blockNomSeconds} s`),
@@ -615,13 +846,36 @@ export async function mountMarketStrip(options = {}) {
     assetGrid.appendChild(noidCard);
     assetGrid.appendChild(ethCard);
 
-    // Small Facts Bar (prominent miner warning, gas, usual swap time, worst-case deadlines)
+    // Optional SafeTrade order-book depth panel
+    clearNode(bookSlot);
+    if (!isHidden && snap && snap.ok && snap.safetradeBook) {
+      bookSlot.hidden = false;
+      bookSlot.appendChild(buildSafeTradeBookPanel(snap.safetradeBook, snap.isSample));
+    } else {
+      bookSlot.hidden = true;
+    }
+
+    // Small Facts Bar (prominent miner warning + observed reorgs, gas, usual swap time, worst-case deadlines)
     clearNode(factsBar);
     const producerDetail = shareUnconfirmed
       ? `Unconfirmed — the program only warns about the mining share`
       : snap && snap.ok && snap.parano1d
         ? `${formatQuoteNumber(snap.parano1d.topProducerSharePct, 1)}% over ${snap.parano1d.windowBlocks} blocks · measured ${formatUtcShort(snap.parano1d.measuredAtUtc)}${shareStale ? " · stale" : ""}${snap.parano1d.shareSingleSource ? " · one source (Noidium); the desktop app checks your own node before Bob locks" : ""} · the program warns Bob above 35%, loudly above 50%`
         : `${PROTOCOL_CONSTANTS.minerConcentration.recentProducerPct} · measured ${PROTOCOL_CONSTANTS.minerConcentration.recentProducerDateUtc} UTC · the program warns Bob above 35%, loudly above 50%`;
+
+    let reorgNode = null;
+    if (!isHidden && snap && snap.ok && snap.parano1d && snap.parano1d.reorgs) {
+      const r = snap.parano1d.reorgs;
+      const finality = PROTOCOL_CONSTANTS.parano1d.finalityBlocks;
+      const reorgText =
+        r.recentCount > 0
+          ? `Recent reorgs: max depth ${r.maxDepth} across ${r.recentCount} observed${r.spanBlocks !== null ? ` over ${formatQuoteNumber(r.spanBlocks, 0)} blocks` : ""} (hard finality: ${finality} blocks)`
+          : `Recent reorgs: 0 observed (${formatQuoteNumber(r.orphanedTotal, 0)} orphaned · hard finality: ${finality} blocks)`;
+      reorgNode = el("span", {
+        className: `asset-fact-reorg num${r.maxDepth >= finality ? " c-alarm" : ""}`,
+        text: reorgText,
+      });
+    }
 
     factsBar.appendChild(
       el("div", { className: `market-fact market-fact-warn${shareStale ? " is-stale" : ""}` }, [
@@ -632,6 +886,7 @@ export async function mountMarketStrip(options = {}) {
         el("span", { className: "asset-fact-val num", text: producerDetail }),
         // Static dated warning: shown whether or not the live share is known.
         el("span", { className: "asset-fact-note", text: STATIC_PRODUCER_WARNING }),
+        reorgNode,
       ]),
     );
     factsBar.appendChild(

@@ -664,3 +664,190 @@ test("USDT/USDC direct NOID/USD reference diff works even when eth_usd === null 
   assert.equal(overMain.ok, true);
   assert.equal(overMain.withinMainnetCaps, false);
 });
+
+test("A1/A2/A3 optional Noidium enrichments: legacy v1 backwards-compat, strict parsing, malformed fail-closed, and 64 KiB budget", () => {
+  const now = Date.parse("2026-11-26T13:40:00Z");
+
+  // 1. Shipped sample data/market.json stays tiny (< 8 KiB, << 64 KiB desktop cap) and parses all enrichments cleanly
+  const rawDefault = fs.readFileSync(MARKET_JSON_PATH, "utf8");
+  const rawBytes = Buffer.byteLength(rawDefault, "utf8");
+  assert.ok(rawBytes < 8192, `expected data/market.json < 8 KiB, got ${rawBytes}`);
+  assert.ok(rawBytes <= 65536, `expected data/market.json <= 64 KiB, got ${rawBytes}`);
+  const sampleSnap = parseMarketSnapshot(rawDefault, now);
+  assert.equal(sampleSnap.ok, true);
+  assert.equal(sampleSnap.isSample, true);
+  assert.ok(sampleSnap.safetradeBook);
+  assert.equal(sampleSnap.safetradeBook.bestBid, 0.635);
+  assert.equal(sampleSnap.safetradeBook.bestAsk, 0.645);
+  assert.equal(sampleSnap.safetradeBook.simSell20000.fullFill, false);
+  assert.ok(sampleSnap.parano1d.reorgs);
+  assert.equal(sampleSnap.parano1d.reorgs.maxDepth, 1);
+  assert.equal(sampleSnap.parano1d.reorgs.recentCount, 12);
+  assert.ok(sampleSnap.noidHistory7d);
+  assert.equal(sampleSnap.noidHistory7d.points.length, 8);
+  assert.equal(sampleSnap.noidHistory7d.minUsd, 0.57);
+  assert.equal(sampleSnap.noidHistory7d.maxUsd, 0.64);
+  assert.ok(sampleSnap.noidHistory7d.change7dPct > 0);
+
+  // 2. Legacy v1 snapshot omitting all new fields remains 100% valid with null enrichments
+  const legacy = parseMarketSnapshot(validSampleObj(), now);
+  assert.equal(legacy.ok, true);
+  assert.equal(legacy.safetradeBook, null);
+  assert.equal(legacy.parano1d.reorgs, null);
+  assert.equal(legacy.noidHistory7d, null);
+
+  // 3. safetrade_book: valid fresh/stale vs expired/malformed (degrades cleanly to null without breaking prices)
+  const validBook = {
+    ts: "2026-11-26T13:30:00Z",
+    stale: false,
+    best_bid: 0.11,
+    best_ask: 0.114,
+    mid: 0.112,
+    spread_pct: 3.5714,
+    levels_bid: 50,
+    levels_ask: 50,
+    bid_depth_noid: 6200,
+    bid_depth_usd: 640,
+    ask_depth_noid: 9100,
+    ask_depth_usd: 1120,
+    sim_sell_5000: { target_noid: 5000, filled_noid: 5000, full_fill: true, avg_price: 0.104, slippage_pct: 7.14 },
+    sim_buy_5000: { target_noid: 5000, filled_noid: 5000, full_fill: true, avg_price: 0.121, slippage_pct: 8.04 },
+    sim_sell_20000: { target_noid: 20000, filled_noid: 6200, full_fill: false, avg_price: 0.1032, slippage_pct: 7.86 },
+    sim_buy_20000: { target_noid: 20000, filled_noid: 9100, full_fill: false, avg_price: 0.1231, slippage_pct: 9.91 },
+  };
+  const withBook = parseMarketSnapshot(validSampleObj({ safetrade_book: validBook }), now);
+  assert.equal(withBook.ok, true);
+  assert.ok(withBook.safetradeBook);
+  assert.equal(withBook.safetradeBook.isStale, false);
+
+  const staleBook = parseMarketSnapshot(
+    validSampleObj({ safetrade_book: { ...validBook, stale: true } }),
+    now,
+  );
+  assert.equal(staleBook.ok, true);
+  assert.equal(staleBook.safetradeBook.isStale, true);
+
+  // Expired book (>6h old ts) hidden -> null
+  const oldBook = parseMarketSnapshot(
+    validSampleObj({ safetrade_book: { ...validBook, ts: "2026-11-26T06:00:00Z" } }),
+    now,
+  );
+  assert.equal(oldBook.ok, true);
+  assert.equal(oldBook.safetradeBook, null);
+
+  for (const badBook of [
+    "bad",
+    {},
+    { ...validBook, best_bid: 0.12, best_ask: 0.11 }, // crossed
+    { ...validBook, best_bid: -1 },
+    { ...validBook, levels_bid: 51 },
+    { ...validBook, ts: "2026-11-26T14:00:00Z" }, // > 5 min future
+    { ...validBook, sim_sell_20000: { target_noid: 20000, filled_noid: 5000, full_fill: true, avg_price: 0.1, slippage_pct: 5 } }, // inconsistent full_fill
+    { ...validBook, sim_buy_20000: null },
+  ]) {
+    const res = parseMarketSnapshot(validSampleObj({ safetrade_book: badBook }), now);
+    assert.equal(res.ok, true);
+    assert.equal(res.ethUsd, 3200);
+    assert.equal(res.safetradeBook, null);
+  }
+
+  // 4. parano1d.reorgs: valid non-empty/empty vs malformed/expired
+  const validReorgs = {
+    recent_count: 50,
+    max_depth: 1,
+    span_blocks: 1400,
+    last_reorg_at: "2026-11-26T13:20:00Z",
+    orphaned_total: 1745,
+    top_height: 356877,
+  };
+  const withReorgs = parseMarketSnapshot(
+    validSampleObj({ parano1d: { ...validSampleObj().parano1d, reorgs: validReorgs } }),
+    now,
+  );
+  assert.equal(withReorgs.ok, true);
+  assert.equal(withReorgs.parano1d.reorgs.recentCount, 50);
+  assert.equal(withReorgs.parano1d.reorgs.maxDepth, 1);
+
+  const emptyReorgs = parseMarketSnapshot(
+    validSampleObj({
+      parano1d: {
+        ...validSampleObj().parano1d,
+        reorgs: {
+          recent_count: 0,
+          max_depth: 0,
+          span_blocks: null,
+          last_reorg_at: null,
+          orphaned_total: 0,
+          top_height: 356877,
+        },
+      },
+    }),
+    now,
+  );
+  assert.equal(emptyReorgs.ok, true);
+  assert.equal(emptyReorgs.parano1d.reorgs.recentCount, 0);
+  assert.equal(emptyReorgs.parano1d.reorgs.maxDepth, 0);
+
+  for (const badReorgs of [
+    "bad",
+    { ...validReorgs, recent_count: 51 },
+    { ...validReorgs, max_depth: 0 }, // recent_count > 0 requires max_depth >= 1
+    { ...validReorgs, span_blocks: 999999 }, // span > top_height
+    { ...validReorgs, last_reorg_at: "2026-11-26T14:00:00Z" }, // > 5 min future
+    { ...validReorgs, orphaned_total: -1 },
+  ]) {
+    const res = parseMarketSnapshot(
+      validSampleObj({ parano1d: { ...validSampleObj().parano1d, reorgs: badReorgs } }),
+      now,
+    );
+    assert.equal(res.ok, true);
+    assert.equal(res.parano1d.reorgs, null);
+  }
+
+  // 5. noid_history_7d: valid, bounded <=64, monotonic, malformed -> null
+  const baseS = Math.floor(Date.parse("2026-11-26T13:00:00Z") / 1000);
+  const validHist = [
+    [baseS - 3600, 0.1],
+    [baseS - 1800, 0.12],
+    [baseS, 0.114],
+  ];
+  const withHist = parseMarketSnapshot(validSampleObj({ noid_history_7d: validHist }), now);
+  assert.equal(withHist.ok, true);
+  assert.ok(withHist.noidHistory7d);
+  assert.equal(withHist.noidHistory7d.points.length, 3);
+  assert.equal(withHist.noidHistory7d.minUsd, 0.1);
+  assert.equal(withHist.noidHistory7d.maxUsd, 0.12);
+  assert.ok(Math.abs(withHist.noidHistory7d.change7dPct - 14) < 1e-9);
+
+  // 65 points exceeds MAX_HISTORY_POINTS (64) -> fails closed to null
+  const tooMany = Array.from({ length: 65 }, (_, i) => [baseS - (65 - i) * 60, 0.1 + i * 0.001]);
+  for (const badHist of [
+    "bad",
+    [],
+    [[baseS, 0.1]],
+    tooMany,
+    [[baseS, 0.1], [baseS - 60, 0.11]], // non-monotonic
+    [[baseS - 60, 0.1], [baseS, 0]], // non-positive price
+    [[baseS - 60, 0.1], [baseS, 1e-13]], // below MIN_POSITIVE_NUM
+    [[baseS - 60, 0.1], [Math.floor(now / 1000) + 600, 0.11]], // future > 5 min
+  ]) {
+    const res = parseMarketSnapshot(validSampleObj({ noid_history_7d: badHist }), now);
+    assert.equal(res.ok, true);
+    assert.equal(res.noidHistory7d, null);
+  }
+
+  // Expired snapshot (>6h) hides all optional enrichments
+  const expiredAll = parseMarketSnapshot(
+    validSampleObj({
+      safetrade_book: validBook,
+      parano1d: { ...validSampleObj().parano1d, reorgs: validReorgs },
+      noid_history_7d: validHist,
+    }),
+    now + EXPIRE_AFTER_MS + 60_000,
+  );
+  assert.equal(expiredAll.ok, true);
+  assert.equal(expiredAll.isExpired, true);
+  assert.equal(expiredAll.safetradeBook, null);
+  assert.equal(expiredAll.parano1d.reorgs, null);
+  assert.equal(expiredAll.noidHistory7d, null);
+});
