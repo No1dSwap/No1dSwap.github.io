@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   ASSET_SPECS,
+  ERC20_HTLC_CODE_HASH,
   decodeInvite,
   encodeBech32m,
   encodeInvite,
@@ -928,4 +929,78 @@ test("L-14, L-15, L-16, L-18 & M-11 CSS/HTML/README static audit fixes", () => {
   assert.match(interOfl, /^Copyright \(c\) 2016 The Inter Project Authors/);
   assert.match(fontsReadme, /Copyright \(c\) 2016 The Inter Project Authors/);
   assert.doesNotMatch(fontsReadme, /Copyright 2020 The Inter Project Authors/);
+});
+
+test("v0.3.0 ERC-20 launch copy: caps, Tether/Circle issuer risks, #contracts pins, fail-closed status, and zero placeholders/inline styles", () => {
+  const html = readFileSync(path.join(ROOT_DIR, "index.html"), "utf8");
+
+  // Security invariants: zero inline styles, zero 5E9011 Sepolia placeholders, zero drifting ERC-20 hash copy, v0.2.1 downloads intact
+  assert.doesNotMatch(html, /\sstyle\s*=/i, "index.html must contain zero inline style attributes");
+  assert.doesNotMatch(html, /5e9011/i, "index.html must contain zero Sepolia 5E9011 placeholder strings");
+  assert.doesNotMatch(
+    html,
+    new RegExp(ERC20_HTLC_CODE_HASH, "i"),
+    "index.html should reference ERC20_HTLC_CODE_HASH rather than hardcoding a hash that drifts on re-pinning",
+  );
+  assert.doesNotMatch(html, /releases\/tag\/v0\.3\.0/, "download links must remain on v0.2.1 until signed v0.3.0 installers ship");
+  assert.match(html, /releases\/tag\/v0\.2\.1/);
+
+  // USDT listed before USDC in title, hero, caps, stablecoin risks, contracts, and download copy
+  assert.match(html, /NOID ↔ ETH, USDT &amp; USDC/);
+  assert.match(html, /v0\.3\.0.*NOID.*USDT.*NOID.*USDC/s);
+
+  // Per-swap caps: Mainnet (20,000 NOID / 1 ETH / 2,500 USDT / 2,500 USDC) & Sepolia (20 NOID / 0.01 ETH / 25 USDT / 25 USDC)
+  assert.match(html, /20,000 NOID/);
+  assert.match(html, /1 ETH/);
+  assert.match(html, /2,500 USDT/);
+  assert.match(html, /2,500 USDC/);
+  assert.match(html, /20 NOID/);
+  assert.match(html, /0\.01 ETH/);
+  assert.match(html, /25 USDT/);
+  assert.match(html, /25 USDC/);
+  assert.ok(
+    html.indexOf("2,500 USDT") < html.indexOf("2,500 USDC"),
+    "Mainnet caps must list USDT before USDC",
+  );
+  assert.ok(
+    html.indexOf("25 USDT") < html.indexOf("25 USDC"),
+    "Sepolia caps must list USDT before USDC",
+  );
+
+  // #limits honest stablecoin issuer & gas risk disclosures
+  const limitsStart = html.indexOf('id="limits"');
+  const contractsStart = html.indexOf('id="contracts"');
+  const downloadStart = html.indexOf('id="download"');
+  assert.ok(limitsStart > 0 && contractsStart > limitsStart && downloadStart > contractsStart);
+  const limitsSection = html.slice(limitsStart, contractsStart);
+
+  assert.match(limitsSection, /HTLCPoseidonERC20/);
+  assert.match(limitsSection, /no owner,\s*no pause,\s*no upgrade/i);
+  assert.match(limitsSection, /Tether\s*\(USDT\)/);
+  assert.match(limitsSection, /Circle\s*\(USDC\)/);
+  assert.match(limitsSection, /freeze or blacklist/i);
+  assert.match(limitsSection, /pause transfers/i);
+  assert.match(limitsSection, /upgrade token proxies/i);
+  assert.match(limitsSection, /\$1.*depeg/i);
+  assert.match(limitsSection, /Alice needs a small amount of ETH for gas/i);
+  assert.match(limitsSection, /Bob sweeps ERC-20 before ETH/i);
+
+  // #contracts pinned contracts section: HTLCPoseidonV2 beside HTLCPoseidonERC20
+  const contractsSection = html.slice(contractsStart, downloadStart);
+  assert.match(contractsSection, /HTLCPoseidonV2/);
+  assert.match(contractsSection, /0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70/);
+  assert.match(contractsSection, /HTLCPoseidonERC20/);
+  assert.match(contractsSection, /Not yet deployed — fail-closed/);
+  assert.match(contractsSection, new RegExp(ASSET_SPECS.mainnet.USDT.token));
+  assert.match(contractsSection, new RegExp(ASSET_SPECS.mainnet.USDC.token));
+  assert.match(contractsSection, /Tether.*6 dec/i);
+  assert.match(contractsSection, /Circle.*6 dec/i);
+  assert.ok(
+    contractsSection.indexOf(ASSET_SPECS.mainnet.USDT.token) <
+      contractsSection.indexOf(ASSET_SPECS.mainnet.USDC.token),
+    "#contracts must list canonical Mainnet USDT before USDC",
+  );
+  assert.match(contractsSection, /keccak256/i);
+  assert.match(contractsSection, /js\/invite-codec\.js/);
+  assert.match(contractsSection, /swap-cli\/src\/params\.rs/);
 });

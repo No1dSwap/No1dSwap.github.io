@@ -9,9 +9,9 @@
        X-Content-Type-Options: nosniff
        Referrer-Policy: no-referrer -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="description" content="No1d Swap: bridge-free NOID to ETH atomic swaps between two people. Static bulletin board and invite workbench; the desktop app holds all keys and runs every swap.">
+  <meta name="description" content="No1d Swap: bridge-free NOID to ETH, USDT, and USDC atomic swaps between two people. Static bulletin board and invite workbench; the desktop app holds all keys and runs every swap.">
   <meta name="referrer" content="no-referrer">
-  <title>No1d Swap — Bridge-free NOID ↔ ETH atomic swaps</title>
+  <title>No1d Swap — Bridge-free NOID ↔ ETH, USDT &amp; USDC atomic swaps</title>
   <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
   <link rel="stylesheet" href="./styles/tokens.css">
   <link rel="stylesheet" href="./styles/main.css">
@@ -61,10 +61,10 @@
           <span>Zero keys on this site · No wallet connection · Pure static site</span>
         </div>
 
-        <h1 class="hero-title" id="hero-heading">Bridge-free NOID ↔ ETH atomic swaps directly between two people.</h1>
+        <h1 class="hero-title" id="hero-heading">Bridge-free NOID ↔ ETH, USDT &amp; USDC atomic swaps directly between two people.</h1>
 
         <p class="hero-sub">
-          A contract on Parano1d and a contract on Ethereum hold the coins. Either both people get what they agreed on, or both get their own coins back after a deadline. No bridge, no wrapped token, no custodian, and no admin key. Built for two people who have a reason to trust each other, and for small amounts.
+          A contract on Parano1d and an immutable contract on Ethereum hold the funds. Either both people get what they agreed on, or both get their own funds back after a deadline. No bridge, no wrapped token, no custodian, and no HTLC admin key. Release <span data-release-version>v0.2.1</span> settles <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span>; <strong>v0.3.0</strong> adds <span class="c-noid">NOID</span> ↔ <span class="c-usdt">USDT</span> and <span class="c-noid">NOID</span> ↔ <span class="c-usdc">USDC</span> ERC-20 swaps (mainnet ERC-20 stays fail-closed until its contract is deployed and pinned). Built for two people who have a reason to trust each other, and for small amounts.
         </p>
 
         <div class="trust-callout" role="note" aria-label="Trust boundary">
@@ -83,7 +83,7 @@
         <ul class="hero-facts" aria-label="Protocol facts at a glance">
           <li class="hero-fact">
             <span class="hero-fact-val"><span class="c-noid">20,000 NOID</span> / <span class="c-eth">1 ETH</span></span>
-            <span class="hero-fact-label">Mainnet hard cap per swap</span>
+            <span class="hero-fact-label">Mainnet cap · <span class="c-usdt">2,500 USDT</span> / <span class="c-usdc">2,500 USDC</span> (v0.3.0+, fail-closed until deployed)</span>
           </li>
           <li class="hero-fact">
             <span class="hero-fact-val">~50 min</span>
@@ -91,7 +91,7 @@
           </li>
           <li class="hero-fact">
             <span class="hero-fact-val">0% · immutable</span>
-            <span class="hero-fact-label">Contract fee &amp; admin keys</span>
+            <span class="hero-fact-label">HTLC fee &amp; admin keys (Tether/Circle retain token controls)</span>
           </li>
         </ul>
       </div>
@@ -183,7 +183,7 @@
           <span class="section-eyebrow">Protocol</span>
           <h2 class="section-title" id="how-heading">How a swap works</h2>
           <p class="section-lead">
-            <strong>Alice</strong> sells <span class="c-noid">NOID</span> for ETH. <strong>Bob</strong> sells <span class="c-eth">ETH</span> for NOID. Each person runs the desktop program on their own computer. This site only passes public invitation text; every check, lock, reveal, and refund runs locally in the app.
+            <strong>Alice</strong> sells <span class="c-noid">NOID</span> for <span class="c-eth">ETH</span>, <span class="c-usdt">USDT</span>, or <span class="c-usdc">USDC</span>. <strong>Bob</strong> sells <span class="c-eth">ETH</span> (or <span class="c-usdt">USDT</span> / <span class="c-usdc">USDC</span> in <strong>v0.3.0+</strong>) for <span class="c-noid">NOID</span>. Each person runs the desktop program on their own computer. This site only passes public invitation text; every check, lock, reveal, and refund runs locally in the app.
           </p>
         </div>
 
@@ -274,14 +274,14 @@
             <div class="explainer-item">
               <h4>2. NOID must lock first</h4>
               <p>
-                Because a Parano1d claim is a zero-knowledge proof, it never exposes <code>s</code> on-chain. That means Parano1d can never be the reveal leg. Alice (holding NOID) creates <code>s</code> and locks first with the longer deadline (~6 h 45 m); Bob (holding ETH) locks second with the shorter deadline (~2 h 20 m).
+                Because a Parano1d claim is a zero-knowledge proof, it never exposes <code>s</code> on-chain. That means Parano1d can never be the reveal leg. Alice (holding NOID) creates <code>s</code> and locks first with the longer deadline (~6 h 45 m); Bob (holding ETH, USDT, or USDC) locks second with the shorter deadline (~2 h 20 m).
               </p>
             </div>
 
             <div class="explainer-item explainer-item-eth">
               <h4>3. Reveal happens on Ethereum</h4>
               <p>
-                In the desktop app's <code>poseidon</code> lock, the Ethereum contract checks <code>Addr(s)</code> itself—no off-chain equivalence proof is needed. When Alice takes Bob's ETH, she reveals <code>s</code> on Ethereum; Bob's app reads <code>s</code> from that transaction and proves his NOID claim before the deadline.
+                In the desktop app's <code>poseidon</code> lock, the Ethereum contract (<code>HTLCPoseidonV2</code> for ETH, or <code>HTLCPoseidonERC20</code> for USDT and USDC in <strong>v0.3.0+</strong>) checks <code>Addr(s)</code> itself—no off-chain equivalence proof is needed. When Alice takes Bob's ETH or ERC-20 tokens, she reveals <code>s</code> on Ethereum; Bob's app reads <code>s</code> from that transaction and proves his NOID claim before the deadline.
               </p>
             </div>
           </div>
@@ -293,19 +293,19 @@
       <div class="container">
         <div class="section-head">
           <span class="section-eyebrow">Offers board · Done in the desktop app</span>
-          <h2 class="section-title" id="post-heading">How to post an offer (Bob, the ETH side)</h2>
-          <p class="section-lead">This website cannot post for you: it never signs and holds no keys. You post from the desktop program <span data-release-version>v0.2.1</span>, and your offer shows up in the list below.</p>
+          <h2 class="section-title" id="post-heading">How to post an offer (Bob, the Ethereum side)</h2>
+          <p class="section-lead">This website cannot post for you: it never signs and holds no keys. You post from the desktop program <span data-release-version>v0.2.1</span> for <span class="c-eth">ETH</span> offers (or <strong>v0.3.0+</strong> for <span class="c-usdt">USDT</span> and <span class="c-usdc">USDC</span> offers), and your offer shows up in the list below.</p>
         </div>
         <ol class="post-steps">
-          <li>Open No1d Swap and start a new swap as <strong>Bob</strong> (you have ETH and want NOID). Fill in the amounts and addresses so your invitation is made.</li>
+          <li>Open No1d Swap and start a new swap as <strong>Bob</strong> (you have ETH—or USDT / USDC in <strong>v0.3.0+</strong>—and want NOID). Fill in the asset, amounts, and addresses so your invitation is made.</li>
           <li>On Bob's swap card, press <strong>Post to the offers board</strong>.</li>
           <li>Read the preview. It shows exactly what is published: the public invitation fields, an optional note of at most 140 characters, and a 24-hour expiry, sent to three relays (nos.lol, relay.primal.net, relay.snort.social). No secret is sent, and each offer uses a fresh posting key.</li>
           <li>Confirm. The offer appears in the list below at the next refresh of the offers snapshot (every 10 minutes). Sepolia offers are allowed and labelled test network.</li>
           <li>It is marked taken by itself once Alice's funding is seen (tick box, on by default). Press <strong>Withdraw offer</strong> to close it earlier.</li>
         </ol>
-        <p class="post-alice"><strong>Have NOID and want ETH (Alice)?</strong> You do not post. Copy an offer's <code>no1dinv1:</code> code from the list below and paste it into the New swap form of the app.</p>
+        <p class="post-alice"><strong>Have NOID and want ETH, USDT, or USDC (Alice)?</strong> You do not post. Copy an offer's <code>no1dinv1:</code> code from the list below and paste it into the New swap form of the app.</p>
         <div class="callout callout-due" role="note" aria-label="Warnings before posting">
-          <p class="callout-body"><strong>Mining risk:</strong> about 82% of recent Parano1d blocks came from one producer (27 November 2026 UTC). Above half, a miner who is Alice can take Bob's ETH. The program warns about this but does not refuse, so keep amounts very small and swap with someone you trust.</p>
+          <p class="callout-body"><strong>Mining risk:</strong> about 82% of recent Parano1d blocks came from one producer (27 November 2026 UTC). Above half, a miner who is Alice can take Bob's ETH, USDT, or USDC. The program warns about this but does not refuse, so keep amounts very small and swap with someone you trust.</p>
         </div>
       </div>
     </section>
@@ -318,15 +318,15 @@
           <h2 class="section-title" id="board-heading">Public Bulletin Board &amp; Invite Code Workbench</h2>
           <p class="board-post-link"><a class="btn btn-primary btn-sm" href="#post-an-offer">Post an offer</a></p>
           <p class="section-lead">
-            Browse same-origin Nostr offer snapshots from <code>./data/offers.json</code> (with Sepolia-only built-in samples) and inspect or format public <code>no1dinv1:</code> invitation codes compatible with No1d Swap <span data-release-version>v0.2.1</span>. Everything displayed here is informational only—never deposit to any address shown on a web page. The desktop program reads every term from the code and both chains itself.
+            Browse same-origin Nostr offer snapshots from <code>./data/offers.json</code> (with Sepolia-only built-in samples for ETH, USDT, and USDC) and inspect or format public <code>no1dinv1:</code> invitation codes—v1 native ETH codes for No1d Swap <span data-release-version>v0.2.1</span> and v2 ERC-20 USDT / USDC codes for <strong>v0.3.0+</strong>. Everything displayed here is informational only—never deposit to any address shown on a web page. The desktop program reads every term from the code and both chains itself.
           </p>
         </div>
 
         <div class="board-stack">
           <div class="callout callout-due" role="note" aria-label="Bulletin board trust boundary and miner limit">
-            <span class="callout-title">A listing is not a check. The program checks the terms; the miner limit still applies to the ETH side.</span>
+            <span class="callout-title">A listing is not a check. The program checks the terms; the miner limit still applies to the Ethereum side.</span>
             <p class="callout-body">
-              Public, untrusted bulletin board. Offers listed here are unverified — the desktop app checks amounts, caps, the pinned contract, and address format locally (plus Parano1d mining share before Bob approves), not whether a counterparty is honest. One producer has recently mined about <strong>82%</strong> of Parano1d blocks (measured 2026-11-27 UTC); above half of the hashrate, a stranger acting as Alice can cheat Bob (the ETH side), and since 0.2.0 the desktop app only warns about the share (above 35%, loudly above 50%, "unknown" when it cannot read it) and does not refuse.
+              Public, untrusted bulletin board. Offers listed here are unverified — the desktop app checks amounts, caps, the pinned contract, and address format locally (plus Parano1d mining share before Bob approves), not whether a counterparty is honest. One producer has recently mined about <strong>82%</strong> of Parano1d blocks (measured 2026-11-27 UTC); above half of the hashrate, a stranger acting as Alice can cheat Bob (the Ethereum side—ETH, USDT, or USDC), and since 0.2.0 the desktop app only warns about the share (above 35%, loudly above 50%, "unknown" when it cannot read it) and does not refuse.
             </p>
             <p class="callout-body">
               <strong>Fake and copied offers:</strong> Anyone can post. A listing's age, note, and displayed size are untrusted text. A pasted code is <strong>pre-fill only</strong> (it never approves, deposits, starts a step, or skips the check-line match); this release of the desktop program has no link handler, so the code is copied and pasted into the form. Live public offers are collected out-of-band by a host job from Nostr relays (separate from the desktop program's private test board) into same-origin <code>./data/offers.json</code>, re-validated in your browser, and shown with each poster's public key, NIP-13 PoW bits, liveness status, and explicit warnings for copied/duplicate <code>no1dinv1:</code> payloads or repeated Bob addresses.
@@ -366,13 +366,13 @@
               <h3>Three ways to lose coins</h3>
               <ol class="risk-list">
                 <li class="risk-item">
-                  <strong>1. Offline after the reveal (ETH seller / Bob):</strong> After Alice claims the ETH and reveals <code>s</code>, Bob's program has at least about <strong>75 minutes</strong> on mainnet to claim the NOID (and get it final 18 blocks before the deadline). If Bob's computer is off or disconnected past that window, Alice can recover the NOID and Bob loses the ETH.
+                  <strong>1. Offline after the reveal (Ethereum seller / Bob):</strong> After Alice claims the ETH, USDT, or USDC and reveals <code>s</code>, Bob's program has at least about <strong>75 minutes</strong> on mainnet to claim the NOID (and get it final 18 blocks before the deadline). If Bob's computer is off or disconnected past that window, Alice can recover the NOID and Bob loses the Ethereum-side funds.
                 </li>
                 <li class="risk-item">
-                  <strong>2. Parano1d miner concentration (ETH seller / Bob):</strong> One producer has made about <strong>82%</strong> of recent Parano1d blocks (measured 2026-11-27 UTC; earlier 20-day range <strong>45% to 63%</strong>, <strong>52.7%</strong> on 2026-11-08 UTC). Above half of the hashrate, no longer timeout protects Bob if Alice is also the majority miner. <strong>Swap only with someone you have a reason to trust.</strong> Since 0.2.0 the program warns Bob before he locks on mainnet (above <strong>35%</strong>, loudly above <strong>50%</strong>, "unknown" when it cannot read the share) and does not refuse. The risk stays: above half of the blocks, a miner who is Alice can take Bob's ETH. That is a warning, not a defence against a miner split across addresses or a share that grows later.
+                  <strong>2. Parano1d miner concentration (Ethereum seller / Bob):</strong> One producer has made about <strong>82%</strong> of recent Parano1d blocks (measured 2026-11-27 UTC; earlier 20-day range <strong>45% to 63%</strong>, <strong>52.7%</strong> on 2026-11-08 UTC). Above half of the hashrate, no longer timeout protects Bob if Alice is also the majority miner. <strong>Swap only with someone you have a reason to trust.</strong> Since 0.2.0 the program warns Bob before he locks on mainnet (above <strong>35%</strong>, loudly above <strong>50%</strong>, "unknown" when it cannot read the share) and does not refuse. The risk stays: above half of the blocks, a miner who is Alice can take Bob's ETH, USDT, or USDC. That is a warning, not a defence against a miner split across addresses or a share that grows later.
                 </li>
                 <li class="risk-item">
-                  <strong>3. No independent outside audit yet:</strong> Every review so far was internal to the project. Neither the code nor the preimage resistance of Parano1d's <code>Addr</code> hash (Poseidon2b) for this use has been audited by outside experts. Keep amounts small.
+                  <strong>3. No independent outside audit yet:</strong> Every review so far was internal to the project. Neither the code (including <code>HTLCPoseidonV2</code> and <code>HTLCPoseidonERC20</code>) nor the preimage resistance of Parano1d's <code>Addr</code> hash (Poseidon2b) for this use has been audited by outside experts. Keep amounts small.
                 </li>
               </ol>
             </div>
@@ -385,7 +385,7 @@
                     <tr>
                       <th scope="col">Network</th>
                       <th scope="col">Max NOID</th>
-                      <th scope="col">Max ETH</th>
+                      <th scope="col">Max ETH / ERC-20</th>
                       <th scope="col">Refund deadlines</th>
                     </tr>
                   </thead>
@@ -393,11 +393,17 @@
                     <tr>
                       <td>
                         <span class="badge badge-mainnet">Mainnet</span>
-                        <div class="dim">Chain 1 · v1 only</div>
+                        <div class="dim">Chain 1 · ETH v1 only</div>
                       </td>
                       <td class="num c-noid">20,000 NOID</td>
-                      <td class="num c-eth">1 ETH</td>
-                      <td class="num">ETH ~2 h 20 m<br>NOID ~6 h 45 m</td>
+                      <td class="num">
+                        <div class="cap-stack">
+                          <span class="c-eth">1 ETH</span>
+                          <span class="c-usdt">2,500 USDT <span class="dim">†</span></span>
+                          <span class="c-usdc">2,500 USDC <span class="dim">†</span></span>
+                        </div>
+                      </td>
+                      <td class="num">Ethereum ~2 h 20 m<br>NOID ~6 h 45 m</td>
                     </tr>
                     <tr>
                       <td>
@@ -405,8 +411,14 @@
                         <div class="dim">Chain 11155111</div>
                       </td>
                       <td class="num c-noid">20 NOID*</td>
-                      <td class="num c-eth">0.01 ETH</td>
-                      <td class="num">ETH ~1 h 30 m<br>NOID ~3 h 5 m</td>
+                      <td class="num">
+                        <div class="cap-stack">
+                          <span class="c-eth">0.01 ETH</span>
+                          <span class="c-usdt">25 USDT <span class="dim">(v0.3.0+)</span></span>
+                          <span class="c-usdc">25 USDC <span class="dim">(v0.3.0+)</span></span>
+                        </div>
+                      </td>
+                      <td class="num">Ethereum ~1 h 30 m<br>NOID ~3 h 5 m</td>
                     </tr>
                   </tbody>
                 </table>
@@ -414,29 +426,115 @@
               <p class="form-hint">
                 *Parano1d has no test network: the NOID is real money in every swap, including on Sepolia. Usual happy-path time is about <strong>50 minutes</strong> (most of it waiting for finality). Bob's post-reveal claim window is ≥ 75 min on mainnet (≥ 5 min on Sepolia).
               </p>
+              <p class="form-hint">
+                †Mainnet <code>NOID ↔ USDT</code> and <code>NOID ↔ USDC</code> caps (up to <strong>2,500 USDT</strong> or <strong>2,500 USDC</strong> per swap) apply in <strong>v0.3.0+</strong> only once mainnet <code>HTLCPoseidonERC20</code> is deployed and pinned; until then, mainnet ERC-20 swaps fail closed on both this website and the desktop program.
+              </p>
+            </div>
+          </div>
 
-              <div class="contract-box" role="region" aria-label="Pinned Ethereum mainnet contract">
-                <div class="contract-row">
-                  <span class="chip chip-safe">Mainnet HTLC contract (immutable · 0% fee · Sourcify exact match)</span>
-                </div>
-                <code class="contract-val">0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70</code>
+          <div class="limits-sub" aria-labelledby="stablecoin-risks-heading">
+            <h3 id="stablecoin-risks-heading">Stablecoin issuer &amp; gas risks (<span class="c-usdt">USDT</span> &amp; <span class="c-usdc">USDC</span>, v0.3.0+)</h3>
+            <ol class="risk-list limits-sub-grid">
+              <li class="risk-item">
+                <strong>Immutable HTLC vs. centralized issuers:</strong> <code>HTLCPoseidonERC20</code> itself is immutable and admin-free (no owner, no pause, no upgrade, 0% fee). That does <strong>not</strong> make the underlying stablecoins trustless—<strong>Tether (USDT)</strong> and <strong>Circle (USDC)</strong> retain centralized administrative control over their token contracts.
+              </li>
+              <li class="risk-item">
+                <strong>Freeze, blacklist, pause &amp; proxy-upgrade powers:</strong> Either <strong>Tether (USDT)</strong> or <strong>Circle (USDC)</strong> can freeze or blacklist addresses (including a throwaway swap address, a payout address, or the HTLC contract), pause transfers, or upgrade token proxies on-chain—blocking a claim or refund even when <code>HTLCPoseidonERC20</code> works as designed.
+              </li>
+              <li class="risk-item">
+                <strong><code>$1</code> depeg risk:</strong> Neither <code>USDT</code> nor <code>USDC</code> is guaranteed to hold a <code>$1.00</code> market value. A depeg can happen mid-swap or after settlement; the local rate calculator on this page assumes a <code>$1</code> peg for display only.
+              </li>
+              <li class="risk-item">
+                <strong>ERC-20 gas &amp; sweep order:</strong> <strong>Alice needs a small amount of ETH for gas</strong> on her throwaway Ethereum key to submit an ERC-20 claim (tokens cannot pay Ethereum gas). When cleaning up or refunding, <strong>Bob sweeps ERC-20 before ETH</strong> so gas stays available until the token transfer succeeds.
+              </li>
+            </ol>
+          </div>
+        </div>
 
+        <div class="contracts-section" id="contracts" aria-labelledby="contracts-heading">
+          <div class="contracts-head">
+            <h3 id="contracts-heading">Pinned Ethereum contracts</h3>
+            <p class="form-hint">
+              Informational reference only—never send ETH, USDT, or USDC directly to any contract address outside the desktop app. Both contracts are immutable, 0%-fee, and verified by pinned address and exact runtime <code>keccak256</code> code hash.
+            </p>
+          </div>
+
+          <div class="contracts-grid">
+            <article class="contract-box" aria-label="Pinned Ethereum mainnet HTLCPoseidonV2 contract">
+              <div class="contract-row">
+                <span class="chip chip-safe">HTLCPoseidonV2 · Native ETH</span>
+                <span class="badge badge-mainnet">Mainnet · Sourcify exact match</span>
+              </div>
+
+              <div class="contract-row">
+                <span class="dim">Mainnet address (<code>v0.2.x</code> &amp; <code>v0.3.0+</code>)</span>
+                <button
+                  type="button"
+                  class="btn btn-copy"
+                  data-copy-text="0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70"
+                  data-copy-label="HTLCPoseidonV2 mainnet address"
+                >Copy address</button>
+              </div>
+              <code class="contract-val">0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70</code>
+
+              <div class="contract-row">
+                <span class="dim">Pinned bytecode hash (compiled into <code>swap-cli</code>)</span>
+                <button
+                  type="button"
+                  class="btn btn-copy"
+                  data-copy-text="0xf510d2a368c730339fa7cf5e023bcf2429d5732793f043e03025780bb7043ff3"
+                  data-copy-label="Pinned code hash"
+                >Copy hash</button>
+              </div>
+              <code class="contract-val">0xf510d2a368c730339fa7cf5e023bcf2429d5732793f043e03025780bb7043ff3</code>
+
+              <p class="form-hint">
+                Deployed 2026-11-20 UTC (block 26,459,748) from a single-use key. Source: <code>eth/contracts/HTLCPoseidonV2.sol</code>. Immutable, 0% fee—no owner, no admin key, no pause, no upgrade.
+              </p>
+            </article>
+
+            <article class="contract-box" aria-label="Pinned Ethereum HTLCPoseidonERC20 contract and canonical token pins">
+              <div class="contract-row">
+                <span class="chip chip-due">HTLCPoseidonERC20 · USDT &amp; USDC</span>
+                <span class="badge badge-due">Not yet deployed — fail-closed</span>
+              </div>
+
+              <div class="contract-row">
+                <span class="dim">Mainnet <code>HTLCPoseidonERC20</code> (<code>v0.3.0+</code>)</span>
+                <strong class="c-due">Not yet deployed — fail-closed</strong>
+              </div>
+              <p class="form-hint">
+                Mainnet ERC-20 invitations are refused fail-closed on both this website and the desktop app until a mainnet contract is deployed, verified against source, and pinned.
+              </p>
+
+              <div class="contract-tokens" aria-label="Canonical Ethereum mainnet token pins">
                 <div class="contract-row">
-                  <span class="dim">Pinned bytecode hash (compiled into <code>swap-cli</code>)</span>
+                  <span class="dim"><strong class="c-usdt">USDT</strong> · Tether · 6 dec (canonical Mainnet pin)</span>
                   <button
                     type="button"
                     class="btn btn-copy"
-                    data-copy-text="0xf510d2a368c730339fa7cf5e023bcf2429d5732793f043e03025780bb7043ff3"
-                    data-copy-label="Pinned code hash"
-                  >Copy hash</button>
+                    data-copy-text="0xdAC17F958D2ee523a2206206994597C13D831ec7"
+                    data-copy-label="Mainnet USDT address"
+                  >Copy USDT</button>
                 </div>
-                <code class="contract-val">0xf510d2a368c730339fa7cf5e023bcf2429d5732793f043e03025780bb7043ff3</code>
+                <code class="contract-val">0xdAC17F958D2ee523a2206206994597C13D831ec7</code>
 
-                <p class="form-hint">
-                  Deployed 2026-11-20 UTC (block 26,459,748) from a single-use key. Source: <code>eth/contracts/HTLCPoseidonV2.sol</code>. No owner, no admin key, no pause, no upgrade. Informational reference only—never send ETH directly to the contract address outside the desktop app.
-                </p>
+                <div class="contract-row">
+                  <span class="dim"><strong class="c-usdc">USDC</strong> · Circle · 6 dec (canonical Mainnet pin)</span>
+                  <button
+                    type="button"
+                    class="btn btn-copy"
+                    data-copy-text="0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+                    data-copy-label="Mainnet USDC address"
+                  >Copy USDC</button>
+                </div>
+                <code class="contract-val">0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48</code>
               </div>
-            </div>
+
+              <p class="form-hint">
+                <strong>Runtime code hash check:</strong> both the desktop program (<code>swap-cli/src/params.rs</code>) and this website (<code>js/invite-codec.js</code>, <code>ERC20_HTLC_CODE_HASH</code>) verify <code>HTLCPoseidonERC20</code> by its exact pinned runtime <code>keccak256</code> code hash—never by address alone. Source: <code>eth/contracts/HTLCPoseidonERC20.sol</code>. Immutable, 0% fee—no owner, no admin key, no pause, no upgrade on the HTLC itself.
+              </p>
+            </article>
           </div>
         </div>
 
@@ -472,10 +570,10 @@
     <section class="section section-alt" id="download" aria-labelledby="download-heading">
       <div class="container">
         <div class="section-head">
-          <span class="section-eyebrow">Desktop program · <span data-release-version>v0.2.1</span> </span>
+          <span class="section-eyebrow">Desktop program · <span data-release-version>v0.2.1</span></span>
           <h2 class="section-title" id="download-heading">Download &amp; verify before you open</h2>
           <p class="section-lead">
-            The release page and hosting account are not the proof; the offline Ed25519 signature on <code>release.json</code> is. If the signature or SHA-256 does not check out, do not install. Release <span data-release-version>v0.2.1</span> is published—verify the installer against the signed <code>release.json</code> from that release page.
+            The release page and hosting account are not the proof; the offline Ed25519 signature on <code>release.json</code> is. If the signature or SHA-256 does not check out, do not install. Release <span data-release-version>v0.2.1</span> is the current signed release for <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span> swaps; <strong>v0.3.0</strong> adds <span class="c-noid">NOID</span> ↔ <span class="c-usdt">USDT</span> and <span class="c-noid">NOID</span> ↔ <span class="c-usdc">USDC</span> ERC-20 swaps alongside <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span> (download links stay on <span data-release-version>v0.2.1</span> until signed <code>v0.3.0</code> installers and <code>release.json.sig</code> are published).
           </p>
         </div>
 
