@@ -190,6 +190,14 @@ section[tabindex="-1"]:focus {
   color: var(--eth);
 }
 
+.c-usdt {
+  color: var(--usdt);
+}
+
+.c-usdc {
+  color: var(--usdc);
+}
+
 .c-safe {
   color: var(--safe);
 }
@@ -647,6 +655,24 @@ section[tabindex="-1"]:focus {
   color: var(--eth);
 }
 
+.badge-pair-eth {
+  border-color: var(--eth-rule);
+  background: var(--eth-bg);
+  color: var(--eth);
+}
+
+.badge-usdt {
+  border-color: var(--usdt-rule);
+  background: var(--usdt-bg);
+  color: var(--usdt);
+}
+
+.badge-usdc {
+  border-color: var(--usdc-rule);
+  background: var(--usdc-bg);
+  color: var(--usdc);
+}
+
 .badge-demo {
   border-color: var(--rule-2);
   background: var(--bg);
@@ -703,6 +729,16 @@ section[tabindex="-1"]:focus {
 .amt-eth .amt-val,
 .amt-eth .amt-unit {
   color: var(--eth);
+}
+
+.amt-usdt .amt-val,
+.amt-usdt .amt-unit {
+  color: var(--usdt);
+}
+
+.amt-usdc .amt-val,
+.amt-usdc .amt-unit {
+  color: var(--usdc);
 }
 
 /* ==========================================================================
@@ -1700,6 +1736,14 @@ section[tabindex="-1"]:focus {
 
 .offer-leg-eth {
   border-left-color: var(--eth);
+}
+
+.offer-leg-usdt {
+  border-left-color: var(--usdt);
+}
+
+.offer-leg-usdc {
+  border-left-color: var(--usdc);
 }
 
 .offer-leg-noid {

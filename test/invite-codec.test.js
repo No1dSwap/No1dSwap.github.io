@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 
 import {
+  ASSET_SPECS,
   CHECKSUM_BYTES,
   CODE_PREFIX,
+  ERC20_HTLC_CODE_HASH,
   KEYS,
+  KEYS_V2,
   KIND,
   MAX_BYTES,
   MAX_CODE_CHARS,
@@ -21,6 +24,7 @@ import {
   encodeInvite,
   ethAddressProblem,
   formatGroupedDecimal,
+  getAssetSpec,
   inspectInput,
   isPinnedContract,
   keccak256,
@@ -587,8 +591,16 @@ test("PROTOCOL_CONSTANTS and Sepolia-only DEMO_OFFERS satisfy all security & acc
   assert.equal(serializedConstants.includes("publicnode"), false);
   assert.equal(serializedConstants.includes("mevblocker"), false);
 
+  assert.equal(PROTOCOL_CONSTANTS.erc20.codeHash, ERC20_HTLC_CODE_HASH);
+  assert.equal(PROTOCOL_CONSTANTS.erc20.mainnet.contract, null);
+  assert.equal(PROTOCOL_CONSTANTS.erc20.mainnet.maxUsdt, "2500");
+  assert.equal(PROTOCOL_CONSTANTS.erc20.mainnet.maxUsdc, "2500");
+  assert.equal(PROTOCOL_CONSTANTS.erc20.sepolia.maxUsdt, "25");
+  assert.equal(PROTOCOL_CONSTANTS.erc20.sepolia.maxUsdc, "25");
+
   // DEMO_OFFERS: Sepolia-only (zero mainnet codes anywhere), every code decodes & matches pinned contract
-  assert.ok(DEMO_OFFERS.length >= 2);
+  assert.ok(DEMO_OFFERS.length >= 5);
+  const demoAssets = new Set();
   for (const offer of DEMO_OFFERS) {
     assert.equal(offer.demo, true);
     assert.ok(offer.postedAtUtc.endsWith("Z"), `${offer.id} timestamp must be UTC`);
@@ -602,19 +614,38 @@ test("PROTOCOL_CONSTANTS and Sepolia-only DEMO_OFFERS satisfy all security & acc
     assert.equal(decoded.contractPinned, true);
     assert.equal(decoded.checks.checksumValid, true);
     assert.equal(decoded.checks.withinCaps, true);
-    assert.deepEqual(Object.keys(decoded.raw), [...KEYS]);
+    demoAssets.add(decoded.fields.asset);
 
-    // Ensure JSON built from decoded fields has exact 9 keys
-    const built = buildInvitationJson({
-      network: decoded.fields.network,
-      noidAmount: decoded.fields.noid_amount,
-      ethAmount: decoded.fields.eth_amount,
-      bobNoid: decoded.fields.bob_noid,
-      bobEth: decoded.fields.bob_eth,
-    });
-    assert.equal(built.ok, true);
-    assert.equal(Object.keys(built.payload).length, 9);
+    if (decoded.fields.asset === "ETH") {
+      assert.deepEqual(Object.keys(decoded.raw), [...KEYS]);
+      const built = buildInvitationJson({
+        network: decoded.fields.network,
+        noidAmount: decoded.fields.noid_amount,
+        ethAmount: decoded.fields.eth_amount,
+        bobNoid: decoded.fields.bob_noid,
+        bobEth: decoded.fields.bob_eth,
+      });
+      assert.equal(built.ok, true);
+      assert.equal(Object.keys(built.payload).length, 9);
+    } else {
+      assert.deepEqual(Object.keys(decoded.raw), [...KEYS_V2]);
+      assert.equal("eth_wei" in decoded.raw, false);
+      const built = buildInvitationJson({
+        network: decoded.fields.network,
+        asset: decoded.fields.asset,
+        noidAmount: decoded.fields.noid_amount,
+        tokenAmount: decoded.fields.quote_amount,
+        bobNoid: decoded.fields.bob_noid,
+        bobEth: decoded.fields.bob_eth,
+      });
+      assert.equal(built.ok, true);
+      assert.equal(Object.keys(built.payload).length, 11);
+      assert.equal("eth_wei" in built.payload, false);
+    }
   }
+  assert.equal(demoAssets.has("ETH"), true);
+  assert.equal(demoAssets.has("USDT"), true);
+  assert.equal(demoAssets.has("USDC"), true);
 });
 
 test("F-32: parseInvitationJson and buildInvitationJson reject zero bob_eth and bob_eth === contract", () => {
@@ -660,4 +691,368 @@ test("F-32: parseInvitationJson and buildInvitationJson reject zero bob_eth and 
     const decoded = decodeInvite(rawJson);
     assert.equal(decoded.ok, false, `decodeInvite must reject bob_eth=${badBobEth}`);
   }
+});
+
+test("v: 2 ERC-20 (USDT + USDC) round-trip, canonicalCode invariance, normalized fields, and 6-decimal rates", () => {
+  assert.equal(
+    ERC20_HTLC_CODE_HASH,
+    "0x8826b200d28dae314d1f1c0b8c67550d382912699066f45b76ed7b3ce3f72c4f",
+  );
+  assert.deepEqual(KEYS_V2, [
+    "kind",
+    "v",
+    "network",
+    "asset",
+    "token",
+    "contract",
+    "contract_version",
+    "noid_micronoid",
+    "token_amount",
+    "bob_noid",
+    "bob_eth",
+  ]);
+  assert.equal(ASSET_SPECS.mainnet.USDT.token, "0xdAC17F958D2ee523a2206206994597C13D831ec7");
+  assert.equal(ASSET_SPECS.mainnet.USDC.token, "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48");
+  assert.equal(ASSET_SPECS.sepolia.USDT.token, "0x5E9011a000000000000000000000000000005D70");
+  assert.equal(ASSET_SPECS.sepolia.USDC.token, "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238");
+  assert.equal(ASSET_SPECS.mainnet.USDT.pinnedContract, null);
+  assert.equal(ASSET_SPECS.mainnet.USDC.pinnedContract, null);
+  assert.equal(ASSET_SPECS.sepolia.USDT.pinnedContract, "0x5E9011A00000000000000000000000000000E2C0");
+  assert.equal(ASSET_SPECS.sepolia.USDC.pinnedContract, "0x5E9011A00000000000000000000000000000E2C0");
+  assert.equal(ASSET_SPECS.mainnet.USDT.maxBaseUnits, 2_500_000_000n);
+  assert.equal(ASSET_SPECS.sepolia.USDT.maxBaseUnits, 25_000_000n);
+
+  // Verify every allowlisted token and Sepolia ERC-20 HTLC passes EIP-55 checksum exactly
+  for (const addr of [
+    ASSET_SPECS.mainnet.USDT.token,
+    ASSET_SPECS.mainnet.USDC.token,
+    ASSET_SPECS.sepolia.USDT.token,
+    ASSET_SPECS.sepolia.USDC.token,
+    ASSET_SPECS.sepolia.USDT.pinnedContract,
+  ]) {
+    assert.equal(toChecksumAddress(addr.toLowerCase()), addr);
+    assert.equal(ethAddressProblem(addr), null);
+  }
+
+  // Round-trip Sepolia USDT (decimal tokenAmount, exact 6-decimal precision)
+  const usdtEnc = encodeInvite({
+    network: "sepolia",
+    asset: "USDT",
+    noidAmount: "10",
+    tokenAmount: "6.4",
+    bobNoid: SAMPLE_NOID,
+    bobEth: SAMPLE_ETH,
+  });
+  assert.equal(usdtEnc.ok, true);
+  assert.ok(usdtEnc.code.startsWith(CODE_PREFIX));
+  assert.equal(usdtEnc.contractPinned, true);
+  assert.deepEqual(Object.keys(usdtEnc.raw), [...KEYS_V2]);
+  assert.equal("eth_wei" in usdtEnc.raw, false);
+
+  const usdtDec = decodeInvite(usdtEnc.code);
+  assert.equal(usdtDec.ok, true);
+  assert.equal(usdtDec.raw.v, 2);
+  assert.equal(usdtDec.raw.asset, "USDT");
+  assert.equal(usdtDec.raw.token, ASSET_SPECS.sepolia.USDT.token);
+  assert.equal(usdtDec.raw.contract, ASSET_SPECS.sepolia.USDT.pinnedContract);
+  assert.equal(usdtDec.raw.token_amount, "6400000");
+  assert.equal(usdtDec.fields.invite_version, 2);
+  assert.equal(usdtDec.fields.asset, "USDT");
+  assert.equal(usdtDec.fields.token, ASSET_SPECS.sepolia.USDT.token);
+  assert.equal(usdtDec.fields.issuer, "Tether");
+  assert.equal(usdtDec.fields.quote_amount, "6.4");
+  assert.equal(usdtDec.fields.quote_base_units, "6400000");
+  assert.equal(usdtDec.fields.quote_decimals, 6);
+  assert.equal(usdtDec.fields.eth_wei, undefined);
+  assert.equal(usdtDec.checks.tokenAllowlisted, true);
+  assert.equal(usdtDec.rate.noidInQuote, "0.64");
+  assert.equal(usdtDec.rate.quoteInNoid, "1.5625");
+  assert.equal(usdtDec.rate.rounded, false);
+  assert.equal(usdtDec.rate.noidInQuoteLabel, "1 NOID = 0.64 USDT");
+  assert.equal(usdtDec.rate.quoteInNoidLabel, "1 USDT = 1.5625 NOID");
+  assert.equal(requirePinnedContract(usdtDec).ok, true);
+
+  // Round-trip Sepolia USDC (integer base units, cap boundary 25 USDC, contractVersion 2)
+  const usdcEnc = encodeInvite({
+    network: "sepolia",
+    asset: "USDC",
+    contractVersion: 2,
+    noidAmount: "20",
+    token_amount: "25000000",
+    bobNoid: SAMPLE_NOID,
+    bobEth: SAMPLE_ETH,
+  });
+  assert.equal(usdcEnc.ok, true);
+  const usdcDec = decodeInvite(usdcEnc.code);
+  assert.equal(usdcDec.ok, true);
+  assert.equal(usdcDec.fields.asset, "USDC");
+  assert.equal(usdcDec.fields.issuer, "Circle");
+  assert.equal(usdcDec.fields.token, ASSET_SPECS.sepolia.USDC.token);
+  assert.equal(usdcDec.fields.quote_amount, "25");
+  assert.equal(usdcDec.fields.contract_version, "2");
+  assert.equal(usdcDec.contractPinned, true);
+  const usdcUri = buildInviteUri(usdcEnc.code);
+  assert.equal(usdcUri.ok, true);
+  assert.equal(parseInviteUri(usdcUri.uri).canonicalCode, usdcEnc.canonicalCode);
+
+  // v: 1 native ETH remains untouched and also populates normalized fields
+  const ethEnc = encodeInvite({
+    network: "mainnet",
+    noidAmount: "100",
+    ethAmount: "0.02",
+    bobNoid: SAMPLE_NOID,
+    bobEth: SAMPLE_ETH,
+  });
+  assert.equal(ethEnc.ok, true);
+  assert.deepEqual(Object.keys(ethEnc.raw), [...KEYS]);
+  assert.equal(ethEnc.fields.asset, "ETH");
+  assert.equal(ethEnc.fields.token, null);
+  assert.equal(ethEnc.fields.quote_amount, "0.02");
+  assert.equal(ethEnc.fields.quote_base_units, "20000000000000000");
+  assert.equal(ethEnc.fields.quote_decimals, 18);
+  assert.equal(ethEnc.fields.eth_amount, "0.02");
+  assert.equal(ethEnc.fields.eth_wei, "20000000000000000");
+
+  // Canonical code invariance for reordered v: 2 JSON
+  const reorderedV2 = `{
+    "bob_eth": "${SAMPLE_ETH}",
+    "bob_noid": "${SAMPLE_NOID}",
+    "token_amount": "6400000",
+    "noid_micronoid": "10000000",
+    "contract_version": 1,
+    "contract": "${ASSET_SPECS.sepolia.USDT.pinnedContract}",
+    "token": "${ASSET_SPECS.sepolia.USDT.token}",
+    "asset": "USDT",
+    "network": "sepolia",
+    "v": 2,
+    "kind": "${KIND}"
+  }`;
+  const decReordered = decodeInvite(makeRawCode(reorderedV2));
+  assert.equal(decReordered.ok, true);
+  assert.equal(decReordered.canonicalCode, usdtEnc.canonicalCode);
+
+  // 6-decimal repeating rate
+  const rep = calculateRate("3000000", "1000000", 6, "USDC");
+  assert.equal(rep.rounded, true);
+  assert.equal(rep.noidInQuoteLabel, "1 NOID = about 0.333333 USDC");
+  assert.equal(rep.quoteInNoidLabel, "1 USDC = about 3 NOID");
+});
+
+test("v: 2 fail-closed rejections: unknown keys, eth_wei, non-allowlisted/wrong-network token, over-cap, collisions, and undeployed mainnet pin", () => {
+  const sepUsdtBase = {
+    kind: KIND,
+    v: 2,
+    network: "sepolia",
+    asset: "USDT",
+    token: ASSET_SPECS.sepolia.USDT.token,
+    contract: ASSET_SPECS.sepolia.USDT.pinnedContract,
+    contract_version: 1,
+    noid_micronoid: "10000000",
+    token_amount: "6400000",
+    bob_noid: SAMPLE_NOID,
+    bob_eth: SAMPLE_ETH,
+  };
+
+  // 1. Unknown key rejected
+  const rExtra = decodeInvite(makeRawCode(JSON.stringify({ ...sepUsdtBase, secret: "nope" })));
+  assert.equal(rExtra.ok, false);
+  assert.equal(rExtra.code, "UNEXPECTED_FIELD");
+
+  // 2. eth_wei in v: 2 rejected (even if token_amount is also present or replaced)
+  const rEthWeiAdded = decodeInvite(makeRawCode(JSON.stringify({ ...sepUsdtBase, eth_wei: "1000000000000000" })));
+  assert.equal(rEthWeiAdded.ok, false);
+  assert.equal(rEthWeiAdded.code, "UNEXPECTED_FIELD");
+  assert.equal(rEthWeiAdded.field, "eth_wei");
+
+  const withoutTokenAmt = { ...sepUsdtBase };
+  delete withoutTokenAmt.token_amount;
+  const rEthWeiSwap = decodeInvite(makeRawCode(JSON.stringify({ ...withoutTokenAmt, eth_wei: "1000000000000000" })));
+  assert.equal(rEthWeiSwap.ok, false);
+  assert.equal(rEthWeiSwap.code, "UNEXPECTED_FIELD");
+  assert.equal(rEthWeiSwap.field, "eth_wei");
+
+  // 3. v: 1 rejects ERC-20 keys
+  const rV1Asset = decodeInvite(
+    makeRawCode(
+      JSON.stringify({
+        kind: KIND,
+        v: 1,
+        network: "sepolia",
+        asset: "USDT",
+        contract: NETWORK_SPECS.sepolia.pinnedContract,
+        contract_version: 1,
+        noid_micronoid: "5000000",
+        eth_wei: "1000000000000000",
+        bob_noid: SAMPLE_NOID,
+        bob_eth: SAMPLE_ETH,
+      }),
+    ),
+  );
+  assert.equal(rV1Asset.ok, false);
+  assert.equal(rV1Asset.code, "UNEXPECTED_FIELD");
+
+  // 4. Non-canonical / unsupported assets & wrong wire network string
+  for (const badAsset of ["usdt", "usdc", "ETH", "DAI"]) {
+    const r = decodeInvite(makeRawCode(JSON.stringify({ ...sepUsdtBase, asset: badAsset })));
+    assert.equal(r.ok, false, `expected reject for asset=${badAsset}`);
+    assert.equal(r.code, "ASSET");
+  }
+  const rWrongNet = decodeInvite(makeRawCode(JSON.stringify({ ...sepUsdtBase, network: "ethereum-mainnet" })));
+  assert.equal(rWrongNet.ok, false);
+  assert.equal(rWrongNet.code, "NETWORK");
+
+  // 5. Non-allowlisted token, wrong-network token, wrong-asset token, lowercase non-EIP-55 token
+  for (const badToken of [
+    toChecksumAddress("0x3333444455556666777788889999aaaabbbbcccc"), // non-allowlisted
+    ASSET_SPECS.mainnet.USDT.token, // wrong network (mainnet USDT on Sepolia)
+    ASSET_SPECS.sepolia.USDC.token, // wrong asset (USDC address with asset="USDT")
+    ASSET_SPECS.sepolia.USDT.token.toLowerCase(), // not EIP-55 checksummed
+  ]) {
+    const r = decodeInvite(makeRawCode(JSON.stringify({ ...sepUsdtBase, token: badToken })));
+    assert.equal(r.ok, false, `expected reject for token=${badToken}`);
+  }
+  const rSepTokOnMain = decodeInvite(
+    makeRawCode(
+      JSON.stringify({
+        ...sepUsdtBase,
+        network: "mainnet",
+        asset: "USDC",
+        token: ASSET_SPECS.sepolia.USDC.token,
+        contract: UNPINNED_CONTRACT,
+      }),
+    ),
+  );
+  assert.equal(rSepTokOnMain.ok, false);
+  assert.equal(rSepTokOnMain.code, "TOKEN");
+
+  // 6. Over-cap: > 25 USDT/USDC on Sepolia and > 2500 USDT/USDC on mainnet
+  const rOverSep = decodeInvite(makeRawCode(JSON.stringify({ ...sepUsdtBase, token_amount: "25000001" })));
+  assert.equal(rOverSep.ok, false);
+  assert.equal(rOverSep.code, "CAPS");
+  assert.equal(rOverSep.field, "token_amount");
+
+  const rOverMain = decodeInvite(
+    makeRawCode(
+      JSON.stringify({
+        ...sepUsdtBase,
+        network: "mainnet",
+        asset: "USDT",
+        token: ASSET_SPECS.mainnet.USDT.token,
+        contract: UNPINNED_CONTRACT,
+        token_amount: "2500000001",
+      }),
+    ),
+  );
+  assert.equal(rOverMain.ok, false);
+  assert.equal(rOverMain.code, "CAPS");
+  assert.equal(rOverMain.field, "token_amount");
+
+  // Decimal passed in wire token_amount rejected in buildInvitationJson
+  assert.equal(
+    encodeInvite({
+      network: "sepolia",
+      asset: "USDT",
+      noidAmount: "5",
+      token_amount: "6.4",
+      bobNoid: SAMPLE_NOID,
+      bobEth: SAMPLE_ETH,
+    }).ok,
+    false,
+  );
+
+  // 7. Address collisions: contract === token, contract === native ETH HTLC, contract === zero, bob_eth === token, bob_eth === contract
+  const rContractEqToken = decodeInvite(
+    makeRawCode(JSON.stringify({ ...sepUsdtBase, contract: ASSET_SPECS.sepolia.USDT.token })),
+  );
+  assert.equal(rContractEqToken.ok, false);
+  assert.equal(rContractEqToken.code, "VALUE");
+  assert.equal(rContractEqToken.field, "contract");
+
+  const rContractEqNative = decodeInvite(
+    makeRawCode(JSON.stringify({ ...sepUsdtBase, contract: NETWORK_SPECS.sepolia.pinnedContract })),
+  );
+  assert.equal(rContractEqNative.ok, false);
+  assert.equal(rContractEqNative.field, "contract");
+
+  const rContractZero = decodeInvite(
+    makeRawCode(JSON.stringify({ ...sepUsdtBase, contract: "0x0000000000000000000000000000000000000000" })),
+  );
+  assert.equal(rContractZero.ok, false);
+  assert.equal(rContractZero.field, "contract");
+
+  const rBobEqToken = decodeInvite(
+    makeRawCode(JSON.stringify({ ...sepUsdtBase, bob_eth: ASSET_SPECS.sepolia.USDT.token })),
+  );
+  assert.equal(rBobEqToken.ok, false);
+  assert.equal(rBobEqToken.code, "VALUE");
+  assert.equal(rBobEqToken.field, "bob_eth");
+
+  const rBobEqContract = decodeInvite(
+    makeRawCode(JSON.stringify({ ...sepUsdtBase, bob_eth: ASSET_SPECS.sepolia.USDT.pinnedContract })),
+  );
+  assert.equal(rBobEqContract.ok, false);
+  assert.equal(rBobEqContract.field, "bob_eth");
+
+  // 8. Mainnet undeployed ERC-20 HTLC fails closed!
+  assert.equal(isPinnedContract("mainnet", UNPINNED_CONTRACT, "USDT"), false);
+  assert.equal(isPinnedContract("mainnet", UNPINNED_CONTRACT, "USDC"), false);
+  assert.equal(isPinnedContract("sepolia", NETWORK_SPECS.sepolia.pinnedContract, "USDT"), false);
+  assert.equal(isPinnedContract("sepolia", ASSET_SPECS.sepolia.USDT.pinnedContract, "ETH"), false);
+  assert.equal(getAssetSpec("mainnet", "USDT").pinnedContract, null);
+
+  // encodeInvite without explicit contract refuses mainnet ERC-20
+  const encMainNoContract = encodeInvite({
+    network: "mainnet",
+    asset: "USDT",
+    noidAmount: "100",
+    tokenAmount: "64",
+    bobNoid: SAMPLE_NOID,
+    bobEth: SAMPLE_ETH,
+  });
+  assert.equal(encMainNoContract.ok, false);
+  assert.equal(encMainNoContract.field, "contract");
+
+  // Structurally valid mainnet USDT v: 2 decodes with contractPinned=false and fails requirePinnedContract closed
+  const mainUsdtCode = makeRawCode(
+    JSON.stringify({
+      ...sepUsdtBase,
+      network: "mainnet",
+      asset: "USDT",
+      token: ASSET_SPECS.mainnet.USDT.token,
+      contract: UNPINNED_CONTRACT,
+      noid_micronoid: "20000000000", // 20,000 NOID cap
+      token_amount: "2500000000", // 2,500 USDT cap
+    }),
+  );
+  const decMainUsdt = decodeInvite(mainUsdtCode);
+  assert.equal(decMainUsdt.ok, true);
+  assert.equal(decMainUsdt.contractPinned, false);
+  assert.equal(decMainUsdt.uri, null);
+  assert.equal(decMainUsdt.checks.matchesPinnedContract, false);
+  assert.equal(decMainUsdt.fields.quote_amount, "2500");
+
+  const pinMainUsdt = requirePinnedContract(decMainUsdt);
+  assert.equal(pinMainUsdt.ok, false);
+  assert.equal(pinMainUsdt.code, "UNPINNED_CONTRACT");
+  assert.match(pinMainUsdt.error, /ERC-20 mainnet HTLC not yet deployed/i);
+
+  const uriMainUsdt = buildInviteUri(mainUsdtCode);
+  assert.equal(uriMainUsdt.ok, false);
+  assert.equal(uriMainUsdt.code, "UNPINNED_CONTRACT");
+
+  // Mainnet v: 2 rejects contract_version: 2
+  const rMainV2Ver = decodeInvite(
+    makeRawCode(
+      JSON.stringify({
+        ...sepUsdtBase,
+        network: "mainnet",
+        asset: "USDC",
+        token: ASSET_SPECS.mainnet.USDC.token,
+        contract: UNPINNED_CONTRACT,
+        contract_version: 2,
+      }),
+    ),
+  );
+  assert.equal(rMainV2Ver.ok, false);
+  assert.equal(rMainV2Ver.code, "VERSION");
 });

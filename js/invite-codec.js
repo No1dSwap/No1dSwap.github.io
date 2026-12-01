@@ -20,6 +20,9 @@ export const MAX_CODE_CHARS = 6144;
 export const CHECKSUM_BYTES = 4;
 export const MAX_JSON_DEPTH = 8;
 
+export const ERC20_HTLC_CODE_HASH =
+  "0x8826b200d28dae314d1f1c0b8c67550d382912699066f45b76ed7b3ce3f72c4f";
+
 export const KEYS = Object.freeze([
   "kind",
   "v",
@@ -32,6 +35,20 @@ export const KEYS = Object.freeze([
   "bob_eth",
 ]);
 
+export const KEYS_V2 = Object.freeze([
+  "kind",
+  "v",
+  "network",
+  "asset",
+  "token",
+  "contract",
+  "contract_version",
+  "noid_micronoid",
+  "token_amount",
+  "bob_noid",
+  "bob_eth",
+]);
+
 export const NETWORK_SPECS = Object.freeze({
   mainnet: Object.freeze({
     network: "mainnet",
@@ -39,6 +56,8 @@ export const NETWORK_SPECS = Object.freeze({
     label: "Ethereum Mainnet",
     chainId: 1,
     pinnedContract: "0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70",
+    // Mainnet HTLCPoseidonERC20 is not deployed yet — fail closed until pinned.
+    pinnedErc20Contract: null,
     allowedContractVersions: Object.freeze([1]),
     maxNoidMicro: 20_000_000_000n,
     maxEthWei: 1_000_000_000_000_000_000n,
@@ -51,6 +70,8 @@ export const NETWORK_SPECS = Object.freeze({
     label: "Sepolia Testnet",
     chainId: 11155111,
     pinnedContract: "0x48Ce4D6cf3c175737532017e82B9261b51F8E5eF",
+    // TODO(sepolia-deploy): swap in real deployed Sepolia HTLCPoseidonERC20 address.
+    pinnedErc20Contract: "0x5E9011A00000000000000000000000000000E2C0",
     allowedContractVersions: Object.freeze([1, 2]),
     maxNoidMicro: 20_000_000n,
     maxEthWei: 10_000_000_000_000_000n,
@@ -59,7 +80,100 @@ export const NETWORK_SPECS = Object.freeze({
   }),
 });
 
+export const ASSET_SPECS = Object.freeze({
+  mainnet: Object.freeze({
+    ETH: Object.freeze({
+      network: "mainnet",
+      asset: "ETH",
+      symbol: "ETH",
+      decimals: 18,
+      isErc20: false,
+      inviteVersion: 1,
+      token: null,
+      issuer: null,
+      pinnedContract: NETWORK_SPECS.mainnet.pinnedContract,
+      codeHash: "0xf510d2a368c730339fa7cf5e023bcf2429d5732793f043e03025780bb7043ff3",
+      maxBaseUnits: NETWORK_SPECS.mainnet.maxEthWei,
+      maxAmount: NETWORK_SPECS.mainnet.maxEth,
+    }),
+    USDT: Object.freeze({
+      network: "mainnet",
+      asset: "USDT",
+      symbol: "USDT",
+      decimals: 6,
+      isErc20: true,
+      inviteVersion: 2,
+      token: "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+      issuer: "Tether",
+      pinnedContract: NETWORK_SPECS.mainnet.pinnedErc20Contract,
+      codeHash: ERC20_HTLC_CODE_HASH,
+      maxBaseUnits: 2_500_000_000n,
+      maxAmount: "2500",
+    }),
+    USDC: Object.freeze({
+      network: "mainnet",
+      asset: "USDC",
+      symbol: "USDC",
+      decimals: 6,
+      isErc20: true,
+      inviteVersion: 2,
+      token: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+      issuer: "Circle",
+      pinnedContract: NETWORK_SPECS.mainnet.pinnedErc20Contract,
+      codeHash: ERC20_HTLC_CODE_HASH,
+      maxBaseUnits: 2_500_000_000n,
+      maxAmount: "2500",
+    }),
+  }),
+  sepolia: Object.freeze({
+    ETH: Object.freeze({
+      network: "sepolia",
+      asset: "ETH",
+      symbol: "ETH",
+      decimals: 18,
+      isErc20: false,
+      inviteVersion: 1,
+      token: null,
+      issuer: null,
+      pinnedContract: NETWORK_SPECS.sepolia.pinnedContract,
+      codeHash: null,
+      maxBaseUnits: NETWORK_SPECS.sepolia.maxEthWei,
+      maxAmount: NETWORK_SPECS.sepolia.maxEth,
+    }),
+    USDT: Object.freeze({
+      network: "sepolia",
+      asset: "USDT",
+      symbol: "USDT",
+      decimals: 6,
+      isErc20: true,
+      inviteVersion: 2,
+      // TODO(sepolia-deploy): swap in real deployed Sepolia test USDT address.
+      token: "0x5E9011a000000000000000000000000000005D70",
+      issuer: "Tether",
+      pinnedContract: NETWORK_SPECS.sepolia.pinnedErc20Contract,
+      codeHash: ERC20_HTLC_CODE_HASH,
+      maxBaseUnits: 25_000_000n,
+      maxAmount: "25",
+    }),
+    USDC: Object.freeze({
+      network: "sepolia",
+      asset: "USDC",
+      symbol: "USDC",
+      decimals: 6,
+      isErc20: true,
+      inviteVersion: 2,
+      token: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+      issuer: "Circle",
+      pinnedContract: NETWORK_SPECS.sepolia.pinnedErc20Contract,
+      codeHash: ERC20_HTLC_CODE_HASH,
+      maxBaseUnits: 25_000_000n,
+      maxAmount: "25",
+    }),
+  }),
+});
+
 const NOID_MICRO_RE = /^[1-9][0-9]{0,15}$/;
+const TOKEN_AMOUNT_RE = /^[1-9][0-9]{0,15}$/;
 const ETH_WEI_RE = /^[1-9][0-9]{0,30}$/;
 const ETH_ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
 const ZERO_ETH_ADDRESS = "0x0000000000000000000000000000000000000000";
@@ -69,6 +183,8 @@ const DEC_ETH_RE = /^(0|[1-9][0-9]{0,12})(\.[0-9]{1,18})?$/;
 
 const ALLOWED_INPUT_KEYS = new Set([
   "network",
+  "asset",
+  "token",
   "contract",
   "contractVersion",
   "contract_version",
@@ -80,6 +196,12 @@ const ALLOWED_INPUT_KEYS = new Set([
   "eth_amount",
   "ethWei",
   "eth_wei",
+  "tokenAmount",
+  "token_amount",
+  "tokenBaseUnits",
+  "token_base_units",
+  "quoteAmount",
+  "quote_amount",
   "bobNoid",
   "bob_noid",
   "bobEth",
@@ -141,22 +263,42 @@ export function sanitizeDisplayText(text, maxLen = 140) {
 }
 
 /**
- * Returns true if `contract` matches the pinned HTLC contract address for `network`
- * (`"mainnet"` / `"production"` or `"sepolia"`).
- * @param {string} network
- * @param {string} contract
- * @returns {boolean}
+ * Returns the frozen asset spec for `(network, asset)`, or null if unsupported.
+ * @param {string} network `"mainnet"` | `"production"` | `"sepolia"`
+ * @param {string} [asset="ETH"] `"ETH"` | `"USDT"` | `"USDC"`
  */
-export function isPinnedContract(network, contract) {
-  if (typeof network !== "string" || typeof contract !== "string") return false;
-  const key = network === "production" ? "mainnet" : network;
-  const spec = NETWORK_SPECS[key];
-  if (!spec) return false;
-  return contract.toLowerCase() === spec.pinnedContract.toLowerCase();
+export function getAssetSpec(network, asset = "ETH") {
+  if (typeof network !== "string" || typeof asset !== "string") return null;
+  const netKey = network === "production" ? "mainnet" : network;
+  if (!Object.prototype.hasOwnProperty.call(ASSET_SPECS, netKey)) return null;
+  const netAssets = ASSET_SPECS[netKey];
+  if (!Object.prototype.hasOwnProperty.call(netAssets, asset)) return null;
+  return netAssets[asset];
 }
 
 /**
- * Enforces that a decoded invitation matches the pinned HTLC contract for its network.
+ * Returns true if `contract` matches the pinned HTLC contract address for `(network, asset)`
+ * (`"mainnet"` / `"production"` or `"sepolia"`, asset `"ETH"` | `"USDT"` | `"USDC"`).
+ * Fails closed (returns false) whenever the asset's pinned contract is `null` (not deployed).
+ * @param {string} network
+ * @param {string} contract
+ * @param {string} [asset="ETH"]
+ * @returns {boolean}
+ */
+export function isPinnedContract(network, contract, asset = "ETH") {
+  if (typeof network !== "string" || typeof contract !== "string" || typeof asset !== "string") {
+    return false;
+  }
+  const assetSpec = getAssetSpec(network, asset);
+  if (!assetSpec || typeof assetSpec.pinnedContract !== "string" || !assetSpec.pinnedContract) {
+    return false;
+  }
+  return contract.toLowerCase() === assetSpec.pinnedContract.toLowerCase();
+}
+
+/**
+ * Enforces that a decoded invitation matches the pinned HTLC contract for its `(network, asset)`.
+ * Fails closed when an ERC-20 HTLC contract is not yet deployed (`pinnedContract === null`).
  * Returns the original decoded result when pinned, or a refusal object when unpinned.
  * @param {object} decoded Result of `decodeInvite()` or `inspectInput()`
  */
@@ -164,8 +306,28 @@ export function requirePinnedContract(decoded) {
   if (!decoded || decoded.ok !== true) {
     return decoded || { ok: false, code: "DAMAGED", error: "Invitation could not be decoded." };
   }
-  if (!decoded.contractPinned) {
-    const netLabel = decoded.fields ? decoded.fields.network_label : "this network";
+  const f = decoded.fields;
+  const asset = f && typeof f.asset === "string" ? f.asset : "ETH";
+  const assetSpec = f ? getAssetSpec(f.network, asset) : null;
+  const pinnedNow = Boolean(
+    decoded.contractPinned &&
+      f &&
+      typeof f.contract === "string" &&
+      assetSpec &&
+      typeof assetSpec.pinnedContract === "string" &&
+      assetSpec.pinnedContract &&
+      f.contract.toLowerCase() === assetSpec.pinnedContract.toLowerCase(),
+  );
+  if (!pinnedNow) {
+    if (assetSpec && assetSpec.isErc20 && assetSpec.pinnedContract === null) {
+      return {
+        ok: false,
+        code: "UNPINNED_CONTRACT",
+        field: "contract",
+        error: `Refused: ERC-20 ${assetSpec.network} HTLC not yet deployed.`,
+      };
+    }
+    const netLabel = f ? f.network_label : "this network";
     return {
       ok: false,
       code: "UNPINNED_CONTRACT",
@@ -766,32 +928,52 @@ function significantRatio(n, d, digits = 6) {
 }
 
 /**
- * Computes exact-precision implied swap rates from micro-NOID and wei (matching
- * `ui/app/lib/launchfacts.js` `rate()`).
+ * Computes exact-precision implied swap rates from micro-NOID (6 decimals) and
+ * quote base units (18 decimals for ETH, 6 decimals for USDT/USDC).
+ * Backwards-compatible: calling `calculateRate(noidMicro, ethWei)` defaults to
+ * 18-decimal `"ETH"` and populates `noidInEth`, `ethInNoid`, `noidInEthLabel`,
+ * and `ethInNoidLabel` alongside the generalized `noidInQuote`/`quoteInNoid` keys.
  * @param {string|bigint} noidMicro
- * @param {string|bigint} ethWei
- * @returns {{noidInEth:string, ethInNoid:string, rounded:boolean, noidInEthLabel:string, ethInNoidLabel:string}|null}
+ * @param {string|bigint} quoteBaseUnits
+ * @param {number} [quoteDecimals=18]
+ * @param {string} [quoteSymbol="ETH"]
  */
-export function calculateRate(noidMicro, ethWei) {
+export function calculateRate(noidMicro, quoteBaseUnits, quoteDecimals = 18, quoteSymbol = "ETH") {
   let n;
-  let e;
+  let q;
   try {
     n = typeof noidMicro === "bigint" ? noidMicro : BigInt(noidMicro);
-    e = typeof ethWei === "bigint" ? ethWei : BigInt(ethWei);
+    q = typeof quoteBaseUnits === "bigint" ? quoteBaseUnits : BigInt(quoteBaseUnits);
   } catch {
     return null;
   }
-  if (n <= 0n || e <= 0n) return null;
-  const a = significantRatio(e, n * pow10(12), 6);
-  const b = significantRatio(n * pow10(12), e, 6);
+  if (n <= 0n || q <= 0n) return null;
+  if (!Number.isInteger(quoteDecimals) || quoteDecimals < 0 || quoteDecimals > 30) return null;
+
+  const diff = quoteDecimals - 6;
+  const numScale = diff < 0 ? pow10(-diff) : 1n;
+  const denScale = diff > 0 ? pow10(diff) : 1n;
+
+  const a = significantRatio(q * numScale, n * denScale, 6);
+  const b = significantRatio(n * denScale, q * numScale, 6);
   const ab = a.rounded || b.rounded ? "about " : "";
-  return {
-    noidInEth: a.text,
-    ethInNoid: b.text,
+  const sym = typeof quoteSymbol === "string" && quoteSymbol ? quoteSymbol : "ETH";
+
+  const out = {
+    quoteSymbol: sym,
+    noidInQuote: a.text,
+    quoteInNoid: b.text,
     rounded: a.rounded || b.rounded,
-    noidInEthLabel: `1 NOID = ${ab}${formatGroupedDecimal(a.text)} ETH`,
-    ethInNoidLabel: `1 ETH = ${ab}${formatGroupedDecimal(b.text)} NOID`,
+    noidInQuoteLabel: `1 NOID = ${ab}${formatGroupedDecimal(a.text)} ${sym}`,
+    quoteInNoidLabel: `1 ${sym} = ${ab}${formatGroupedDecimal(b.text)} NOID`,
   };
+  if (sym === "ETH") {
+    out.noidInEth = a.text;
+    out.ethInNoid = b.text;
+    out.noidInEthLabel = out.noidInQuoteLabel;
+    out.ethInNoidLabel = out.quoteInNoidLabel;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -799,17 +981,32 @@ export function calculateRate(noidMicro, ethWei) {
 // ---------------------------------------------------------------------------
 
 function makeCodeFromRaw(rawObj) {
-  const ordered = {
-    kind: rawObj.kind,
-    v: rawObj.v,
-    network: rawObj.network,
-    contract: rawObj.contract,
-    contract_version: rawObj.contract_version,
-    noid_micronoid: rawObj.noid_micronoid,
-    eth_wei: rawObj.eth_wei,
-    bob_noid: rawObj.bob_noid,
-    bob_eth: rawObj.bob_eth,
-  };
+  const ordered =
+    rawObj.v === 2
+      ? {
+          kind: rawObj.kind,
+          v: rawObj.v,
+          network: rawObj.network,
+          asset: rawObj.asset,
+          token: rawObj.token,
+          contract: rawObj.contract,
+          contract_version: rawObj.contract_version,
+          noid_micronoid: rawObj.noid_micronoid,
+          token_amount: rawObj.token_amount,
+          bob_noid: rawObj.bob_noid,
+          bob_eth: rawObj.bob_eth,
+        }
+      : {
+          kind: rawObj.kind,
+          v: rawObj.v,
+          network: rawObj.network,
+          contract: rawObj.contract,
+          contract_version: rawObj.contract_version,
+          noid_micronoid: rawObj.noid_micronoid,
+          eth_wei: rawObj.eth_wei,
+          bob_noid: rawObj.bob_noid,
+          bob_eth: rawObj.bob_eth,
+        };
   const compact = JSON.stringify(ordered);
   const payload = utf8Bytes(compact);
   const csum = sha256(payload).subarray(0, CHECKSUM_BYTES);
@@ -824,7 +1021,8 @@ function makeCodeFromRaw(rawObj) {
 }
 
 /**
- * Parses and validates raw 9-key invitation JSON text with full desktop parity.
+ * Parses and validates raw invitation JSON text (`v: 1` 9-key ETH or `v: 2` 11-key
+ * ERC-20 USDT/USDC) with full desktop parity.
  * @param {string} text
  * @param {{checksumValid?:boolean|null, source?:"code"|"json"}} [meta]
  */
@@ -849,24 +1047,27 @@ export function parseInvitationJson(text, meta = {}) {
     return fail("DAMAGED", "Invitation must be a JSON object.");
   }
 
+  const isV2 = o.v === 2;
+  const expectedKeys = isV2 ? KEYS_V2 : KEYS;
   const keys = Object.keys(o);
-  const unexpected = keys.filter((k) => !KEYS.includes(k));
+  const unexpected = keys.filter((k) => !expectedKeys.includes(k));
   if (unexpected.length > 0) {
     const safeKey = sanitizeDisplayText(unexpected[0], 32);
+    const count = expectedKeys.length;
     return fail(
       "UNEXPECTED_FIELD",
       safeKey
-        ? `Invitation contains unexpected field "${safeKey}". Only the 9 public invitation fields are allowed.`
-        : "Invitation contains an unexpected field. Only the 9 public invitation fields are allowed.",
+        ? `Invitation contains unexpected field "${safeKey}". Only the ${count} public invitation fields are allowed.`
+        : `Invitation contains an unexpected field. Only the ${count} public invitation fields are allowed.`,
       safeKey || "unknown",
     );
   }
-  const missing = KEYS.filter((k) => !Object.prototype.hasOwnProperty.call(o, k));
+  const missing = expectedKeys.filter((k) => !Object.prototype.hasOwnProperty.call(o, k));
   if (missing.length > 0) {
     return fail("DAMAGED", `Invitation is missing required field "${missing[0]}".`, missing[0]);
   }
-  if (o.kind !== KIND || o.v !== 1) {
-    return fail("DAMAGED", "This is not a valid No1d Swap v1 invitation.");
+  if (o.kind !== KIND || (o.v !== 1 && o.v !== 2)) {
+    return fail("DAMAGED", "This is not a valid No1d Swap v1 or v2 invitation.");
   }
   if (typeof o.network !== "string" || !Object.prototype.hasOwnProperty.call(NETWORK_SPECS, o.network)) {
     return fail(
@@ -879,18 +1080,23 @@ export function parseInvitationJson(text, meta = {}) {
   if (o.contract_version !== 1 && o.contract_version !== 2) {
     return fail("VALUE", "Contract version must be 1 or 2.", "contract_version");
   }
-  for (const k of ["contract", "noid_micronoid", "eth_wei", "bob_noid", "bob_eth"]) {
+
+  const stringFields = isV2
+    ? ["asset", "token", "contract", "noid_micronoid", "token_amount", "bob_noid", "bob_eth"]
+    : ["contract", "noid_micronoid", "eth_wei", "bob_noid", "bob_eth"];
+  for (const k of stringFields) {
     if (typeof o[k] !== "string") {
       return fail("VALUE", `Field "${k}" must be a string.`, k);
     }
   }
+
   const contractErr = ethAddressProblem(o.contract);
   if (contractErr) return fail("VALUE", `Invalid HTLC contract address: ${contractErr}.`, "contract");
+  if (o.contract.toLowerCase() === ZERO_ETH_ADDRESS) {
+    return fail("VALUE", "Invalid HTLC contract address: zero address is not allowed.", "contract");
+  }
   if (!NOID_MICRO_RE.test(o.noid_micronoid)) {
     return fail("VALUE", "NOID amount (micro-NOID) must be a positive integer string.", "noid_micronoid");
-  }
-  if (!ETH_WEI_RE.test(o.eth_wei)) {
-    return fail("VALUE", "ETH amount (wei) must be a positive integer string.", "eth_wei");
   }
   const bobNoidErr = noidAddressProblem(o.bob_noid);
   if (bobNoidErr) return fail("VALUE", `Invalid Bob NOID address: ${bobNoidErr}.`, "bob_noid");
@@ -912,7 +1118,6 @@ export function parseInvitationJson(text, meta = {}) {
   }
 
   const noidMicro = BigInt(o.noid_micronoid);
-  const ethWei = BigInt(o.eth_wei);
   if (noidMicro > spec.maxNoidMicro) {
     return fail(
       "CAPS",
@@ -920,11 +1125,144 @@ export function parseInvitationJson(text, meta = {}) {
       "noid_micronoid",
     );
   }
-  if (ethWei > spec.maxEthWei) {
+
+  const noidAmount = toDecimal(o.noid_micronoid, 6);
+
+  if (!isV2) {
+    if (!ETH_WEI_RE.test(o.eth_wei)) {
+      return fail("VALUE", "ETH amount (wei) must be a positive integer string.", "eth_wei");
+    }
+    const ethWei = BigInt(o.eth_wei);
+    if (ethWei > spec.maxEthWei) {
+      return fail(
+        "CAPS",
+        `ETH amount exceeds the ${spec.label} per-swap cap of ${spec.maxEth} ETH.`,
+        "eth_wei",
+      );
+    }
+
+    const raw = {
+      kind: o.kind,
+      v: o.v,
+      network: o.network,
+      contract: o.contract,
+      contract_version: o.contract_version,
+      noid_micronoid: o.noid_micronoid,
+      eth_wei: o.eth_wei,
+      bob_noid: o.bob_noid,
+      bob_eth: o.bob_eth,
+    };
+    const built = makeCodeFromRaw(raw);
+    const ethAmount = toDecimal(o.eth_wei, 18);
+    const rate = calculateRate(noidMicro, ethWei, 18, "ETH");
+    const contractPinned = isPinnedContract(spec.network, o.contract, "ETH");
+
+    return {
+      ok: true,
+      source: meta.source || "json",
+      code: built.code,
+      canonicalCode: built.code,
+      contractPinned,
+      uri: contractPinned ? `${URI_PREFIX}${encodeURIComponent(built.code)}` : null,
+      raw,
+      fields: {
+        role: "alice",
+        invite_version: 1,
+        profile: spec.profile,
+        network: spec.network,
+        network_label: spec.label,
+        chain_id: spec.chainId,
+        asset: "ETH",
+        token: null,
+        issuer: null,
+        contract_version: String(o.contract_version),
+        noid_amount: noidAmount,
+        eth_amount: ethAmount,
+        quote_amount: ethAmount,
+        quote_base_units: o.eth_wei,
+        quote_decimals: 18,
+        noid_micronoid: o.noid_micronoid,
+        eth_wei: o.eth_wei,
+        contract: o.contract,
+        bob_noid: o.bob_noid,
+        bob_eth: o.bob_eth,
+      },
+      rate,
+      checks: {
+        checksumValid: meta.checksumValid !== undefined ? meta.checksumValid : null,
+        withinCaps: true,
+        matchesPinnedContract: contractPinned,
+        contractVersionValid: true,
+        bobNoidValid: true,
+        bobEthValid: true,
+      },
+    };
+  }
+
+  // v: 2 (ERC-20 USDT / USDC)
+  if (o.asset !== "USDT" && o.asset !== "USDC") {
+    return fail(
+      "ASSET",
+      "Unsupported ERC-20 asset. Only canonical uppercase USDT and USDC are allowed.",
+      "asset",
+    );
+  }
+  const assetSpec = getAssetSpec(spec.network, o.asset);
+  if (!assetSpec || !assetSpec.isErc20 || !assetSpec.token) {
+    return fail("ASSET", `Asset ${o.asset} is not supported on ${spec.label}.`, "asset");
+  }
+
+  const tokenErr = ethAddressProblem(o.token);
+  if (tokenErr) return fail("VALUE", `Invalid token contract address: ${tokenErr}.`, "token");
+  if (o.token.toLowerCase() !== assetSpec.token.toLowerCase()) {
+    return fail(
+      "TOKEN",
+      `Token address is not allowlisted for ${spec.label} ${assetSpec.symbol}.`,
+      "token",
+    );
+  }
+  if (o.token !== assetSpec.token) {
+    return fail(
+      "VALUE",
+      `Token address must use exact EIP-55 checksum (${assetSpec.token}).`,
+      "token",
+    );
+  }
+  if (o.contract.toLowerCase() === o.token.toLowerCase()) {
+    return fail(
+      "VALUE",
+      "Invalid HTLC contract address: cannot be the ERC-20 token address.",
+      "contract",
+    );
+  }
+  if (o.contract.toLowerCase() === spec.pinnedContract.toLowerCase()) {
+    return fail(
+      "VALUE",
+      "Invalid ERC-20 HTLC contract address: cannot be the native ETH HTLC contract.",
+      "contract",
+    );
+  }
+  if (o.bob_eth.toLowerCase() === o.token.toLowerCase()) {
+    return fail(
+      "VALUE",
+      "Invalid Bob Ethereum address: cannot be the ERC-20 token address.",
+      "bob_eth",
+    );
+  }
+
+  if (!TOKEN_AMOUNT_RE.test(o.token_amount)) {
+    return fail(
+      "VALUE",
+      `${assetSpec.symbol} amount (base units) must be a positive integer string.`,
+      "token_amount",
+    );
+  }
+  const tokenBaseUnits = BigInt(o.token_amount);
+  if (tokenBaseUnits > assetSpec.maxBaseUnits) {
     return fail(
       "CAPS",
-      `ETH amount exceeds the ${spec.label} per-swap cap of ${spec.maxEth} ETH.`,
-      "eth_wei",
+      `${assetSpec.symbol} amount exceeds the ${spec.label} per-swap cap of ${formatGroupedDecimal(assetSpec.maxAmount)} ${assetSpec.symbol}.`,
+      "token_amount",
     );
   }
 
@@ -932,18 +1270,19 @@ export function parseInvitationJson(text, meta = {}) {
     kind: o.kind,
     v: o.v,
     network: o.network,
+    asset: o.asset,
+    token: o.token,
     contract: o.contract,
     contract_version: o.contract_version,
     noid_micronoid: o.noid_micronoid,
-    eth_wei: o.eth_wei,
+    token_amount: o.token_amount,
     bob_noid: o.bob_noid,
     bob_eth: o.bob_eth,
   };
   const built = makeCodeFromRaw(raw);
-  const noidAmount = toDecimal(o.noid_micronoid, 6);
-  const ethAmount = toDecimal(o.eth_wei, 18);
-  const rate = calculateRate(noidMicro, ethWei);
-  const contractPinned = isPinnedContract(spec.network, o.contract);
+  const quoteAmount = toDecimal(o.token_amount, assetSpec.decimals);
+  const rate = calculateRate(noidMicro, tokenBaseUnits, assetSpec.decimals, assetSpec.symbol);
+  const contractPinned = isPinnedContract(spec.network, o.contract, assetSpec.asset);
 
   return {
     ok: true,
@@ -955,15 +1294,21 @@ export function parseInvitationJson(text, meta = {}) {
     raw,
     fields: {
       role: "alice",
+      invite_version: 2,
       profile: spec.profile,
       network: spec.network,
       network_label: spec.label,
       chain_id: spec.chainId,
+      asset: assetSpec.asset,
+      token: o.token,
+      issuer: assetSpec.issuer,
       contract_version: String(o.contract_version),
       noid_amount: noidAmount,
-      eth_amount: ethAmount,
+      token_amount: o.token_amount,
+      quote_amount: quoteAmount,
+      quote_base_units: o.token_amount,
+      quote_decimals: assetSpec.decimals,
       noid_micronoid: o.noid_micronoid,
-      eth_wei: o.eth_wei,
       contract: o.contract,
       bob_noid: o.bob_noid,
       bob_eth: o.bob_eth,
@@ -973,6 +1318,7 @@ export function parseInvitationJson(text, meta = {}) {
       checksumValid: meta.checksumValid !== undefined ? meta.checksumValid : null,
       withinCaps: true,
       matchesPinnedContract: contractPinned,
+      tokenAllowlisted: true,
       contractVersionValid: true,
       bobNoidValid: true,
       bobEthValid: true,
@@ -981,9 +1327,10 @@ export function parseInvitationJson(text, meta = {}) {
 }
 
 /**
- * Decodes either a compact `no1dinv1:...` invite code or raw 9-key invitation JSON.
+ * Decodes either a compact `no1dinv1:...` invite code or raw invitation JSON
+ * (`v: 1` 9-key ETH or `v: 2` 11-key ERC-20 USDT/USDC).
  * Verifies canonical base64url, size ceilings, 4-byte SHA-256 checksum, UTF-8 validity,
- * strict 9-key schema, address checksums, and network caps.
+ * strict schema keys, allowlisted token addresses, address checksums, and network caps.
  * @param {string} input
  */
 export function decodeInvite(input) {
@@ -1045,7 +1392,8 @@ export function decodeInvite(input) {
 export const parseCode = decodeInvite;
 
 /**
- * Validates public offer fields and constructs the canonical 9-key invitation JSON.
+ * Validates public offer fields and constructs the canonical invitation JSON
+ * (`v: 1` 9-key native ETH, or `v: 2` 11-key ERC-20 USDT / USDC).
  * Strictly rejects any unexpected or secret-looking properties.
  * @param {object} offer
  */
@@ -1073,6 +1421,42 @@ export function buildInvitationJson(offer) {
   }
   const spec = NETWORK_SPECS[network];
 
+  // Asset (default "ETH" for v1 backwards compatibility; "USDT" / "USDC" for v2 ERC-20)
+  let asset = "ETH";
+  if (offer.asset !== undefined && offer.asset !== null && offer.asset !== "") {
+    if (typeof offer.asset !== "string") {
+      return fail("Asset must be ETH, USDT, or USDC.", "asset");
+    }
+    const trimmedAsset = offer.asset.trim();
+    if (trimmedAsset !== "ETH" && trimmedAsset !== "USDT" && trimmedAsset !== "USDC") {
+      return fail("Choose canonical asset ETH, USDT, or USDC.", "asset");
+    }
+    asset = trimmedAsset;
+  }
+  const assetSpec = getAssetSpec(network, asset);
+  if (!assetSpec) {
+    return fail(`Asset ${asset} is not supported on ${spec.label}.`, "asset");
+  }
+  const isErc20 = assetSpec.isErc20;
+
+  // Reject mixed ETH / ERC-20 input fields to prevent unit/schema confusion
+  const hasVal = (v) => v !== undefined && v !== null && String(v).trim() !== "";
+  if (isErc20) {
+    if (hasVal(offer.ethAmount) || hasVal(offer.eth_amount) || hasVal(offer.ethWei) || hasVal(offer.eth_wei)) {
+      return fail("ETH amount fields are not allowed for ERC-20 invitations.", "ethAmount");
+    }
+  } else {
+    if (
+      hasVal(offer.token) ||
+      hasVal(offer.tokenAmount) ||
+      hasVal(offer.token_amount) ||
+      hasVal(offer.tokenBaseUnits) ||
+      hasVal(offer.token_base_units)
+    ) {
+      return fail("ERC-20 token fields are not allowed for native ETH invitations.", "token");
+    }
+  }
+
   // Contract version (default 1)
   const rawVer = offer.contractVersion !== undefined ? offer.contractVersion : offer.contract_version;
   let contractVersion = 1;
@@ -1089,11 +1473,43 @@ export function buildInvitationJson(offer) {
     return fail("Ethereum mainnet only allows HTLC contract version 1.", "contractVersion");
   }
 
-  // Contract address (defaults to pinned contract for the chosen network)
+  // Token address (ERC-20 only; defaults to allowlisted EIP-55 token address)
+  let token = null;
+  if (isErc20) {
+    const rawToken = typeof offer.token === "string" ? offer.token.trim() : "";
+    token = rawToken || assetSpec.token;
+    const tokenErr = ethAddressProblem(token);
+    if (tokenErr) return fail(`Token address ${tokenErr}.`, "token");
+    if (token.toLowerCase() !== assetSpec.token.toLowerCase()) {
+      return fail(`Token address is not allowlisted for ${spec.label} ${assetSpec.symbol}.`, "token");
+    }
+    if (token !== assetSpec.token) {
+      return fail(`Token address must use exact EIP-55 checksum (${assetSpec.token}).`, "token");
+    }
+  }
+
+  // Contract address (defaults to pinned contract for the chosen network & asset)
   const rawContract = typeof offer.contract === "string" ? offer.contract.trim() : "";
-  const contract = rawContract || spec.pinnedContract;
+  const contract = rawContract || assetSpec.pinnedContract;
+  if (!contract) {
+    return fail(
+      `ERC-20 ${network} HTLC not yet deployed; no pinned contract address is available.`,
+      "contract",
+    );
+  }
   const contractErr = ethAddressProblem(contract);
   if (contractErr) return fail(`Contract address ${contractErr}.`, "contract");
+  if (contract.toLowerCase() === ZERO_ETH_ADDRESS) {
+    return fail("Contract address cannot be the zero address.", "contract");
+  }
+  if (isErc20) {
+    if (contract.toLowerCase() === token.toLowerCase()) {
+      return fail("HTLC contract address cannot be the ERC-20 token address.", "contract");
+    }
+    if (contract.toLowerCase() === spec.pinnedContract.toLowerCase()) {
+      return fail("ERC-20 HTLC contract address cannot be the native ETH HTLC contract.", "contract");
+    }
+  }
 
   // NOID amount: accept either decimal noidAmount or integer micro-NOID noidMicronoid
   const microInput = offer.noidMicronoid !== undefined ? offer.noidMicronoid : offer.noid_micronoid;
@@ -1118,27 +1534,75 @@ export function buildInvitationJson(offer) {
     );
   }
 
-  // ETH amount: accept either decimal ethAmount or integer wei ethWei
-  const weiInput = offer.ethWei !== undefined ? offer.ethWei : offer.eth_wei;
-  const ethDecInput = offer.ethAmount !== undefined ? offer.ethAmount : offer.eth_amount;
-  let ethWeiBig = null;
-  if (weiInput !== undefined && weiInput !== null && String(weiInput).trim() !== "") {
-    const s = String(weiInput).trim();
-    if (!ETH_WEI_RE.test(s)) return fail("ETH wei must be a positive integer.", "ethAmount");
-    ethWeiBig = BigInt(s);
-  } else if (ethDecInput !== undefined && ethDecInput !== null && String(ethDecInput).trim() !== "") {
-    ethWeiBig = decimalToInt(String(ethDecInput).trim(), 18);
-    if (ethWeiBig === null || ethWeiBig <= 0n) {
-      return fail("Enter a positive ETH amount with up to 18 decimals (e.g. 0.05).", "ethAmount");
+  // Quote amount: ETH (18 decimals) or ERC-20 USDT/USDC (6 decimals)
+  let quoteBaseBig = null;
+  if (!isErc20) {
+    const weiInput = offer.ethWei !== undefined ? offer.ethWei : offer.eth_wei;
+    const ethDecInput =
+      offer.ethAmount !== undefined
+        ? offer.ethAmount
+        : offer.eth_amount !== undefined
+          ? offer.eth_amount
+          : offer.quoteAmount !== undefined
+            ? offer.quoteAmount
+            : offer.quote_amount;
+    if (weiInput !== undefined && weiInput !== null && String(weiInput).trim() !== "") {
+      const s = String(weiInput).trim();
+      if (!ETH_WEI_RE.test(s)) return fail("ETH wei must be a positive integer.", "ethAmount");
+      quoteBaseBig = BigInt(s);
+    } else if (ethDecInput !== undefined && ethDecInput !== null && String(ethDecInput).trim() !== "") {
+      quoteBaseBig = decimalToInt(String(ethDecInput).trim(), 18);
+      if (quoteBaseBig === null || quoteBaseBig <= 0n) {
+        return fail("Enter a positive ETH amount with up to 18 decimals (e.g. 0.05).", "ethAmount");
+      }
+    } else {
+      return fail("ETH amount is required.", "ethAmount");
+    }
+    if (quoteBaseBig > spec.maxEthWei) {
+      return fail(
+        `ETH amount exceeds the ${spec.label} limit of ${spec.maxEth} ETH per swap.`,
+        "ethAmount",
+      );
     }
   } else {
-    return fail("ETH amount is required.", "ethAmount");
-  }
-  if (ethWeiBig > spec.maxEthWei) {
-    return fail(
-      `ETH amount exceeds the ${spec.label} limit of ${spec.maxEth} ETH per swap.`,
-      "ethAmount",
-    );
+    const baseInput =
+      offer.tokenBaseUnits !== undefined
+        ? offer.tokenBaseUnits
+        : offer.token_base_units !== undefined
+          ? offer.token_base_units
+          : offer.token_amount;
+    const decInput =
+      offer.tokenAmount !== undefined
+        ? offer.tokenAmount
+        : offer.quoteAmount !== undefined
+          ? offer.quoteAmount
+          : offer.quote_amount;
+    if (baseInput !== undefined && baseInput !== null && String(baseInput).trim() !== "") {
+      const s = String(baseInput).trim();
+      if (!TOKEN_AMOUNT_RE.test(s)) {
+        return fail(
+          `${assetSpec.symbol} base units must be a positive integer (use tokenAmount or quoteAmount for decimals).`,
+          "tokenAmount",
+        );
+      }
+      quoteBaseBig = BigInt(s);
+    } else if (decInput !== undefined && decInput !== null && String(decInput).trim() !== "") {
+      quoteBaseBig = decimalToInt(String(decInput).trim(), assetSpec.decimals);
+      if (quoteBaseBig === null || quoteBaseBig <= 0n) {
+        return fail(
+          `Enter a positive ${assetSpec.symbol} amount with up to ${assetSpec.decimals} decimals (e.g. 10 or 12.5).`,
+          "tokenAmount",
+        );
+      }
+    } else {
+      return fail(`${assetSpec.symbol} amount is required.`, "tokenAmount");
+    }
+    if (quoteBaseBig > assetSpec.maxBaseUnits) {
+      return fail(
+        `${assetSpec.symbol} amount exceeds the ${spec.label} limit of ${formatGroupedDecimal(assetSpec.maxAmount)} ${assetSpec.symbol} per swap.`,
+        "tokenAmount",
+      );
+    }
   }
 
   // Bob's Parano1d NOID payout address
@@ -1161,18 +1625,35 @@ export function buildInvitationJson(offer) {
   if (bobEth.toLowerCase() === contract.toLowerCase()) {
     return fail("Bob's Ethereum address cannot be the HTLC contract address.", "bobEth");
   }
+  if (isErc20 && bobEth.toLowerCase() === token.toLowerCase()) {
+    return fail("Bob's Ethereum address cannot be the ERC-20 token address.", "bobEth");
+  }
 
-  const payload = {
-    kind: KIND,
-    v: 1,
-    network,
-    contract,
-    contract_version: contractVersion,
-    noid_micronoid: noidMicroBig.toString(),
-    eth_wei: ethWeiBig.toString(),
-    bob_noid: bobNoid,
-    bob_eth: bobEth,
-  };
+  const payload = isErc20
+    ? {
+        kind: KIND,
+        v: 2,
+        network,
+        asset: assetSpec.asset,
+        token,
+        contract,
+        contract_version: contractVersion,
+        noid_micronoid: noidMicroBig.toString(),
+        token_amount: quoteBaseBig.toString(),
+        bob_noid: bobNoid,
+        bob_eth: bobEth,
+      }
+    : {
+        kind: KIND,
+        v: 1,
+        network,
+        contract,
+        contract_version: contractVersion,
+        noid_micronoid: noidMicroBig.toString(),
+        eth_wei: quoteBaseBig.toString(),
+        bob_noid: bobNoid,
+        bob_eth: bobEth,
+      };
   const built = makeCodeFromRaw(payload);
   const check = parseInvitationJson(built.pretty);
   if (!check.ok) return fail(check.error, check.field);

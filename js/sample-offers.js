@@ -8,9 +8,12 @@
  */
 
 import {
+  ASSET_SPECS,
   CHECKSUM_BYTES,
   CODE_PREFIX,
+  ERC20_HTLC_CODE_HASH,
   KEYS,
+  KEYS_V2,
   KIND,
   MAX_BYTES,
   MAX_CODE_CHARS,
@@ -126,6 +129,29 @@ export const PROTOCOL_CONSTANTS = Object.freeze({
     mainnetRefunded: 0,
     note: "both sides run by the developer, with the terminal tools, before this program",
   }),
+  erc20: Object.freeze({
+    contractFile: "eth/contracts/HTLCPoseidonERC20.sol",
+    codeHash: ERC20_HTLC_CODE_HASH,
+    minAppVersion: "0.3.0",
+    mainnet: Object.freeze({
+      contract: ASSET_SPECS.mainnet.USDT.pinnedContract, // null until mainnet deployment is pinned
+      maxUsdt: ASSET_SPECS.mainnet.USDT.maxAmount,
+      maxUsdc: ASSET_SPECS.mainnet.USDC.maxAmount,
+      tokens: Object.freeze({
+        USDT: ASSET_SPECS.mainnet.USDT.token,
+        USDC: ASSET_SPECS.mainnet.USDC.token,
+      }),
+    }),
+    sepolia: Object.freeze({
+      contract: ASSET_SPECS.sepolia.USDT.pinnedContract,
+      maxUsdt: ASSET_SPECS.sepolia.USDT.maxAmount,
+      maxUsdc: ASSET_SPECS.sepolia.USDC.maxAmount,
+      tokens: Object.freeze({
+        USDT: ASSET_SPECS.sepolia.USDT.token,
+        USDC: ASSET_SPECS.sepolia.USDC.token,
+      }),
+    }),
+  }),
   inviteFormat: Object.freeze({
     kind: KIND,
     prefix: CODE_PREFIX,
@@ -135,10 +161,12 @@ export const PROTOCOL_CONSTANTS = Object.freeze({
       "Pre-fill only — identical to pasting the code. Never approves, deposits, starts a step, or skips the check-line match. No OS link handler is registered; copy and paste the bare no1dinv1: code into the desktop program.",
     desktopInternalOrigin: "no1d://app",
     version: 1,
+    supportedVersions: Object.freeze([1, 2]),
     checksumBytes: CHECKSUM_BYTES,
     maxBytes: MAX_BYTES,
     maxCodeChars: MAX_CODE_CHARS,
     keys: KEYS,
+    keysV2: KEYS_V2,
   }),
 });
 
@@ -163,6 +191,7 @@ const DEMO_SPECS = [
     id: "sample-sep-01",
     tag: 0x0201,
     network: "sepolia",
+    asset: "ETH",
     noidAmount: "5",
     ethAmount: "0.001",
     note: "Sample Sepolia listing — inspection preview only (remember: NOID is real even on Sepolia).",
@@ -172,6 +201,7 @@ const DEMO_SPECS = [
     id: "sample-sep-02",
     tag: 0x0202,
     network: "sepolia",
+    asset: "ETH",
     noidAmount: "10",
     ethAmount: "0.002",
     note: "Sample Sepolia listing — mid-range test size for inspecting invite fields.",
@@ -181,10 +211,31 @@ const DEMO_SPECS = [
     id: "sample-sep-03",
     tag: 0x0203,
     network: "sepolia",
+    asset: "ETH",
     noidAmount: "20",
     ethAmount: "0.004",
     note: "Sample Sepolia listing — at the 20 NOID Sepolia per-swap cap.",
     postedAtUtc: "2026-11-25T16:05:00Z",
+  },
+  {
+    id: "sample-sep-usdt-01",
+    tag: 0x0204,
+    network: "sepolia",
+    asset: "USDT",
+    noidAmount: "10",
+    tokenAmount: "6.4",
+    note: "Sample Sepolia NOID/USDT listing — ERC-20 v2 inspection preview (requires No1d Swap v0.3.0+; NOID is real even on Sepolia).",
+    postedAtUtc: "2026-11-25T16:15:00Z",
+  },
+  {
+    id: "sample-sep-usdc-01",
+    tag: 0x0205,
+    network: "sepolia",
+    asset: "USDC",
+    noidAmount: "20",
+    tokenAmount: "12.8",
+    note: "Sample Sepolia NOID/USDC listing — ERC-20 v2 preview at the 20 NOID Sepolia cap (requires No1d Swap v0.3.0+).",
+    postedAtUtc: "2026-11-25T16:25:00Z",
   },
 ];
 
@@ -192,22 +243,34 @@ function buildDemoOffer(spec) {
   if (spec.network !== "sepolia") {
     throw new Error(`Sample offers must be Sepolia-only (${spec.id})`);
   }
+  const asset = spec.asset || "ETH";
   const bobNoid = demoNoidAddress(spec.tag);
   const bobEth = demoEthAddress(spec.tag);
-  const encoded = encodeInvite({
-    network: "sepolia",
-    noidAmount: spec.noidAmount,
-    ethAmount: spec.ethAmount,
-    bobNoid,
-    bobEth,
-  });
+  const encoded = encodeInvite(
+    asset === "ETH"
+      ? {
+          network: "sepolia",
+          noidAmount: spec.noidAmount,
+          ethAmount: spec.ethAmount,
+          bobNoid,
+          bobEth,
+        }
+      : {
+          network: "sepolia",
+          asset,
+          noidAmount: spec.noidAmount,
+          tokenAmount: spec.tokenAmount,
+          bobNoid,
+          bobEth,
+        },
+  );
   if (!encoded.ok) {
     throw new Error(`Invalid sample offer ${spec.id}: ${encoded.error}`);
   }
   return Object.freeze({
     id: spec.id,
     demo: true,
-    label: "Sample Listing (Sepolia)",
+    label: asset === "ETH" ? "Sample Listing (Sepolia)" : `Sample Listing (Sepolia ${asset})`,
     note: spec.note,
     postedAtUtc: spec.postedAtUtc,
     code: encoded.canonicalCode,

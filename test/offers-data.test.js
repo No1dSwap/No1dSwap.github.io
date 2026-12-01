@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  ASSET_SPECS,
   NETWORK_SPECS,
   encodeBech32m,
   encodeInvite,
@@ -777,4 +778,102 @@ test("DOM-free security audit: zero HTML-string sinks in JS, resolveOfferForDisp
   } finally {
     globalThis.document = prevDoc;
   }
+});
+
+test("parseOffersSnapshot defense-in-depth for ERC-20 v: 2: keeps pinned Sepolia USDT/USDC and drops undeployed mainnet / hostile v: 2 entries", () => {
+  const encodeRaw = (obj) => {
+    const payload = Buffer.from(JSON.stringify(obj), "utf8");
+    const csum = Buffer.from(sha256(payload).subarray(0, 4));
+    return `no1dinv1:${Buffer.concat([payload, csum]).toString("base64url")}`;
+  };
+
+  const sepUsdtCode = encodeInvite({
+    network: "sepolia",
+    asset: "USDT",
+    noidAmount: "10",
+    tokenAmount: "6.4",
+    bobNoid: makeTestNoidAddr(61),
+    bobEth: makeTestEthAddr(61),
+  }).canonicalCode;
+  const sepUsdcCode = encodeInvite({
+    network: "sepolia",
+    asset: "USDC",
+    noidAmount: "20",
+    tokenAmount: "25",
+    bobNoid: makeTestNoidAddr(62),
+    bobEth: makeTestEthAddr(62),
+  }).canonicalCode;
+
+  const mainUsdtUnpinned = encodeRaw({
+    kind: "no1d-swap-invitation",
+    v: 2,
+    network: "mainnet",
+    asset: "USDT",
+    token: ASSET_SPECS.mainnet.USDT.token,
+    contract: toChecksumAddress("0x8888000000000000000000000000000000008888"),
+    contract_version: 1,
+    noid_micronoid: "100000000",
+    token_amount: "64000000",
+    bob_noid: makeTestNoidAddr(63),
+    bob_eth: makeTestEthAddr(63),
+  });
+  const overCapSepUsdt = encodeRaw({
+    kind: "no1d-swap-invitation",
+    v: 2,
+    network: "sepolia",
+    asset: "USDT",
+    token: ASSET_SPECS.sepolia.USDT.token,
+    contract: ASSET_SPECS.sepolia.USDT.pinnedContract,
+    contract_version: 1,
+    noid_micronoid: "10000000",
+    token_amount: "25000001",
+    bob_noid: makeTestNoidAddr(64),
+    bob_eth: makeTestEthAddr(64),
+  });
+  const badTokenSepUsdt = encodeRaw({
+    kind: "no1d-swap-invitation",
+    v: 2,
+    network: "sepolia",
+    asset: "USDT",
+    token: ASSET_SPECS.mainnet.USDT.token,
+    contract: ASSET_SPECS.sepolia.USDT.pinnedContract,
+    contract_version: 1,
+    noid_micronoid: "10000000",
+    token_amount: "6400000",
+    bob_noid: makeTestNoidAddr(65),
+    bob_eth: makeTestEthAddr(65),
+  });
+  const bobEqToken = encodeRaw({
+    kind: "no1d-swap-invitation",
+    v: 2,
+    network: "sepolia",
+    asset: "USDC",
+    token: ASSET_SPECS.sepolia.USDC.token,
+    contract: ASSET_SPECS.sepolia.USDC.pinnedContract,
+    contract_version: 1,
+    noid_micronoid: "10000000",
+    token_amount: "6400000",
+    bob_noid: makeTestNoidAddr(66),
+    bob_eth: ASSET_SPECS.sepolia.USDC.token,
+  });
+
+  const snap = parseOffersSnapshot(
+    makeRawSnapshot({
+      offers: [
+        makeRawOffer({ event_id: makePowEventId("1"), d: "a".repeat(32), pubkey: "1".repeat(64), code: sepUsdtCode }),
+        makeRawOffer({ event_id: makePowEventId("2"), d: "b".repeat(32), pubkey: "2".repeat(64), code: sepUsdcCode }),
+        makeRawOffer({ event_id: makePowEventId("3"), d: "c".repeat(32), pubkey: "3".repeat(64), code: mainUsdtUnpinned }),
+        makeRawOffer({ event_id: makePowEventId("4"), d: "d".repeat(32), pubkey: "4".repeat(64), code: overCapSepUsdt }),
+        makeRawOffer({ event_id: makePowEventId("5"), d: "e".repeat(32), pubkey: "5".repeat(64), code: badTokenSepUsdt }),
+        makeRawOffer({ event_id: makePowEventId("6"), d: "f".repeat(32), pubkey: "6".repeat(64), code: bobEqToken }),
+      ],
+    }),
+    BASE_NOW_MS,
+  );
+
+  assert.equal(snap.ok, true);
+  assert.equal(snap.offers.length, 2);
+  assert.equal(snap.droppedCount, 4);
+  const assets = snap.offers.map((o) => o.decoded.fields.asset).sort();
+  assert.deepEqual(assets, ["USDC", "USDT"]);
 });

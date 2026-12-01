@@ -10,6 +10,7 @@ import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 
 import {
+  ASSET_SPECS,
   NETWORK_SPECS,
   encodeBech32m,
   encodeInvite,
@@ -2528,4 +2529,153 @@ test("Real loopback WebSocket path: exercises queryRelay + runUpdateOffers over 
     for (const s of sockets) s.destroy();
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test("ERC-20 v: 2 (USDT + USDC): accepts pinned Sepolia offers, refuses undeployed mainnet pin, over-cap, non-allowlisted token, and eth_wei", async () => {
+  const ctx = { nowSec: BASE_NOW_SEC, minPowBits: 6 };
+
+  const sepUsdtEnc = encodeInvite({
+    network: "sepolia",
+    asset: "USDT",
+    noidAmount: "10",
+    tokenAmount: "6.4",
+    bobNoid: makeTestNoidAddr(81),
+    bobEth: makeTestEthAddr(81),
+  });
+  assert.equal(sepUsdtEnc.ok, true);
+
+  const sepUsdcEnc = encodeInvite({
+    network: "sepolia",
+    asset: "USDC",
+    noidAmount: "20",
+    tokenAmount: "25",
+    bobNoid: makeTestNoidAddr(82),
+    bobEth: makeTestEthAddr(82),
+  });
+  assert.equal(sepUsdcEnc.ok, true);
+
+  const goodSepUsdtEv = makeSignedOfferEvent({
+    secretKey: SK_MAKER_1,
+    d: "a1000000000000000000000000000001",
+    code: sepUsdtEnc.canonicalCode,
+    note: "Sepolia USDT test offer",
+    powBits: 6,
+  });
+  const goodSepUsdcEv = makeSignedOfferEvent({
+    secretKey: SK_MAKER_2,
+    d: "a2000000000000000000000000000002",
+    code: sepUsdcEnc.canonicalCode,
+    note: "Sepolia USDC test offer",
+    powBits: 6,
+  });
+  const goodMainEthEv = makeSignedOfferEvent({
+    secretKey: SK_MAKER_3,
+    d: "a3000000000000000000000000000003",
+    code: makeInviteCode({ network: "mainnet", noidAmount: "100", ethAmount: "0.02", seed: 83 }),
+    note: "Mainnet ETH v1 offer",
+    powBits: 6,
+  });
+
+  assert.equal(validateOfferEvent(goodSepUsdtEv, ctx).ok, true);
+  assert.equal(validateOfferEvent(goodSepUsdcEv, ctx).ok, true);
+  assert.equal(validateOfferEvent(goodMainEthEv, ctx).ok, true);
+
+  // Mainnet ERC-20 v: 2 MUST fail closed ("ERC-20 mainnet HTLC not yet deployed")
+  const mainUsdtRaw = {
+    kind: "no1d-swap-invitation",
+    v: 2,
+    network: "mainnet",
+    asset: "USDT",
+    token: ASSET_SPECS.mainnet.USDT.token,
+    contract: toChecksumAddress("0x7777000000000000000000000000000000007777"),
+    contract_version: 1,
+    noid_micronoid: "100000000",
+    token_amount: "64000000",
+    bob_noid: makeTestNoidAddr(84),
+    bob_eth: makeTestEthAddr(84),
+  };
+  const mainUsdtEv = makeSignedOfferEvent({
+    d: "b1000000000000000000000000000001",
+    code: makeChecksummedCodeFromRawObj(mainUsdtRaw),
+    powBits: 6,
+  });
+  const mainUsdtRes = validateOfferEvent(mainUsdtEv, ctx);
+  assert.equal(mainUsdtRes.ok, false);
+  assert.match(mainUsdtRes.reason, /ERC-20 mainnet HTLC not yet deployed/i);
+
+  // Hostile Sepolia v: 2 offers must all be rejected
+  const sepBase = {
+    kind: "no1d-swap-invitation",
+    v: 2,
+    network: "sepolia",
+    asset: "USDT",
+    token: ASSET_SPECS.sepolia.USDT.token,
+    contract: ASSET_SPECS.sepolia.USDT.pinnedContract,
+    contract_version: 1,
+    noid_micronoid: "10000000",
+    token_amount: "10000000",
+    bob_noid: makeTestNoidAddr(85),
+    bob_eth: makeTestEthAddr(85),
+  };
+  const hostileV2Payloads = [
+    { ...sepBase, token_amount: "25000001" }, // > 25 USDT Sepolia cap
+    { ...sepBase, token: ASSET_SPECS.mainnet.USDT.token }, // wrong-network token
+    { ...sepBase, token: ASSET_SPECS.sepolia.USDC.token }, // wrong-asset token
+    { ...sepBase, token: toChecksumAddress("0x3333000000000000000000000000000000003333") }, // non-allowlisted
+    { ...sepBase, contract: ASSET_SPECS.sepolia.USDT.token }, // contract === token
+    { ...sepBase, contract: NETWORK_SPECS.sepolia.pinnedContract }, // native ETH HTLC
+    { ...sepBase, contract: toChecksumAddress("0xdead00000000000000000000000000000000dead") }, // unpinned
+    { ...sepBase, bob_eth: ASSET_SPECS.sepolia.USDT.token }, // bob_eth === token
+    { ...sepBase, eth_wei: "1000000000000000" }, // eth_wei in v: 2
+  ];
+  for (const [idx, rawObj] of hostileV2Payloads.entries()) {
+    const ev = makeSignedOfferEvent({
+      d: `c${String(idx).padStart(31, "0")}`,
+      code: makeChecksummedCodeFromRawObj(rawObj),
+      powBits: 6,
+    });
+    assert.equal(validateOfferEvent(ev, ctx).ok, false, `hostile v2 case ${idx} must be rejected`);
+  }
+
+  // End-to-end runUpdateOffers writes offers.json (v: 1 schema untouched) and parseOffersSnapshot validates all 3
+  const { FakeWebSocket } = makeMockWebSocketClass({
+    "wss://relay.primal.net": {
+      onCreate: (ws) => ws.onopen?.(),
+      onSend: (ws, msg) => {
+        const parsed = JSON.parse(msg);
+        if (parsed[0] === "REQ") {
+          const subId = parsed[1];
+          const filters = parsed.slice(2);
+          if (filters.some((f) => f.kinds.includes(OFFER_KIND))) {
+            ws.deliver(["EVENT", subId, goodSepUsdtEv]);
+            ws.deliver(["EVENT", subId, goodSepUsdcEv]);
+            ws.deliver(["EVENT", subId, goodMainEthEv]);
+            ws.deliver(["EVENT", subId, mainUsdtEv]); // must be dropped
+          }
+          ws.deliver(["EOSE", subId]);
+        }
+      },
+    },
+  });
+
+  await withTempDir(async (dir) => {
+    const outPath = path.join(dir, "offers.json");
+    const runRes = await runUpdateOffers({
+      outputPath: outPath,
+      relays: ["wss://relay.primal.net"],
+      nowMs: BASE_NOW_MS,
+      minPowBits: 6,
+      WebSocketImpl: FakeWebSocket,
+    });
+    assert.equal(runRes.ok, true);
+    assert.equal(runRes.payload.v, 1); // offers.json schema untouched
+    assert.equal(runRes.payload.offers.length, 3);
+
+    const diskJson = await fs.readFile(outPath, "utf8");
+    const browserSnap = parseOffersSnapshot(diskJson, BASE_NOW_MS);
+    assert.equal(browserSnap.ok, true);
+    assert.equal(browserSnap.offers.length, 3);
+    const assets = browserSnap.offers.map((o) => o.decoded.fields.asset).sort();
+    assert.deepEqual(assets, ["ETH", "USDC", "USDT"]);
+  });
 });

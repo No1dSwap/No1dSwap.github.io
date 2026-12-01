@@ -59,6 +59,14 @@
   --eth-bg:       rgba(147, 168, 255, 0.10);
   --eth-rule:     #2d3869;
 
+  --usdt:         #52d1c6;
+  --usdt-bg:      rgba(82, 209, 198, 0.10);
+  --usdt-rule:    #1f5752;
+
+  --usdc:         #6bb6ff;
+  --usdc-bg:      rgba(107, 182, 255, 0.10);
+  --usdc-rule:    #254b73;
+
   /* Typography — pure local system stacks */
   --font-sans:    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono:    ui-monospace, "SFMono-Regular", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;

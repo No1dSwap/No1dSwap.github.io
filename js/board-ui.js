@@ -20,6 +20,7 @@
  */
 
 import {
+  ASSET_SPECS,
   NETWORK_SPECS,
   URI_PREFIX,
   buildInviteUri,
@@ -29,6 +30,7 @@ import {
   encodeInvite,
   ethAddressProblem,
   formatGroupedDecimal,
+  getAssetSpec,
   inspectInput,
   noidAddressProblem,
   requirePinnedContract,
@@ -86,6 +88,26 @@ export function usesSampleBobAddress(fields) {
   const bn = typeof fields.bob_noid === "string" ? fields.bob_noid.toLowerCase() : "";
   const be = typeof fields.bob_eth === "string" ? fields.bob_eth.toLowerCase() : "";
   return SAMPLE_BOB_NOID.has(bn) || SAMPLE_BOB_ETH.has(be);
+}
+
+const V2_DESKTOP_VERSION_NOTE =
+  "Requires No1d Swap v0.3.0+ (v0.2.x desktop builds support native ETH invitations only).";
+
+function assetSlug(asset) {
+  if (asset === "USDT") return "usdt";
+  if (asset === "USDC") return "usdc";
+  return "eth";
+}
+
+function pairBadgeClass(asset) {
+  if (asset === "USDT") return "badge badge-usdt";
+  if (asset === "USDC") return "badge badge-usdc";
+  return "badge badge-pair-eth";
+}
+
+function issuerRiskNote(asset, issuer) {
+  const name = issuer || (asset === "USDT" ? "Tether" : asset === "USDC" ? "Circle" : "the issuer");
+  return `Issuer risk (${name}): ${asset} is a centralized ERC-20 token; ${name} can freeze addresses on-chain and the $1 peg is not guaranteed.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -405,6 +427,9 @@ function createHandoffModalController() {
     }
 
     const f = decoded.fields;
+    const asset = f.asset || "ETH";
+    const isErc20 = asset === "USDT" || asset === "USDC";
+    const quoteAmount = f.quote_amount || f.eth_amount;
     const code = decoded.canonicalCode;
     const uri = uriBuilt.uri;
 
@@ -440,9 +465,21 @@ function createHandoffModalController() {
       }),
     ]);
 
+    const versionNotice =
+      isErc20 || f.invite_version === 2
+        ? el("div", { className: "validation-banner is-warn" }, [
+            el("strong", { text: "Requires No1d Swap v0.3.0+: " }),
+            el("span", {
+              text: "ERC-20 v2 invitation codes require No1d Swap v0.3.0 or newer (v0.2.x supports native ETH only).",
+            }),
+          ])
+        : null;
+
     const fallbackGuide = el("p", {
       id: descId,
-      text: `Copy the no1dinv1: code and paste it into Alice's New Swap form in the desktop program (target release ${APP_VERSION}; this release has no link handler, so there is no launch button). Verify every amount, address, cap, and the 4×4 check line inside the desktop app.`,
+      text: isErc20
+        ? "Copy the no1dinv1: code and paste it into Alice's New Swap form in No1d Swap v0.3.0+ (no link handler is registered, so there is no launch button). Verify every amount, token address, HTLC contract, cap, and the 4×4 check line inside the desktop app."
+        : `Copy the no1dinv1: code and paste it into Alice's New Swap form in the desktop program (target release ${APP_VERSION}; this release has no link handler, so there is no launch button). Verify every amount, address, cap, and the 4×4 check line inside the desktop app.`,
     });
 
     const summaryRows = [
@@ -451,10 +488,14 @@ function createHandoffModalController() {
         el("dd", { text: `${f.network_label} (chain ${f.chain_id})` }),
       ]),
       el("div", { className: "kv-row" }, [
+        el("dt", { text: "Pair" }),
+        el("dd", { text: `NOID / ${asset}${isErc20 ? " (ERC-20 v2)" : ""}` }),
+      ]),
+      el("div", { className: "kv-row" }, [
         el("dt", { text: "Bob gives" }),
         el("dd", {
-          className: "num c-eth",
-          text: `${formatGroupedDecimal(f.eth_amount)} ETH`,
+          className: `num c-${assetSlug(asset)}`,
+          text: `${formatGroupedDecimal(quoteAmount)} ${asset}`,
         }),
       ]),
       el("div", { className: "kv-row" }, [
@@ -464,19 +505,43 @@ function createHandoffModalController() {
           text: `${formatGroupedDecimal(f.noid_amount)} NOID`,
         }),
       ]),
+    ];
+    if (isErc20 && f.token) {
+      summaryRows.push(
+        el("div", { className: "kv-row" }, [
+          el("dt", { text: "Token contract" }),
+          el("dd", {
+            className: "num break-all",
+            text: `${f.token} (${asset}, allowlisted)`,
+          }),
+        ]),
+      );
+    }
+    summaryRows.push(
       el("div", { className: "kv-row" }, [
-        el("dt", { text: "HTLC contract" }),
+        el("dt", { text: isErc20 ? "ERC-20 HTLC contract" : "HTLC contract" }),
         el("dd", {
           className: "num break-all",
           text: `${f.contract} (v${f.contract_version}, pinned)`,
         }),
       ]),
-    ];
-    if (decoded.rate && decoded.rate.ethInNoidLabel) {
+    );
+    const rateLabel = decoded.rate
+      ? decoded.rate.quoteInNoidLabel || decoded.rate.ethInNoidLabel
+      : "";
+    if (rateLabel) {
       summaryRows.push(
         el("div", { className: "kv-row" }, [
           el("dt", { text: "Implied rate" }),
-          el("dd", { className: "num", text: decoded.rate.ethInNoidLabel }),
+          el("dd", { className: "num", text: rateLabel }),
+        ]),
+      );
+    }
+    if (isErc20) {
+      summaryRows.push(
+        el("div", { className: "kv-row" }, [
+          el("dt", { text: "Issuer risk" }),
+          el("dd", { text: issuerRiskNote(asset, f.issuer) }),
         ]),
       );
     }
@@ -497,6 +562,7 @@ function createHandoffModalController() {
 
     const body = el("div", { className: "modal-body" }, [
       prefillCallout,
+      versionNotice,
       fallbackGuide,
       summaryList,
       codeLabel,
@@ -628,6 +694,7 @@ export function mountBoardWidgets(options = {}) {
     : [];
   const state = {
     networkFilter: "all",
+    pairFilter: "all",
     sortBy: "newest",
     offersSnapshot: null,
     offersLoading: false,
@@ -651,7 +718,7 @@ export function mountBoardWidgets(options = {}) {
 
     const shell = el("div", { className: "board-shell" });
 
-    // Filter + Sort toolbar
+    // Network Filter + Pair Filter + Sort toolbar
     const filterButtons = new Map();
     const segGroup = el("div", {
       className: "seg",
@@ -686,10 +753,52 @@ export function mountBoardWidgets(options = {}) {
       segGroup.appendChild(btn);
     }
 
-    ensureNetworkVisible = (network) => {
+    const pairFilterButtons = new Map();
+    const pairSegGroup = el("div", {
+      className: "seg",
+      role: "group",
+      "aria-labelledby": "board-pair-filter-label",
+    });
+
+    // List USDT before USDC in pair filters
+    const pairFilterOptions = [
+      { id: "all", label: "All" },
+      { id: "ETH", label: "NOID / ETH" },
+      { id: "USDT", label: "NOID / USDT" },
+      { id: "USDC", label: "NOID / USDC" },
+    ];
+
+    for (const opt of pairFilterOptions) {
+      const btn = el("button", {
+        type: "button",
+        className: "seg-btn",
+        "aria-pressed": opt.id === state.pairFilter ? "true" : "false",
+        text: opt.label,
+      });
+      btn.addEventListener("click", () => {
+        state.pairFilter = opt.id;
+        for (const [key, b] of pairFilterButtons.entries()) {
+          b.setAttribute(
+            "aria-pressed",
+            key === state.pairFilter ? "true" : "false",
+          );
+        }
+        renderBoardList();
+      });
+      pairFilterButtons.set(opt.id, btn);
+      pairSegGroup.appendChild(btn);
+    }
+
+    ensureNetworkVisible = (network, asset = null) => {
       if (state.networkFilter !== "all" && state.networkFilter !== network) {
         state.networkFilter = "all";
         for (const [key, b] of filterButtons.entries()) {
+          b.setAttribute("aria-pressed", key === "all" ? "true" : "false");
+        }
+      }
+      if (asset && state.pairFilter !== "all" && state.pairFilter !== asset) {
+        state.pairFilter = "all";
+        for (const [key, b] of pairFilterButtons.entries()) {
           b.setAttribute("aria-pressed", key === "all" ? "true" : "false");
         }
       }
@@ -702,6 +811,15 @@ export function mountBoardWidgets(options = {}) {
         text: "Network",
       }),
       segGroup,
+    ]);
+
+    const pairFilterGroup = el("div", { className: "filter-group" }, [
+      el("span", {
+        id: "board-pair-filter-label",
+        className: "filter-label",
+        text: "Pair",
+      }),
+      pairSegGroup,
     ]);
 
     const sortSelect = el(
@@ -739,6 +857,7 @@ export function mountBoardWidgets(options = {}) {
 
     const toolbar = el("div", { className: "board-toolbar" }, [
       filterGroup,
+      pairFilterGroup,
       el("div", { className: "filter-group" }, [sortControl, refreshOffersBtn]),
     ]);
     shell.appendChild(toolbar);
@@ -859,6 +978,10 @@ export function mountBoardWidgets(options = {}) {
     function buildOfferCard(entry, dupFlags) {
       const { decoded, demo, local, live, note, postedAtUtc } = entry;
       const f = decoded.fields;
+      const asset = f.asset || "ETH";
+      const isErc20 = asset === "USDT" || asset === "USDC";
+      const quoteAmount = f.quote_amount || f.eth_amount;
+      const slug = assetSlug(asset);
       const canonicalCode = decoded.canonicalCode;
       const hasSampleBobAddr = usesSampleBobAddress(f);
 
@@ -896,6 +1019,10 @@ export function mountBoardWidgets(options = {}) {
               : "badge badge-sepolia",
           text: f.network === "mainnet" ? "Mainnet" : "Sepolia",
         }),
+        el("span", {
+          className: pairBadgeClass(asset),
+          text: `NOID / ${asset}`,
+        }),
         originBadge,
       ];
 
@@ -903,7 +1030,17 @@ export function mountBoardWidgets(options = {}) {
         badges.push(
           el("span", {
             className: "badge badge-due",
-            text: "Real NOID · Test ETH",
+            text: `Real NOID · Test ${asset}`,
+          }),
+        );
+      }
+
+      if (isErc20 || f.invite_version === 2) {
+        badges.push(
+          el("span", {
+            className: "badge badge-neutral",
+            title: V2_DESKTOP_VERSION_NOTE,
+            text: "v0.3.0+",
           }),
         );
       }
@@ -962,14 +1099,14 @@ export function mountBoardWidgets(options = {}) {
       ]);
 
       // Amounts & implied rate row — derived strictly from decoded fields
-      const ethLeg = el("div", { className: "offer-leg offer-leg-eth" }, [
+      const quoteLeg = el("div", { className: `offer-leg offer-leg-${slug}` }, [
         el("span", { className: "offer-leg-label", text: "Bob gives" }),
-        el("span", { className: "offer-leg-amount amt amt-eth" }, [
+        el("span", { className: `offer-leg-amount amt amt-${slug}` }, [
           el("span", {
             className: "amt-val",
-            text: formatGroupedDecimal(f.eth_amount),
+            text: formatGroupedDecimal(quoteAmount),
           }),
-          el("span", { className: "amt-unit", text: "ETH" }),
+          el("span", { className: "amt-unit", text: asset }),
         ]),
       ]);
 
@@ -990,10 +1127,16 @@ export function mountBoardWidgets(options = {}) {
         ]),
       ]);
 
-      const rateValText = decoded.rate
-        ? `${decoded.rate.rounded ? "~" : ""}${formatGroupedDecimal(decoded.rate.ethInNoid)} NOID / ETH`
-        : "—";
-      const rateSubText = decoded.rate ? decoded.rate.noidInEthLabel : "";
+      const quoteInNoid = decoded.rate
+        ? decoded.rate.quoteInNoid || decoded.rate.ethInNoid
+        : null;
+      const rateValText =
+        decoded.rate && quoteInNoid
+          ? `${decoded.rate.rounded ? "~" : ""}${formatGroupedDecimal(quoteInNoid)} NOID / ${asset}`
+          : "—";
+      const rateSubText = decoded.rate
+        ? decoded.rate.noidInQuoteLabel || decoded.rate.noidInEthLabel || ""
+        : "";
 
       const rateChildren = [
         el("span", { className: "offer-rate-val", text: rateValText }),
@@ -1001,15 +1144,28 @@ export function mountBoardWidgets(options = {}) {
       ];
 
       // Neutral display-only offer-vs-reference diff, computed STRICTLY from decoded fields
-      // and shown ONLY for mainnet offers when the snapshot is fresh, unmuted, and has both quotes.
+      // and shown ONLY for mainnet offers when the snapshot is fresh and unmuted.
+      // ETH requires both ETH & NOID quotes; USDT/USDC compares implied USD/NOID directly against snap.noidUsd ($1 peg assumed).
       const snap = getCurrentSnapshot();
-      if (canShowOfferReferenceDiff(snap, f.network)) {
-        const decodedOfferNoidPerEth =
-          Number(f.noid_amount) / Number(f.eth_amount);
-        const diffText = formatReferenceDiff(
-          decodedOfferNoidPerEth,
-          snap.impliedNoidPerEth,
-        );
+      if (canShowOfferReferenceDiff(snap, f.network, asset)) {
+        let diffText = null;
+        if (asset === "ETH") {
+          const decodedOfferNoidPerEth =
+            Number(f.noid_amount) / Number(f.eth_amount);
+          diffText = formatReferenceDiff(
+            decodedOfferNoidPerEth,
+            snap.impliedNoidPerEth,
+            "ETH",
+          );
+        } else if (isErc20) {
+          const decodedOfferUsdPerNoid =
+            Number(quoteAmount) / Number(f.noid_amount);
+          diffText = formatReferenceDiff(
+            decodedOfferUsdPerNoid,
+            snap.noidUsd,
+            asset,
+          );
+        }
         if (diffText) {
           rateChildren.push(
             el("span", { className: "offer-ref-diff", text: diffText }),
@@ -1020,7 +1176,7 @@ export function mountBoardWidgets(options = {}) {
       const rateBox = el("div", { className: "offer-rate" }, rateChildren);
 
       const pair = el("div", { className: "offer-pair" }, [
-        ethLeg,
+        quoteLeg,
         arrow,
         noidLeg,
         rateBox,
@@ -1093,7 +1249,7 @@ export function mountBoardWidgets(options = {}) {
         );
       }
 
-      // Expandable full Bob addresses, HTLC contract & Nostr metadata — informational only
+      // Expandable full Bob addresses, token & HTLC contracts, issuer risk & Nostr metadata — informational only
       const detailRows = [
         el("div", { className: "offer-addr-row" }, [
           el("span", {
@@ -1109,14 +1265,40 @@ export function mountBoardWidgets(options = {}) {
           }),
           el("span", { className: "offer-addr-val", text: f.bob_eth }),
         ]),
+      ];
+
+      if (isErc20 && f.token) {
+        detailRows.push(
+          el("div", { className: "offer-addr-row" }, [
+            el("span", {
+              className: "offer-addr-label",
+              text: `Allowlisted ERC-20 token contract (${asset}, 6 decimals)`,
+            }),
+            el("span", { className: "offer-addr-val", text: f.token }),
+          ]),
+        );
+      }
+
+      detailRows.push(
         el("div", { className: "offer-addr-row" }, [
           el("span", {
             className: "offer-addr-label",
-            text: `Pinned HTLC contract (v${f.contract_version})`,
+            text: isErc20
+              ? `Pinned ERC-20 HTLC contract (v${f.contract_version})`
+              : `Pinned HTLC contract (v${f.contract_version})`,
           }),
           el("span", { className: "offer-addr-val", text: f.contract }),
         ]),
-      ];
+      );
+
+      if (isErc20) {
+        detailRows.push(
+          el("span", {
+            className: "form-hint",
+            text: `${issuerRiskNote(asset, f.issuer)} ${V2_DESKTOP_VERSION_NOTE}`,
+          }),
+        );
+      }
 
       if (live && entry.pubkey) {
         detailRows.push(
@@ -1164,9 +1346,13 @@ export function mountBoardWidgets(options = {}) {
 
       const details = el("details", { className: "offer-details" }, [
         el("summary", {
-          text: live
-            ? "Show full Bob payout addresses, HTLC contract & Nostr metadata"
-            : "Show full Bob payout addresses & HTLC contract",
+          text: isErc20
+            ? live
+              ? "Show full Bob payout addresses, token & HTLC contracts & Nostr metadata"
+              : "Show full Bob payout addresses, token & HTLC contracts"
+            : live
+              ? "Show full Bob payout addresses, HTLC contract & Nostr metadata"
+              : "Show full Bob payout addresses & HTLC contract",
         }),
         detailsBody,
       ]);
@@ -1278,8 +1464,14 @@ export function mountBoardWidgets(options = {}) {
       }
 
       const filtered = all.filter((entry) => {
-        if (state.networkFilter === "all") return true;
-        return entry.decoded.fields.network === state.networkFilter;
+        const f = entry.decoded.fields;
+        if (state.networkFilter !== "all" && f.network !== state.networkFilter) {
+          return false;
+        }
+        if (state.pairFilter !== "all" && (f.asset || "ETH") !== state.pairFilter) {
+          return false;
+        }
+        return true;
       });
 
       const sorted = [...filtered].sort((a, b) => {
@@ -1382,13 +1574,15 @@ export function mountBoardWidgets(options = {}) {
           if (snap && snap.ok && snap.isExpired) {
             emptyMsg =
               "Live Nostr offers are unavailable because the snapshot is older than 6 h (expired). Refresh offers or paste a mainnet code into the Inspector below.";
+          } else if (state.pairFilter === "USDT" || state.pairFilter === "USDC") {
+            emptyMsg = `No active mainnet NOID / ${state.pairFilter} offers are currently listed (mainnet ERC-20 HTLC is not yet deployed; built-in samples are Sepolia-only).`;
           } else {
             emptyMsg =
               "No active mainnet Nostr offers are currently listed (built-in samples are Sepolia-only). Paste a mainnet code into the Inspector below to check its format.";
           }
         } else {
           emptyMsg =
-            "No listings match the selected network filter. Switch to All or create a Sepolia test preview below.";
+            "No listings match the selected network and pair filters. Switch to All or create a Sepolia test preview below.";
         }
         offerListEl.appendChild(
           el("div", { className: "board-empty" }, [el("p", { text: emptyMsg })]),
@@ -1527,29 +1721,34 @@ export function mountBoardWidgets(options = {}) {
       spellcheck: "false",
       autocomplete: "off",
       placeholder:
-        "Paste a no1dinv1:... invitation code or raw 9-key invitation JSON",
+        "Paste a no1dinv1:... invitation code or raw invitation JSON (v1 ETH 9-key or v2 USDT/USDC 11-key)",
     });
 
     const inspectField = el("div", { className: "form-field form-field-full" }, [
       el("label", {
         className: "form-label",
         for: "inspect-code-input",
-        text: "Invitation code (no1dinv1:) or 9-key JSON",
+        text: "Invitation code (no1dinv1:) or invitation JSON (v1 ETH / v2 USDT·USDC)",
       }),
       inspectTextarea,
       el("span", {
         className: "form-hint",
         text:
-          "Checked locally in your browser with zero network requests: canonical base64url, 4-byte SHA-256 checksum, strict 9-key schema, Parano1d bech32m and Ethereum EIP-55 address format, pinned HTLC contract, and network caps. Format checks say nothing about who posted a code.",
+          "Checked locally in your browser with zero network requests: canonical base64url, 4-byte SHA-256 checksum, strict 9-key (v1 ETH) or 11-key (v2 USDT/USDC) schema, allowlisted token address, Parano1d bech32m and Ethereum EIP-55 address format, pinned HTLC contract, and network caps. Format checks say nothing about who posted a code.",
       }),
     ]);
 
     const firstSepolia = DEMO_OFFERS[0] || null;
+    const firstSepoliaUsdt =
+      DEMO_OFFERS.find((o) => {
+        const d = decodeInvite(o.code);
+        return d.ok && d.fields.asset === "USDT";
+      }) || null;
 
     const loadSepoliaBtn = el("button", {
       type: "button",
       className: "btn btn-ghost btn-sm",
-      text: "Load Sepolia Sample",
+      text: "Load Sepolia ETH Sample",
       on: {
         click: () => {
           if (firstSepolia) {
@@ -1559,6 +1758,20 @@ export function mountBoardWidgets(options = {}) {
         },
       },
     });
+
+    const loadSepoliaUsdtBtn = firstSepoliaUsdt
+      ? el("button", {
+          type: "button",
+          className: "btn btn-ghost btn-sm",
+          text: "Load Sepolia USDT Sample",
+          on: {
+            click: () => {
+              inspectTextarea.value = firstSepoliaUsdt.code;
+              renderInspectResult();
+            },
+          },
+        })
+      : null;
 
     const clearInspectBtn = el("button", {
       type: "button",
@@ -1575,6 +1788,7 @@ export function mountBoardWidgets(options = {}) {
 
     const inspectQuickActions = el("div", { className: "form-actions" }, [
       loadSepoliaBtn,
+      loadSepoliaUsdtBtn,
       clearInspectBtn,
     ]);
 
@@ -1587,10 +1801,16 @@ export function mountBoardWidgets(options = {}) {
     panelInspect.appendChild(inspectQuickActions);
     panelInspect.appendChild(inspectResultBox);
 
-    function sourceLabel(src) {
+    function sourceLabel(src, inviteVersion = 1) {
       if (src === "uri") return "no1d-invite: URI (pre-fill only)";
-      if (src === "json") return "Raw 9-key invitation JSON";
-      return "Compact no1dinv1: code";
+      if (src === "json") {
+        return inviteVersion === 2
+          ? "Raw 11-key ERC-20 invitation JSON (v2)"
+          : "Raw 9-key invitation JSON";
+      }
+      return inviteVersion === 2
+        ? "Compact no1dinv1: code (v2 ERC-20)"
+        : "Compact no1dinv1: code";
     }
 
     function errorHeading(code) {
@@ -1599,6 +1819,10 @@ export function mountBoardWidgets(options = {}) {
           return "Checksum mismatch — code was altered or truncated";
         case "UNPINNED_CONTRACT":
           return "Refused — HTLC contract does not match pinned address";
+        case "ASSET":
+          return "Unsupported asset";
+        case "TOKEN":
+          return "Token address not allowlisted";
         case "CAPS":
           return "Amount exceeds network cap";
         case "TOO_LARGE":
@@ -1643,7 +1867,8 @@ export function mountBoardWidgets(options = {}) {
         const isWarn =
           res.code === "CAPS" ||
           res.code === "VERSION" ||
-          res.code === "NETWORK";
+          res.code === "NETWORK" ||
+          res.code === "ASSET";
         const errWrap = el("div", { className: "board-shell" }, [
           el(
             "div",
@@ -1678,19 +1903,37 @@ export function mountBoardWidgets(options = {}) {
 
       inspectTextarea.removeAttribute("aria-invalid");
       const f = res.fields;
+      const asset = f.asset || "ETH";
+      const isErc20 = asset === "USDT" || asset === "USDC";
+      const quoteAmount = f.quote_amount || f.eth_amount;
+      const slug = assetSlug(asset);
       const spec = NETWORK_SPECS[f.network];
+      const assetSpec = getAssetSpec(f.network, asset);
       const canonicalCode = res.canonicalCode;
       const hasChecksum = res.checks && res.checks.checksumValid === true;
       const isBuiltInSample = SAMPLE_CANONICAL_CODES.has(canonicalCode);
 
       const bannerMsg = hasChecksum
         ? "Well-formed: checksum and format pass. This says nothing about who posted it."
-        : "Well-formed 9-key invitation JSON: format passes (no compact checksum wrapper). This says nothing about who posted it.";
+        : isErc20
+          ? "Well-formed 11-key ERC-20 invitation JSON: format passes (no compact checksum wrapper). This says nothing about who posted it."
+          : "Well-formed 9-key invitation JSON: format passes (no compact checksum wrapper). This says nothing about who posted it.";
 
       const wrapper = el("div", { className: "board-shell" });
       wrapper.appendChild(
         el("div", { className: "validation-banner is-neutral", text: bannerMsg }),
       );
+
+      if (isErc20 || f.invite_version === 2) {
+        wrapper.appendChild(
+          el("div", { className: "validation-banner is-warn" }, [
+            el("strong", { text: "Requires No1d Swap v0.3.0+: " }),
+            el("span", {
+              text: "ERC-20 v2 invitation codes require No1d Swap v0.3.0 or newer (v0.2.x supports native ETH only).",
+            }),
+          ]),
+        );
+      }
 
       // Required exact miner/listing warning right next to every inspector result
       wrapper.appendChild(
@@ -1711,43 +1954,59 @@ export function mountBoardWidgets(options = {}) {
             : "badge badge-sepolia",
         text: `${f.network_label} (chain ${f.chain_id})`,
       });
-      const netDdChildren = [netBadge];
+      const pairBadge = el("span", {
+        className: pairBadgeClass(asset),
+        text: `NOID / ${asset}`,
+      });
+      const netDdChildren = [netBadge, " ", pairBadge];
       if (f.network === "sepolia") {
         netDdChildren.push(" ");
         netDdChildren.push(
           el("span", {
             className: "badge badge-due",
-            text: "Real NOID · Test ETH",
+            text: `Real NOID · Test ${asset}`,
           }),
         );
       }
 
-      const rateText = res.rate
-        ? `${res.rate.ethInNoidLabel} · ${res.rate.noidInEthLabel}`
-        : "—";
+      const quoteInNoidLabel = res.rate
+        ? res.rate.quoteInNoidLabel || res.rate.ethInNoidLabel
+        : "";
+      const noidInQuoteLabel = res.rate
+        ? res.rate.noidInQuoteLabel || res.rate.noidInEthLabel
+        : "";
+      const rateText =
+        quoteInNoidLabel && noidInQuoteLabel
+          ? `${quoteInNoidLabel} · ${noidInQuoteLabel}`
+          : "—";
 
-      const capText = spec
-        ? `Within ${spec.label} caps (≤ ${formatGroupedDecimal(spec.maxNoid)} NOID, ≤ ${spec.maxEth} ETH)`
-        : "Within network caps";
+      const capText =
+        spec && assetSpec
+          ? `Within ${spec.label} caps (≤ ${formatGroupedDecimal(spec.maxNoid)} NOID, ≤ ${formatGroupedDecimal(assetSpec.maxAmount)} ${asset})`
+          : "Within network caps";
 
-      const kvList = el("dl", { className: "kv-list" }, [
+      const baseUnitSuffix = isErc20
+        ? `(${f.token_amount} base units · ${f.quote_decimals} dec)`
+        : `(${f.eth_wei} wei)`;
+
+      const kvRows = [
         el("div", { className: "kv-row" }, [
           el("dt", { text: "Input source" }),
-          el("dd", { text: sourceLabel(res.source) }),
+          el("dd", { text: sourceLabel(res.source, f.invite_version || 1) }),
         ]),
         el("div", { className: "kv-row" }, [
-          el("dt", { text: "Network" }),
+          el("dt", { text: "Network & pair" }),
           el("dd", null, netDdChildren),
         ]),
         el("div", { className: "kv-row" }, [
-          el("dt", { text: "Bob gives (ETH)" }),
+          el("dt", { text: `Bob gives (${asset})` }),
           el("dd", null, [
             el("span", {
-              className: "amt amt-eth",
-              text: `${formatGroupedDecimal(f.eth_amount)} ETH`,
+              className: `amt amt-${slug}`,
+              text: `${formatGroupedDecimal(quoteAmount)} ${asset}`,
             }),
             " ",
-            el("span", { className: "num dim", text: `(${f.eth_wei} wei)` }),
+            el("span", { className: "num dim", text: baseUnitSuffix }),
           ]),
         ]),
         el("div", { className: "kv-row" }, [
@@ -1776,8 +2035,27 @@ export function mountBoardWidgets(options = {}) {
           el("dt", { text: "Bob's Ethereum address" }),
           el("dd", { className: "num break-all", text: f.bob_eth }),
         ]),
+      ];
+
+      if (isErc20 && f.token) {
+        kvRows.push(
+          el("div", { className: "kv-row" }, [
+            el("dt", { text: `ERC-20 token (${asset})` }),
+            el("dd", null, [
+              el("span", { className: "num break-all", text: f.token }),
+              " ",
+              el("span", {
+                className: "chip chip-neutral",
+                text: `Allowlisted (${asset})`,
+              }),
+            ]),
+          ]),
+        );
+      }
+
+      kvRows.push(
         el("div", { className: "kv-row" }, [
-          el("dt", { text: "HTLC contract" }),
+          el("dt", { text: isErc20 ? "ERC-20 HTLC contract" : "HTLC contract" }),
           el("dd", null, [
             el("span", {
               className: "num break-all",
@@ -1796,7 +2074,18 @@ export function mountBoardWidgets(options = {}) {
             el("span", { className: "chip chip-neutral", text: capText }),
           ]),
         ]),
-      ]);
+      );
+
+      if (isErc20) {
+        kvRows.push(
+          el("div", { className: "kv-row" }, [
+            el("dt", { text: "Issuer risk" }),
+            el("dd", { text: issuerRiskNote(asset, f.issuer) }),
+          ]),
+        );
+      }
+
+      const kvList = el("dl", { className: "kv-list" }, kvRows);
 
       wrapper.appendChild(kvList);
 
@@ -1879,6 +2168,7 @@ export function mountBoardWidgets(options = {}) {
 
     // -----------------------------------------------------------------------
     // Tab 2: Create Sepolia Test Code (Strictly Sepolia-only — Finding #5)
+    // Supports Sepolia ETH (v1), Sepolia USDT (v2), and Sepolia USDC (v2)
     // -----------------------------------------------------------------------
     const sepoliaOnlyNotice = el("div", { className: "callout callout-due" }, [
       el("span", {
@@ -1892,6 +2182,36 @@ export function mountBoardWidgets(options = {}) {
       }),
     ]);
 
+    const assetSelect = el(
+      "select",
+      {
+        id: "create-asset",
+        name: "asset",
+        className: "form-select",
+      },
+      [
+        el("option", { value: "ETH", text: "Sepolia ETH (v1 native)" }),
+        el("option", {
+          value: "USDT",
+          text: "Sepolia USDT (v2 ERC-20 · requires v0.3.0+)",
+        }),
+        el("option", {
+          value: "USDC",
+          text: "Sepolia USDC (v2 ERC-20 · requires v0.3.0+)",
+        }),
+      ],
+    );
+    assetSelect.value = "ETH";
+
+    const capBadge = el("span", {
+      className: "badge badge-due",
+      text: `Cap: ${formatGroupedDecimal(SEPOLIA_SPEC.maxNoid)} NOID / ${SEPOLIA_SPEC.maxEth} ETH`,
+    });
+    const contractHint = el("span", {
+      className: "form-hint",
+      text: `Mainnet offer creation is intentionally disabled on the website. Pinned Sepolia HTLC v1: ${SEPOLIA_SPEC.pinnedContract}.`,
+    });
+
     const networkDisplay = el("div", { className: "form-field form-field-full" }, [
       el("span", { className: "form-label", text: "Network (fixed)" }),
       el("div", { className: "offer-badges" }, [
@@ -1899,17 +2219,29 @@ export function mountBoardWidgets(options = {}) {
           className: "badge badge-sepolia",
           text: "Sepolia Testnet (chain 11155111)",
         }),
-        el("span", {
-          className: "badge badge-due",
-          text: `Cap: ${formatGroupedDecimal(SEPOLIA_SPEC.maxNoid)} NOID / ${SEPOLIA_SPEC.maxEth} ETH`,
-        }),
+        capBadge,
       ]),
+      contractHint,
+    ]);
+
+    const assetField = el("div", { className: "form-field form-field-full" }, [
+      el("label", {
+        className: "form-label",
+        for: "create-asset",
+        text: "Quote asset (Sepolia)",
+      }),
+      assetSelect,
       el("span", {
         className: "form-hint",
-        text: `Mainnet offer creation is intentionally disabled on the website. Pinned Sepolia HTLC v1: ${SEPOLIA_SPEC.pinnedContract}.`,
+        text: "Choose Sepolia ETH (v1) or Sepolia ERC-20 USDT / USDC (v2; requires No1d Swap v0.3.0+).",
       }),
     ]);
 
+    const quoteLabel = el("label", {
+      className: "form-label",
+      for: "create-eth",
+      text: "Bob gives (Sepolia ETH)",
+    });
     const ethInput = el("input", {
       id: "create-eth",
       name: "ethAmount",
@@ -2011,18 +2343,39 @@ export function mountBoardWidgets(options = {}) {
       hidden: true,
     });
 
+    function getSelectedSepoliaAssetSpec() {
+      const val = assetSelect.value;
+      return (
+        ASSET_SPECS.sepolia[val] || ASSET_SPECS.sepolia.ETH
+      );
+    }
+
+    function syncAssetFieldLabels() {
+      const aSpec = getSelectedSepoliaAssetSpec();
+      const sym = aSpec.symbol;
+      capBadge.textContent = `Cap: ${formatGroupedDecimal(SEPOLIA_SPEC.maxNoid)} NOID / ${formatGroupedDecimal(aSpec.maxAmount)} ${sym}`;
+      contractHint.textContent = aSpec.isErc20
+        ? `Mainnet offer creation is intentionally disabled on the website. Pinned Sepolia ERC-20 HTLC: ${aSpec.pinnedContract} · Allowlisted ${sym} token: ${aSpec.token}. ${V2_DESKTOP_VERSION_NOTE}`
+        : `Mainnet offer creation is intentionally disabled on the website. Pinned Sepolia HTLC v1: ${SEPOLIA_SPEC.pinnedContract}.`;
+      quoteLabel.textContent = `Bob gives (Sepolia ${sym})`;
+      ethInput.setAttribute("placeholder", aSpec.isErc20 ? "6.4" : "0.002");
+      ethHint.textContent = `Up to ${formatGroupedDecimal(aSpec.maxAmount)} ${sym} on Sepolia (max ${aSpec.decimals} decimals).`;
+    }
+
     function updateLiveRateAndFieldChecks() {
-      const ethStr = ethInput.value.trim();
+      const aSpec = getSelectedSepoliaAssetSpec();
+      const sym = aSpec.symbol;
+      const quoteStr = ethInput.value.trim();
       const noidStr = noidInput.value.trim();
 
-      let ethWei = null;
-      if (ethStr) {
-        ethWei = decimalToInt(ethStr, 18);
-        if (ethWei === null || ethWei <= 0n) {
-          ethErr.textContent = "Enter a positive ETH amount (up to 18 decimals).";
+      let quoteBase = null;
+      if (quoteStr) {
+        quoteBase = decimalToInt(quoteStr, aSpec.decimals);
+        if (quoteBase === null || quoteBase <= 0n) {
+          ethErr.textContent = `Enter a positive ${sym} amount (up to ${aSpec.decimals} decimals).`;
           ethInput.setAttribute("aria-invalid", "true");
-        } else if (ethWei > SEPOLIA_SPEC.maxEthWei) {
-          ethErr.textContent = `Exceeds Sepolia cap of ${SEPOLIA_SPEC.maxEth} ETH.`;
+        } else if (quoteBase > aSpec.maxBaseUnits) {
+          ethErr.textContent = `Exceeds Sepolia cap of ${formatGroupedDecimal(aSpec.maxAmount)} ${sym}.`;
           ethInput.setAttribute("aria-invalid", "true");
         } else {
           ethErr.textContent = "";
@@ -2051,14 +2404,13 @@ export function mountBoardWidgets(options = {}) {
         noidInput.removeAttribute("aria-invalid");
       }
 
-      if (ethWei && ethWei > 0n && noidMicro && noidMicro > 0n) {
-        const rate = calculateRate(noidMicro, ethWei);
+      if (quoteBase && quoteBase > 0n && noidMicro && noidMicro > 0n) {
+        const rate = calculateRate(noidMicro, quoteBase, aSpec.decimals, sym);
         if (rate) {
-          liveRatePreview.textContent = `Implied rate: ${rate.ethInNoidLabel} · ${rate.noidInEthLabel}`;
+          liveRatePreview.textContent = `Implied rate: ${rate.quoteInNoidLabel} · ${rate.noidInQuoteLabel}`;
         }
       } else {
-        liveRatePreview.textContent =
-          "Enter Sepolia ETH and NOID amounts to preview the implied exchange rate.";
+        liveRatePreview.textContent = `Enter Sepolia ${sym} and NOID amounts to preview the implied exchange rate.`;
       }
 
       const bNoid = bobNoidInput.value.trim();
@@ -2084,6 +2436,11 @@ export function mountBoardWidgets(options = {}) {
       }
     }
 
+    assetSelect.addEventListener("change", () => {
+      syncAssetFieldLabels();
+      formErrorBanner.hidden = true;
+      updateLiveRateAndFieldChecks();
+    });
     ethInput.addEventListener("input", updateLiveRateAndFieldChecks);
     noidInput.addEventListener("input", updateLiveRateAndFieldChecks);
     bobNoidInput.addEventListener("input", updateLiveRateAndFieldChecks);
@@ -2092,24 +2449,42 @@ export function mountBoardWidgets(options = {}) {
     function renderGeneratedOutput(encoded, noteText) {
       clearNode(generatedOutput);
       const canonicalCode = encoded.canonicalCode;
+      const genAsset = encoded.fields.asset || "ETH";
+      const isGenErc20 = genAsset === "USDT" || genAsset === "USDC";
       const hasSampleBobAddr = usesSampleBobAddress(encoded.fields);
       const uriBuilt = hasSampleBobAddr ? { ok: false } : buildInviteUri(canonicalCode);
       const safeUri = uriBuilt.ok ? uriBuilt.uri : "";
 
+      const genBadges = [
+        el("span", {
+          className: "badge badge-neutral",
+          text: "Sepolia test code formatted",
+        }),
+        el("span", {
+          className: "badge badge-sepolia",
+          text: encoded.fields.network_label,
+        }),
+        el("span", {
+          className: pairBadgeClass(genAsset),
+          text: `NOID / ${genAsset}`,
+        }),
+      ];
+      if (isGenErc20) {
+        genBadges.push(
+          el("span", {
+            className: "badge badge-due",
+            text: "Requires No1d Swap v0.3.0+",
+          }),
+        );
+      }
+
       const header = el("div", { className: "offer-head" }, [
-        el("div", { className: "offer-badges" }, [
-          el("span", {
-            className: "badge badge-neutral",
-            text: "Sepolia test code formatted",
-          }),
-          el("span", {
-            className: "badge badge-sepolia",
-            text: encoded.fields.network_label,
-          }),
-        ]),
+        el("div", { className: "offer-badges" }, genBadges),
         el("span", {
           className: "offer-meta num",
-          text: encoded.rate ? encoded.rate.ethInNoidLabel : "",
+          text: encoded.rate
+            ? encoded.rate.quoteInNoidLabel || encoded.rate.ethInNoidLabel
+            : "",
         }),
       ]);
 
@@ -2134,7 +2509,7 @@ export function mountBoardWidgets(options = {}) {
           code: canonicalCode,
         };
         state.localOffers.unshift(localOffer);
-        ensureNetworkVisible("sepolia");
+        ensureNetworkVisible("sepolia", genAsset);
         renderBoardList();
         showToast("Added to local board preview (this browser session only).");
         if (boardRoot) {
@@ -2191,7 +2566,9 @@ export function mountBoardWidgets(options = {}) {
         generatedOutput.appendChild(
           el("span", {
             className: "form-label",
-            text: "Generated Sepolia no1dinv1: test code",
+            text: isGenErc20
+              ? `Generated Sepolia ${genAsset} no1dinv1: test code (v2 · requires v0.3.0+)`
+              : "Generated Sepolia no1dinv1: test code",
           }),
         );
         generatedOutput.appendChild(codePre);
@@ -2216,11 +2593,12 @@ export function mountBoardWidgets(options = {}) {
         click: () => {
           // N2: Fill only example Sepolia amounts & note; leave Bob addresses EMPTY
           // so dead sample addresses are never populated (NOID is real on mainnet).
-          ethInput.value = "0.003";
+          const aSpec = getSelectedSepoliaAssetSpec();
+          ethInput.value = aSpec.isErc20 ? "9.6" : "0.003";
           noidInput.value = "15";
           bobNoidInput.value = "";
           bobEthInput.value = "";
-          noteInput.value = "Local Sepolia test preview — not a live offer.";
+          noteInput.value = `Local Sepolia ${aSpec.symbol} test preview — not a live offer.`;
           formErrorBanner.hidden = true;
           updateLiveRateAndFieldChecks();
           bobNoidInput.focus();
@@ -2231,12 +2609,9 @@ export function mountBoardWidgets(options = {}) {
     const createForm = el("form", { novalidate: "novalidate" }, [
       el("div", { className: "form-grid" }, [
         networkDisplay,
+        assetField,
         el("div", { className: "form-field" }, [
-          el("label", {
-            className: "form-label",
-            for: "create-eth",
-            text: "Bob gives (Sepolia ETH)",
-          }),
+          quoteLabel,
           ethInput,
           ethHint,
           ethErr,
@@ -2313,6 +2688,8 @@ export function mountBoardWidgets(options = {}) {
 
     createForm.addEventListener("reset", () => {
       window.setTimeout(() => {
+        assetSelect.value = "ETH";
+        syncAssetFieldLabels();
         formErrorBanner.hidden = true;
         generatedOutput.hidden = true;
         state.lastGenerated = null;
@@ -2325,21 +2702,33 @@ export function mountBoardWidgets(options = {}) {
       updateLiveRateAndFieldChecks();
       formErrorBanner.hidden = true;
 
+      const aSpec = getSelectedSepoliaAssetSpec();
       // Builder is strictly Sepolia-only; never pass `note` into encodeInvite.
-      const encoded = encodeInvite({
-        network: "sepolia",
-        ethAmount: ethInput.value.trim(),
-        noidAmount: noidInput.value.trim(),
-        bobNoid: bobNoidInput.value.trim(),
-        bobEth: bobEthInput.value.trim(),
-      });
+      const encoded = encodeInvite(
+        aSpec.isErc20
+          ? {
+              network: "sepolia",
+              asset: aSpec.asset,
+              tokenAmount: ethInput.value.trim(),
+              noidAmount: noidInput.value.trim(),
+              bobNoid: bobNoidInput.value.trim(),
+              bobEth: bobEthInput.value.trim(),
+            }
+          : {
+              network: "sepolia",
+              ethAmount: ethInput.value.trim(),
+              noidAmount: noidInput.value.trim(),
+              bobNoid: bobNoidInput.value.trim(),
+              bobEth: bobEthInput.value.trim(),
+            },
+      );
 
       if (!encoded.ok) {
         const safeErr = sanitizeDisplayText(encoded.error, 260);
         formErrorBanner.textContent = safeErr;
         formErrorBanner.hidden = false;
         generatedOutput.hidden = true;
-        if (encoded.field === "ethAmount") {
+        if (encoded.field === "ethAmount" || encoded.field === "tokenAmount") {
           ethErr.textContent = safeErr;
           ethInput.setAttribute("aria-invalid", "true");
           ethInput.focus();
@@ -2362,7 +2751,7 @@ export function mountBoardWidgets(options = {}) {
       const cleanNote = sanitizeDisplayText(noteInput.value, 140);
       state.lastGenerated = { encoded, note: cleanNote };
       renderGeneratedOutput(encoded, cleanNote);
-      showToast("Formatted Sepolia no1dinv1: test code.");
+      showToast(`Formatted Sepolia ${aSpec.symbol} no1dinv1: test code.`);
     });
 
     panelCreate.appendChild(sepoliaOnlyNotice);

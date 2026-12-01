@@ -594,3 +594,73 @@ test("computeSwapEstimate, format helpers, and shared snapshot pub/sub", () => {
   assert.equal(getCurrentSnapshot(), null);
   assert.equal(seen.length, 1);
 });
+
+test("USDT/USDC direct NOID/USD reference diff works even when eth_usd === null and notes $1 peg assumed", () => {
+  const baseMs = Date.parse("2026-11-26T13:30:00Z");
+  const now = baseMs + 5 * 60 * 1000;
+
+  // Snapshot where eth_usd is null (e.g. ETH sources disagreed) while NOID/USD is fresh and unmuted
+  const noEthSnap = parseMarketSnapshot(
+    validSampleObj({
+      eth_usd: null,
+      sources: { eth_usd: null, noid_usd: "Host feed" },
+    }),
+    now,
+  );
+  assert.equal(noEthSnap.ok, true);
+  assert.equal(noEthSnap.hasEthPrice, false);
+  assert.equal(noEthSnap.hasNoidPrice, true);
+  assert.equal(noEthSnap.hasPrices, false);
+
+  // ETH diff requires ETH quote -> false; USDT & USDC only need fresh unmuted noidUsd -> true!
+  assert.equal(canShowOfferReferenceDiff(noEthSnap, "mainnet", "ETH"), false);
+  assert.equal(canShowOfferReferenceDiff(noEthSnap, "mainnet", "USDT"), true);
+  assert.equal(canShowOfferReferenceDiff(noEthSnap, "mainnet", "USDC"), true);
+  assert.equal(canShowOfferReferenceDiff(noEthSnap, "sepolia", "USDT"), false);
+  assert.equal(canShowOfferReferenceDiff(noEthSnap, "sepolia", "USDC"), false);
+  assert.equal(canShowOfferReferenceDiff(noEthSnap, "mainnet", "DAI"), false);
+
+  // Muted / stale / missing noid_usd -> false even for USDT/USDC
+  const thinVol = parseMarketSnapshot(validSampleObj({ eth_usd: null, sources: { eth_usd: null, noid_usd: "Host feed" }, noid_volume_24h_usd: 5000 }), now);
+  assert.equal(canShowOfferReferenceDiff(thinVol, "mainnet", "USDT"), false);
+
+  const staleSnap = parseMarketSnapshot(validSampleObj({ eth_usd: null, sources: { eth_usd: null, noid_usd: "Host feed" } }), baseMs + STALE_AFTER_MS + 60_000);
+  assert.equal(canShowOfferReferenceDiff(staleSnap, "mainnet", "USDC"), false);
+
+  const noNoid = parseMarketSnapshot(
+    validSampleObj({
+      noid_usd: null,
+      noid_usd_venue: null,
+      noid_volume_24h_usd: null,
+      noid_price_ts: null,
+      sources: { eth_usd: "Feed A", noid_usd: null },
+    }),
+    now,
+  );
+  assert.equal(canShowOfferReferenceDiff(noNoid, "mainnet", "USDT"), false);
+
+  // Direct implied USD/NOID comparison clearly notes ($1 peg assumed)
+  assert.equal(formatReferenceDiff(0.64, noEthSnap.noidUsd, "USDT"), "at reference ($1 peg assumed)");
+  assert.equal(formatReferenceDiff(0.6, noEthSnap.noidUsd, "USDT"), "6% below reference ($1 peg assumed)");
+  assert.equal(formatReferenceDiff(0.68, noEthSnap.noidUsd, "USDC"), "6% above reference ($1 peg assumed)");
+  assert.equal(formatReferenceDiff(0.64, noEthSnap.noidUsd, { pegAssumed: true }), "at reference ($1 peg assumed)");
+  assert.equal(formatReferenceDiff(4700, 5000, "ETH"), "6% below reference");
+
+  // Local rate calculator works for USDT & USDC without ethUsd and enforces 25 / 2,500 caps
+  const sepOk = computeSwapEstimate({ amount: "10", side: "noid", noidUsd: 0.64, asset: "USDT" });
+  assert.equal(sepOk.ok, true);
+  assert.equal(sepOk.asset, "USDT");
+  assert.equal(sepOk.pegAssumed, true);
+  assert.ok(Math.abs(sepOk.quoteAmount - 6.4) < 1e-12);
+  assert.equal(sepOk.withinSepoliaCaps, true);
+  assert.equal(sepOk.withinMainnetCaps, true);
+
+  const mainOnly = computeSwapEstimate({ amount: "100", side: "usdc", noidUsd: 0.64, asset: "USDC" });
+  assert.equal(mainOnly.ok, true);
+  assert.equal(mainOnly.withinSepoliaCaps, false);
+  assert.equal(mainOnly.withinMainnetCaps, true);
+
+  const overMain = computeSwapEstimate({ amount: "2600", side: "usdt", noidUsd: 0.64, asset: "USDT" });
+  assert.equal(overMain.ok, true);
+  assert.equal(overMain.withinMainnetCaps, false);
+});

@@ -12,7 +12,7 @@
  * `no1d-invite:` links, the Inspector output, or any copy text.
  */
 
-import { NETWORK_SPECS, sanitizeDisplayText } from "./invite-codec.js";
+import { ASSET_SPECS, NETWORK_SPECS, sanitizeDisplayText } from "./invite-codec.js";
 
 export const MARKET_SNAPSHOT_URL = "./data/market.json";
 export const MAX_MARKET_BYTES = 1_048_576; // 1 MB
@@ -31,6 +31,8 @@ const MAINNET_MAX_NOID = Number(NETWORK_SPECS.mainnet.maxNoid); // 20000
 const MAINNET_MAX_ETH = Number(NETWORK_SPECS.mainnet.maxEth); // 1
 const SEPOLIA_MAX_NOID = Number(NETWORK_SPECS.sepolia.maxNoid); // 20
 const SEPOLIA_MAX_ETH = Number(NETWORK_SPECS.sepolia.maxEth); // 0.01
+const MAINNET_MAX_ERC20 = Number(ASSET_SPECS.mainnet.USDT.maxAmount); // 2500
+const SEPOLIA_MAX_ERC20 = Number(ASSET_SPECS.sepolia.USDT.maxAmount); // 25
 
 const SAFE_SAME_ORIGIN_RE = /^(?:\.\/|\/(?!\/))[A-Za-z0-9._/-]+$/;
 const UTC_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
@@ -543,51 +545,90 @@ export async function loadSameOriginSnapshot(
 
 /**
  * Returns `true` ONLY when an offer-vs-reference diff may be displayed:
- * mainnet offers only (never Sepolia, where Bob gives test ETH), with a fresh,
- * non-expired, unmuted snapshot containing both ETH and NOID reference quotes.
+ * mainnet offers only (never Sepolia, where Bob gives test ETH / test tokens),
+ * with a fresh, non-expired, unmuted snapshot.
+ * - For `ETH`: requires both ETH and NOID quotes (`snap.hasPrices`).
+ * - For `USDT` / `USDC`: requires ONLY fresh unmuted `snap.noidUsd` (`snap.hasNoidPrice`),
+ *   so diffs still work when `eth_usd === null`.
  * @param {object|null} snap
  * @param {string} network
+ * @param {string} [asset="ETH"]
  * @returns {boolean}
  */
-export function canShowOfferReferenceDiff(snap, network) {
-  return Boolean(
-    network === "mainnet" &&
-      snap &&
-      snap.ok &&
-      snap.pricesVisible &&
-      !snap.isStale &&
-      !snap.isExpired &&
-      !snap.noidPriceMuted &&
+export function canShowOfferReferenceDiff(snap, network, asset = "ETH") {
+  if (
+    network !== "mainnet" ||
+    !snap ||
+    !snap.ok ||
+    !snap.pricesVisible ||
+    snap.isStale ||
+    snap.isExpired ||
+    snap.noidPriceMuted
+  ) {
+    return false;
+  }
+  const sym = typeof asset === "string" ? asset : "ETH";
+  if (sym === "ETH") {
+    return Boolean(
       snap.hasPrices &&
-      typeof snap.impliedNoidPerEth === "number",
-  );
+        typeof snap.impliedNoidPerEth === "number" &&
+        Number.isFinite(snap.impliedNoidPerEth) &&
+        snap.impliedNoidPerEth > 0,
+    );
+  }
+  if (sym === "USDT" || sym === "USDC") {
+    return Boolean(
+      snap.hasNoidPrice &&
+        typeof snap.noidUsd === "number" &&
+        Number.isFinite(snap.noidUsd) &&
+        snap.noidUsd > 0,
+    );
+  }
+  return false;
 }
 
 /**
- * Formats a plain neutral comparison between a decoded offer's NOID-per-ETH rate
- * and the non-expired reference NOID-per-ETH rate:
- * e.g. `"6% below reference"`, `"4% above reference"`, or `"at reference"`.
+ * Formats a plain neutral comparison between a decoded offer rate and the
+ * non-expired reference rate:
+ * - `ETH` (default): compares NOID-per-ETH against `snap.impliedNoidPerEth` ->
+ *   `"6% below reference"`, `"4% above reference"`, or `"at reference"`.
+ * - `USDT` / `USDC`: compares implied USD-per-NOID directly against `snap.noidUsd`
+ *   and clearly notes `($1 peg assumed)` -> e.g. `"6% below reference ($1 peg assumed)"`.
  * Returns `null` if either input is missing/non-finite/non-positive.
- * @param {number|null} decodedOfferNoidPerEth
- * @param {number|null} refNoidPerEth
+ * @param {number|null} decodedOfferRate
+ * @param {number|null} refRate
+ * @param {string|{asset?:string, pegAssumed?:boolean}} [assetOrOpts="ETH"]
  * @returns {string|null}
  */
-export function formatReferenceDiff(decodedOfferNoidPerEth, refNoidPerEth) {
+export function formatReferenceDiff(decodedOfferRate, refRate, assetOrOpts = "ETH") {
   if (
-    typeof decodedOfferNoidPerEth !== "number" ||
-    !Number.isFinite(decodedOfferNoidPerEth) ||
-    decodedOfferNoidPerEth <= 0 ||
-    typeof refNoidPerEth !== "number" ||
-    !Number.isFinite(refNoidPerEth) ||
-    refNoidPerEth <= 0
+    typeof decodedOfferRate !== "number" ||
+    !Number.isFinite(decodedOfferRate) ||
+    decodedOfferRate <= 0 ||
+    typeof refRate !== "number" ||
+    !Number.isFinite(refRate) ||
+    refRate <= 0
   ) {
     return null;
   }
-  const pct = ((decodedOfferNoidPerEth - refNoidPerEth) / refNoidPerEth) * 100;
+  const pct = ((decodedOfferRate - refRate) / refRate) * 100;
   if (!Number.isFinite(pct)) return null;
   const rounded = Math.round(Math.abs(pct));
-  if (rounded === 0) return "at reference";
-  return pct < 0 ? `${rounded}% below reference` : `${rounded}% above reference`;
+  const asset =
+    typeof assetOrOpts === "string"
+      ? assetOrOpts
+      : assetOrOpts && typeof assetOrOpts.asset === "string"
+        ? assetOrOpts.asset
+        : "ETH";
+  const pegAssumed =
+    (assetOrOpts && typeof assetOrOpts === "object" && assetOrOpts.pegAssumed === true) ||
+    asset === "USDT" ||
+    asset === "USDC";
+  const suffix = pegAssumed ? " ($1 peg assumed)" : "";
+  if (rounded === 0) return `at reference${suffix}`;
+  return pct < 0
+    ? `${rounded}% below reference${suffix}`
+    : `${rounded}% above reference${suffix}`;
 }
 
 /**
@@ -622,13 +663,79 @@ function parsePositiveNumber(val, minVal, maxVal) {
 
 /**
  * Pure local swap estimator from user-entered amount and reference USD quotes.
- * Returns paired NOID/ETH amounts, indicative USD value, implied rates, and
- * compliance booleans against No1d Swap's mainnet (20,000 NOID / 1 ETH) and
- * Sepolia (20 NOID / 0.01 ETH) per-swap caps.
- * @param {{amount:number|string, side:"noid"|"eth", ethUsd:number|string, noidUsd:number|string}} params
+ * Supports `asset = "ETH"` (default, 100% backwards-compatible), `"USDT"`, and `"USDC"`.
+ * For `USDT` / `USDC`, only `noidUsd` is required (`$1 peg assumed`) and caps are checked
+ * against 20,000 NOID / 2,500 USDT·USDC (mainnet) and 20 NOID / 25 USDT·USDC (Sepolia).
+ * @param {{amount:number|string, side:string, ethUsd?:number|string, noidUsd:number|string, asset?:string}} params
  */
-export function computeSwapEstimate({ amount, side, ethUsd, noidUsd } = {}) {
+export function computeSwapEstimate({ amount, side, ethUsd, noidUsd, asset = "ETH" } = {}) {
+  const normAsset = typeof asset === "string" ? asset.trim().toUpperCase() : "ETH";
+  if (normAsset !== "ETH" && normAsset !== "USDT" && normAsset !== "USDC") {
+    return { ok: false, error: "Asset must be ETH, USDT, or USDC." };
+  }
   const normSide = typeof side === "string" ? side.trim().toLowerCase() : "";
+
+  if (normAsset === "USDT" || normAsset === "USDC") {
+    const assetLower = normAsset.toLowerCase();
+    if (normSide !== "noid" && normSide !== "quote" && normSide !== assetLower) {
+      return { ok: false, error: `Side must be "noid" or "${assetLower}".` };
+    }
+    const parsedNoidUsd = parsePositiveNumber(noidUsd, MIN_POSITIVE_NUM, MAX_USD_PRICE);
+    if (parsedNoidUsd === null) {
+      return { ok: false, error: "Enter a positive reference USD price for NOID." };
+    }
+    const parsedAmount = parsePositiveNumber(amount, MIN_POSITIVE_NUM, MAX_CALC_AMOUNT);
+    if (parsedAmount === null) {
+      return { ok: false, error: "Enter a positive swap amount." };
+    }
+
+    const noidAmount = normSide === "noid" ? parsedAmount : parsedAmount / parsedNoidUsd;
+    const quoteAmount = normSide === "noid" ? parsedAmount * parsedNoidUsd : parsedAmount;
+    const usdValue = quoteAmount;
+
+    if (!Number.isFinite(noidAmount) || !Number.isFinite(quoteAmount) || !Number.isFinite(usdValue)) {
+      return { ok: false, error: "Calculated values are out of range." };
+    }
+
+    const withinMainnetNoidCap = noidAmount <= MAINNET_MAX_NOID;
+    const withinMainnetQuoteCap = quoteAmount <= MAINNET_MAX_ERC20;
+    const withinMainnetCaps = withinMainnetNoidCap && withinMainnetQuoteCap;
+
+    const withinSepoliaNoidCap = noidAmount <= SEPOLIA_MAX_NOID;
+    const withinSepoliaQuoteCap = quoteAmount <= SEPOLIA_MAX_ERC20;
+    const withinSepoliaCaps = withinSepoliaNoidCap && withinSepoliaQuoteCap;
+
+    let capStatus = "exceeds_mainnet";
+    let capLabel = `Exceeds mainnet per-swap cap (20,000 NOID / 2,500 ${normAsset})`;
+    if (withinSepoliaCaps) {
+      capStatus = "sepolia_and_mainnet";
+      capLabel = `Within Sepolia (20 NOID / 25 ${normAsset}) and mainnet (20,000 NOID / 2,500 ${normAsset}) caps`;
+    } else if (withinMainnetCaps) {
+      capStatus = "mainnet_only";
+      capLabel = `Within mainnet cap (20,000 NOID / 2,500 ${normAsset}); above Sepolia cap`;
+    }
+
+    return {
+      ok: true,
+      asset: normAsset,
+      side: normSide === "noid" ? "noid" : assetLower,
+      noidAmount,
+      quoteAmount,
+      usdValue,
+      pegAssumed: true,
+      impliedNoidPerQuote: 1 / parsedNoidUsd,
+      impliedQuotePerNoid: parsedNoidUsd,
+      withinMainnetNoidCap,
+      withinMainnetQuoteCap,
+      withinMainnetCaps,
+      withinSepoliaNoidCap,
+      withinSepoliaQuoteCap,
+      withinSepoliaCaps,
+      capStatus,
+      capLabel,
+    };
+  }
+
   if (normSide !== "noid" && normSide !== "eth") {
     return { ok: false, error: "Side must be \"noid\" or \"eth\"." };
   }
@@ -673,17 +780,22 @@ export function computeSwapEstimate({ amount, side, ethUsd, noidUsd } = {}) {
 
   return {
     ok: true,
+    asset: "ETH",
     side: normSide,
     noidAmount,
     ethAmount,
+    quoteAmount: ethAmount,
     usdValue,
+    pegAssumed: false,
     impliedNoidPerEth,
     impliedEthPerNoid,
     withinMainnetNoidCap,
     withinMainnetEthCap,
+    withinMainnetQuoteCap: withinMainnetEthCap,
     withinMainnetCaps,
     withinSepoliaNoidCap,
     withinSepoliaEthCap,
+    withinSepoliaQuoteCap: withinSepoliaEthCap,
     withinSepoliaCaps,
     capStatus,
     capLabel,

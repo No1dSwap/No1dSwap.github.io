@@ -112,6 +112,7 @@ export async function mountMarketStrip(options = {}) {
   const state = {
     snapshot: null,
     loading: false,
+    calcAsset: "ETH",
     userEditedEthUsd: false,
     userEditedNoidUsd: false,
   };
@@ -147,16 +148,15 @@ export async function mountMarketStrip(options = {}) {
   });
 
   // 4. Local Rate Calculator (100% local, zero network calls)
+  const optNoidToQuote = el("option", { value: "noid", text: "Enter NOID → estimate ETH" });
+  const optQuoteToNoid = el("option", { value: "eth", text: "Enter ETH → estimate NOID" });
   const sideSelect = el(
     "select",
     {
       id: "calc-side",
       className: "form-select",
     },
-    [
-      el("option", { value: "noid", text: "Enter NOID → estimate ETH" }),
-      el("option", { value: "eth", text: "Enter ETH → estimate NOID" }),
-    ],
+    [optNoidToQuote, optQuoteToNoid],
   );
   sideSelect.value = "noid";
 
@@ -191,6 +191,46 @@ export async function mountMarketStrip(options = {}) {
     placeholder: "Reference NOID USD",
   });
 
+  const calcPairButtons = new Map();
+  const calcPairSeg = el("div", {
+    className: "seg",
+    role: "group",
+    "aria-label": "Calculator pair",
+  });
+  for (const pairOpt of [
+    { id: "ETH", label: "NOID / ETH" },
+    { id: "USDT", label: "NOID / USDT" },
+    { id: "USDC", label: "NOID / USDC" },
+  ]) {
+    const pBtn = el("button", {
+      type: "button",
+      className: "seg-btn",
+      "aria-pressed": pairOpt.id === state.calcAsset ? "true" : "false",
+      text: pairOpt.label,
+    });
+    pBtn.addEventListener("click", () => {
+      state.calcAsset = pairOpt.id;
+      for (const [k, b] of calcPairButtons.entries()) {
+        b.setAttribute("aria-pressed", k === state.calcAsset ? "true" : "false");
+      }
+      const sym = state.calcAsset;
+      const isStable = sym === "USDT" || sym === "USDC";
+      const prevWasQuote = sideSelect.value !== "noid";
+      optNoidToQuote.textContent = `Enter NOID → estimate ${sym}`;
+      optQuoteToNoid.value = isStable ? sym.toLowerCase() : "eth";
+      optQuoteToNoid.textContent = `Enter ${sym} → estimate NOID`;
+      sideSelect.value = prevWasQuote ? optQuoteToNoid.value : "noid";
+      ethUsdInput.disabled = isStable;
+      ethUsdInput.setAttribute(
+        "placeholder",
+        isStable ? "$1 peg assumed (ETH price unused)" : "Reference ETH USD",
+      );
+      renderCalculator();
+    });
+    calcPairButtons.set(pairOpt.id, pBtn);
+    calcPairSeg.appendChild(pBtn);
+  }
+
   const calcPrimary = el("span", { className: "calc-primary-val num" });
   const calcSecondary = el("span", { className: "calc-secondary-val num" });
   const calcCapNote = el("span", { className: "calc-cap-note" });
@@ -207,10 +247,13 @@ export async function mountMarketStrip(options = {}) {
   const calcPanel = el("div", { className: "calc-panel" }, [
     el("div", { className: "calc-head" }, [
       el("h3", { className: "calc-title", text: "Local rate calculator" }),
-      el("span", {
-        className: "badge badge-neutral",
-        text: "Local math only · zero network calls",
-      }),
+      el("div", { className: "filter-group" }, [
+        calcPairSeg,
+        el("span", {
+          className: "badge badge-neutral",
+          text: "Local math only · zero network calls",
+        }),
+      ]),
     ]),
     el("div", { className: "calc-grid" }, [
       el("div", { className: "calc-field" }, [
@@ -259,28 +302,41 @@ export async function mountMarketStrip(options = {}) {
   // -------------------------------------------------------------------------
 
   function renderCalculator() {
+    const asset = state.calcAsset;
+    const isStable = asset === "USDT" || asset === "USDC";
     const est = computeSwapEstimate({
       amount: amountInput.value,
       side: sideSelect.value,
       ethUsd: ethUsdInput.value,
       noidUsd: noidUsdInput.value,
+      asset,
     });
 
     calcCapNote.className = "calc-cap-note";
     if (!est.ok) {
       calcPrimary.textContent = "—";
       calcSecondary.textContent = est.error;
-      calcCapNote.textContent =
-        "Caps: 20,000 NOID / 1 ETH mainnet · 20 NOID / 0.01 ETH Sepolia";
+      calcCapNote.textContent = isStable
+        ? `Caps: 20,000 NOID / 2,500 ${asset} mainnet · 20 NOID / 25 ${asset} Sepolia`
+        : "Caps: 20,000 NOID / 1 ETH mainnet · 20 NOID / 0.01 ETH Sepolia";
       return;
     }
 
-    if (est.side === "noid") {
-      calcPrimary.textContent = `${formatQuoteNumber(est.noidAmount, 6)} NOID ≈ ${formatQuoteNumber(est.ethAmount, 6)} ETH`;
+    if (isStable) {
+      if (est.side === "noid") {
+        calcPrimary.textContent = `${formatQuoteNumber(est.noidAmount, 6)} NOID ≈ ${formatQuoteNumber(est.quoteAmount, 2)} ${asset}`;
+      } else {
+        calcPrimary.textContent = `${formatQuoteNumber(est.quoteAmount, 2)} ${asset} ≈ ${formatQuoteNumber(est.noidAmount, 6)} NOID`;
+      }
+      calcSecondary.textContent = `Indicative value ${formatUsd(est.usdValue)} ($1 peg assumed) · 1 ${asset} ≈ ${formatQuoteNumber(est.impliedNoidPerQuote, 4)} NOID`;
     } else {
-      calcPrimary.textContent = `${formatQuoteNumber(est.ethAmount, 6)} ETH ≈ ${formatQuoteNumber(est.noidAmount, 6)} NOID`;
+      if (est.side === "noid") {
+        calcPrimary.textContent = `${formatQuoteNumber(est.noidAmount, 6)} NOID ≈ ${formatQuoteNumber(est.ethAmount, 6)} ETH`;
+      } else {
+        calcPrimary.textContent = `${formatQuoteNumber(est.ethAmount, 6)} ETH ≈ ${formatQuoteNumber(est.noidAmount, 6)} NOID`;
+      }
+      calcSecondary.textContent = `Indicative value ${formatUsd(est.usdValue)} · 1 ETH ≈ ${formatQuoteNumber(est.impliedNoidPerEth, 2)} NOID`;
     }
-    calcSecondary.textContent = `Indicative value ${formatUsd(est.usdValue)} · 1 ETH ≈ ${formatQuoteNumber(est.impliedNoidPerEth, 2)} NOID`;
     calcCapNote.textContent = est.capLabel;
     if (est.capStatus === "exceeds_mainnet") {
       calcCapNote.classList.add("is-over");

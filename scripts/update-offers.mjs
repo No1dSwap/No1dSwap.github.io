@@ -34,6 +34,7 @@ import {
   CODE_PREFIX,
   NETWORK_SPECS,
   decodeInvite,
+  getAssetSpec,
   requirePinnedContract,
   sanitizeDisplayText,
 } from "../js/invite-codec.js";
@@ -953,33 +954,72 @@ export function validateOfferEvent(
   const decoded = decodeInvite(extracted.code);
   if (!decoded.ok) return reject(`invalid invite code (${decoded.code || "DAMAGED"})`);
 
+  const f = decoded.fields;
+  const asset = f.asset || "ETH";
+  if (!allowedNetworks.includes(f.network)) {
+    return reject(`network ${f.network} not allowed`);
+  }
+  const spec = NETWORK_SPECS[f.network];
+  const assetSpec = getAssetSpec(f.network, asset);
+  if (!spec || !assetSpec) return reject("unsupported network or asset");
+  if (assetSpec.isErc20 && !assetSpec.pinnedContract) {
+    return reject(`ERC-20 ${f.network} HTLC not yet deployed`);
+  }
+
   const pinnedCheck = requirePinnedContract(decoded);
   if (!pinnedCheck.ok || decoded.contractPinned !== true) {
     return reject("unpinned HTLC contract");
   }
 
-  const f = decoded.fields;
+  const contractLower = f.contract.toLowerCase();
+  if (!assetSpec.pinnedContract || contractLower !== assetSpec.pinnedContract.toLowerCase()) {
+    return reject("unpinned HTLC contract");
+  }
+
   const bobEthLower = f.bob_eth.toLowerCase();
-  if (bobEthLower === f.contract.toLowerCase()) {
+  if (bobEthLower === contractLower) {
     return reject("bob_eth cannot equal the HTLC contract address");
   }
   if (ZERO_ETH_ADDR_RE.test(bobEthLower)) {
     return reject("bob_eth cannot be the zero address");
   }
-  if (!allowedNetworks.includes(f.network)) {
-    return reject(`network ${f.network} not allowed`);
-  }
-  const spec = NETWORK_SPECS[f.network];
-  if (!spec) return reject("unsupported network");
 
   const noidMicro = BigInt(f.noid_micronoid);
-  const ethWei = BigInt(f.eth_wei);
   if (noidMicro <= 0n || noidMicro > spec.maxNoidMicro) {
     return reject("NOID amount exceeds network cap");
   }
-  if (ethWei <= 0n || ethWei > spec.maxEthWei) {
-    return reject("ETH amount exceeds network cap");
+
+  if (asset === "ETH") {
+    if (decoded.raw.v !== 1 || typeof f.eth_wei !== "string") {
+      return reject("malformed ETH invite");
+    }
+    const ethWei = BigInt(f.eth_wei);
+    if (ethWei <= 0n || ethWei > assetSpec.maxBaseUnits) {
+      return reject("ETH amount exceeds network cap");
+    }
+  } else {
+    if (decoded.raw.v !== 2 || !assetSpec.isErc20 || !assetSpec.token) {
+      return reject("malformed ERC-20 invite");
+    }
+    if (typeof f.token !== "string" || f.token !== assetSpec.token) {
+      return reject("token address is not allowlisted for network and asset");
+    }
+    const tokenLower = f.token.toLowerCase();
+    if (contractLower === tokenLower) {
+      return reject("contract cannot equal the ERC-20 token address");
+    }
+    if (bobEthLower === tokenLower) {
+      return reject("bob_eth cannot equal the ERC-20 token address");
+    }
+    if (typeof f.token_amount !== "string") {
+      return reject("missing ERC-20 token_amount");
+    }
+    const tokenBaseUnits = BigInt(f.token_amount);
+    if (tokenBaseUnits <= 0n || tokenBaseUnits > assetSpec.maxBaseUnits) {
+      return reject(`${asset} amount exceeds network cap`);
+    }
   }
+
   if (!spec.allowedContractVersions.includes(Number(f.contract_version))) {
     return reject("disallowed contract_version");
   }

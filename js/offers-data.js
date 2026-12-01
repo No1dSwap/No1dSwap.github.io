@@ -21,6 +21,7 @@ import {
   CODE_PREFIX,
   NETWORK_SPECS,
   decodeInvite,
+  getAssetSpec,
   requirePinnedContract,
   sanitizeDisplayText,
 } from "./invite-codec.js";
@@ -216,19 +217,39 @@ function validateOfferEntry(entry, nowMs, minPowBits) {
   const pinnedCheck = requirePinnedContract(decoded);
   if (!pinnedCheck.ok || decoded.contractPinned !== true) return null;
 
-  const bobEthLower = decoded.fields.bob_eth.toLowerCase();
-  if (bobEthLower === decoded.fields.contract.toLowerCase() || ZERO_ETH_ADDR_RE.test(bobEthLower)) {
+  // Explicit defense-in-depth cap, token allowlist, pinned contract & version verification
+  const f = decoded.fields;
+  const asset = f.asset || "ETH";
+  const spec = NETWORK_SPECS[f.network];
+  const assetSpec = getAssetSpec(f.network, asset);
+  if (!spec || !assetSpec || !assetSpec.pinnedContract) return null;
+
+  const contractLower = f.contract.toLowerCase();
+  if (contractLower !== assetSpec.pinnedContract.toLowerCase()) return null;
+
+  const bobEthLower = f.bob_eth.toLowerCase();
+  if (bobEthLower === contractLower || ZERO_ETH_ADDR_RE.test(bobEthLower)) {
     return null;
   }
 
-  // Explicit defense-in-depth cap & contract version verification
-  const spec = NETWORK_SPECS[decoded.fields.network];
-  if (!spec) return null;
-  const noidMicro = BigInt(decoded.fields.noid_micronoid);
-  const ethWei = BigInt(decoded.fields.eth_wei);
+  const noidMicro = BigInt(f.noid_micronoid);
   if (noidMicro <= 0n || noidMicro > spec.maxNoidMicro) return null;
-  if (ethWei <= 0n || ethWei > spec.maxEthWei) return null;
-  const contractVer = Number(decoded.fields.contract_version);
+
+  if (asset === "ETH") {
+    if (decoded.raw.v !== 1 || typeof f.eth_wei !== "string") return null;
+    const ethWei = BigInt(f.eth_wei);
+    if (ethWei <= 0n || ethWei > assetSpec.maxBaseUnits) return null;
+  } else {
+    if (decoded.raw.v !== 2 || !assetSpec.isErc20 || !assetSpec.token) return null;
+    if (typeof f.token !== "string" || f.token !== assetSpec.token) return null;
+    const tokenLower = f.token.toLowerCase();
+    if (contractLower === tokenLower || bobEthLower === tokenLower) return null;
+    if (typeof f.token_amount !== "string") return null;
+    const tokenBaseUnits = BigInt(f.token_amount);
+    if (tokenBaseUnits <= 0n || tokenBaseUnits > assetSpec.maxBaseUnits) return null;
+  }
+
+  const contractVer = Number(f.contract_version);
   if (!spec.allowedContractVersions.includes(contractVer)) return null;
 
   const note = typeof entry.note === "string" ? sanitizeDisplayText(entry.note, 140) : "";
