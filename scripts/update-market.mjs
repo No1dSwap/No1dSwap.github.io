@@ -49,11 +49,11 @@ export const ALLOWED_NOID_VENUES = Object.freeze({
 export const DEFAULT_WINDOW_BLOCKS = 144;
 
 export const ENDPOINTS = Object.freeze({
-  noidium: "https://noidium.com/api/v1/overview",
+  noidium: "https://api.noidium.com/v1/overview",
   coingecko: "https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd",
   kraken: "https://api.kraken.com/0/public/Ticker?pair=XETHZUSD",
   noidexplorer: "https://noidexplorer.org/api/premium/miners?range=4h",
-  noidiumBlocks: "https://noidium.com/api/v1/blocks?limit=500",
+  noidiumBlocks: "https://api.noidium.com/v1/blocks?limit=500",
 });
 
 export const MIN_WINDOW_BLOCKS_FOR_SHARE = 300;
@@ -370,7 +370,7 @@ export async function fetchJsonStrict(
 }
 
 /**
- * Parses `https://noidium.com/api/v1/overview` `noid_usd` section.
+ * Parses `https://api.noidium.com/v1/overview` `noid_usd` section.
  * Validates finite `price_usd >= MIN_POSITIVE_NUM`, finite `volume_24h_usd >= 0`, valid UTC `ts`
  * (ISO or unix-s/ms), boolean `stale`, and the venue from `source` + `pair` (defaulting to
  * `"SafeTrade NOID-USDT"` without `/` for 0.2.0 desktop compatibility).
