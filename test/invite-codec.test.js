@@ -696,7 +696,7 @@ test("F-32: parseInvitationJson and buildInvitationJson reject zero bob_eth and 
 test("v: 2 ERC-20 (USDT + USDC) round-trip, canonicalCode invariance, normalized fields, and 6-decimal rates", () => {
   assert.equal(
     ERC20_HTLC_CODE_HASH,
-    "0x65d500701bc70b5debdcf416e717145462120e62c6443ea13db47ed3a65a7804",
+    "0xb9237752a1eaca85e0d07a24d9861a63522b74aceb0211268123de1f840dd624",
   );
   assert.deepEqual(KEYS_V2, [
     "kind",
@@ -717,8 +717,8 @@ test("v: 2 ERC-20 (USDT + USDC) round-trip, canonicalCode invariance, normalized
   assert.equal(ASSET_SPECS.sepolia.USDC.token, "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238");
   assert.equal(ASSET_SPECS.mainnet.USDT.pinnedContract, null);
   assert.equal(ASSET_SPECS.mainnet.USDC.pinnedContract, null);
-  assert.equal(ASSET_SPECS.sepolia.USDT.pinnedContract, "0x429D59e032043dAf10f60D35a9f100E9519f75c0");
-  assert.equal(ASSET_SPECS.sepolia.USDC.pinnedContract, "0x429D59e032043dAf10f60D35a9f100E9519f75c0");
+  assert.equal(ASSET_SPECS.sepolia.USDT.pinnedContract, "0xDD5e29c87DA2465e0Ecf7cc7805a6fBFBf608B33");
+  assert.equal(ASSET_SPECS.sepolia.USDC.pinnedContract, "0xDD5e29c87DA2465e0Ecf7cc7805a6fBFBf608B33");
   assert.equal(ASSET_SPECS.mainnet.USDT.maxBaseUnits, 2_500_000_000n);
   assert.equal(ASSET_SPECS.sepolia.USDT.maxBaseUnits, 25_000_000n);
 

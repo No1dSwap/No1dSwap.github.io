@@ -21,7 +21,7 @@ export const CHECKSUM_BYTES = 4;
 export const MAX_JSON_DEPTH = 8;
 
 export const ERC20_HTLC_CODE_HASH =
-  "0x65d500701bc70b5debdcf416e717145462120e62c6443ea13db47ed3a65a7804";
+  "0xb9237752a1eaca85e0d07a24d9861a63522b74aceb0211268123de1f840dd624";
 
 export const KEYS = Object.freeze([
   "kind",
@@ -70,7 +70,7 @@ export const NETWORK_SPECS = Object.freeze({
     label: "Sepolia Testnet",
     chainId: 11155111,
     pinnedContract: "0x48Ce4D6cf3c175737532017e82B9261b51F8E5eF",
-    pinnedErc20Contract: "0x429D59e032043dAf10f60D35a9f100E9519f75c0",
+    pinnedErc20Contract: "0xDD5e29c87DA2465e0Ecf7cc7805a6fBFBf608B33",
     allowedContractVersions: Object.freeze([1, 2]),
     maxNoidMicro: 20_000_000n,
     maxEthWei: 10_000_000_000_000_000n,
