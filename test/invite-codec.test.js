@@ -696,7 +696,7 @@ test("F-32: parseInvitationJson and buildInvitationJson reject zero bob_eth and 
 test("v: 2 ERC-20 (USDT + USDC) round-trip, canonicalCode invariance, normalized fields, and 6-decimal rates", () => {
   assert.equal(
     ERC20_HTLC_CODE_HASH,
-    "0x8826b200d28dae314d1f1c0b8c67550d382912699066f45b76ed7b3ce3f72c4f",
+    "0xdc7dd41470603b2ae7ca1c8cc56f63a4315ef31568ef1b5e2ea4382aacfa1b38",
   );
   assert.deepEqual(KEYS_V2, [
     "kind",

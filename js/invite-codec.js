@@ -21,7 +21,7 @@ export const CHECKSUM_BYTES = 4;
 export const MAX_JSON_DEPTH = 8;
 
 export const ERC20_HTLC_CODE_HASH =
-  "0x8826b200d28dae314d1f1c0b8c67550d382912699066f45b76ed7b3ce3f72c4f";
+  "0xdc7dd41470603b2ae7ca1c8cc56f63a4315ef31568ef1b5e2ea4382aacfa1b38";
 
 export const KEYS = Object.freeze([
   "kind",
