@@ -1080,3 +1080,31 @@ test("v0.3.0 ERC-20 launch copy: caps, Tether/Circle issuer risks, #contracts Ma
   assert.match(contractsSection, /js\/invite-codec\.js/);
   assert.match(contractsSection, /swap-cli\/src\/params\.rs/);
 });
+
+test("social preview metadata: self-hosted 1200x630 og-card.png, Open Graph & Twitter tags, and consistent data-release-version", () => {
+  const html = readFileSync(path.join(ROOT_DIR, "index.html"), "utf8");
+  const ogCardPath = path.join(ROOT_DIR, "assets", "og-card.png");
+  assert.equal(existsSync(ogCardPath), true, "assets/og-card.png must exist");
+
+  const png = readFileSync(ogCardPath);
+  assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", "og-card.png must be a valid PNG");
+  assert.equal(png.subarray(12, 16).toString("ascii"), "IHDR", "og-card.png must start with IHDR chunk");
+  assert.equal(png.readUInt32BE(16), 1200, "og-card.png width must be 1200px");
+  assert.equal(png.readUInt32BE(20), 630, "og-card.png height must be 630px");
+
+  assert.match(html, /<link rel="canonical" href="https:\/\/no1dswap\.github\.io\/">/);
+  assert.match(html, /<meta property="og:type" content="website">/);
+  assert.match(html, /<meta property="og:url" content="https:\/\/no1dswap\.github\.io\/">/);
+  assert.match(html, /<meta property="og:image" content="https:\/\/no1dswap\.github\.io\/assets\/og-card\.png">/);
+  assert.match(html, /<meta property="og:image:width" content="1200">/);
+  assert.match(html, /<meta property="og:image:height" content="630">/);
+  assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+  assert.match(html, /<meta name="twitter:site" content="@No1dSwap">/);
+  assert.match(html, /<meta name="twitter:image" content="https:\/\/no1dswap\.github\.io\/assets\/og-card\.png">/);
+
+  const releaseSpans = [...html.matchAll(/<span data-release-version>([^<]+)<\/span>/g)].map((m) => m[1]);
+  assert.ok(releaseSpans.length >= 6, "expected data-release-version spans in index.html");
+  for (const ver of releaseSpans) {
+    assert.equal(ver, "v0.3.1", `stale static data-release-version span: ${ver}`);
+  }
+});
