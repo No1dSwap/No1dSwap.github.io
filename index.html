@@ -64,7 +64,7 @@
         <h1 class="hero-title" id="hero-heading">Bridge-free NOID ↔ ETH, USDT &amp; USDC atomic swaps directly between two people.</h1>
 
         <p class="hero-sub">
-          A contract on Parano1d and an immutable contract on Ethereum hold the funds. Either both people get what they agreed on, or both get their own funds back after a deadline. No bridge, no wrapped token, no custodian, and no HTLC admin key. Release <span data-release-version>v0.2.1</span> settles <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span>; <strong>v0.3.0+</strong> adds <span class="c-noid">NOID</span> ↔ <span class="c-usdt">USDT</span> and <span class="c-noid">NOID</span> ↔ <span class="c-usdc">USDC</span> ERC-20 swaps (<code>HTLCPoseidonERC20</code> is deployed and pinned on Ethereum Mainnet; current signed download stays <span data-release-version>v0.2.1</span> until signed <code>v0.3.0</code> installers ship). Built for two people who have a reason to trust each other, and for small amounts.
+          A contract on Parano1d and an immutable contract on Ethereum hold the funds. Either both people get what they agreed on, or both get their own funds back after a deadline. No bridge, no wrapped token, no custodian, and no HTLC admin key. Release <span data-release-version>v0.3.0</span> settles <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span>, <span class="c-noid">NOID</span> ↔ <span class="c-usdt">USDT</span>, and <span class="c-noid">NOID</span> ↔ <span class="c-usdc">USDC</span> directly on Ethereum Mainnet (<code>HTLCPoseidonV2</code> &amp; <code>HTLCPoseidonERC20</code> pinned and Sourcify-verified). Built for two people who have a reason to trust each other, and for small amounts.
         </p>
 
         <div class="trust-callout" role="note" aria-label="Trust boundary">
@@ -75,7 +75,7 @@
         </div>
 
         <div class="hero-actions">
-          <a class="btn btn-primary btn-lg" data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.2.1" target="_blank" rel="noopener noreferrer">Download Desktop App</a>
+          <a class="btn btn-primary btn-lg" data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.3.0" target="_blank" rel="noopener noreferrer">Download Desktop App</a>
           <a class="btn btn-primary btn-lg" href="#post-an-offer">Post an offer</a>
           <a class="btn btn-secondary btn-lg" href="#bulletin-board">Open Bulletin Board &amp; Invite Tool</a>
         </div>
@@ -83,7 +83,7 @@
         <ul class="hero-facts" aria-label="Protocol facts at a glance">
           <li class="hero-fact">
             <span class="hero-fact-val"><span class="c-noid">20,000 NOID</span> / <span class="c-eth">1 ETH</span></span>
-            <span class="hero-fact-label">Mainnet cap · <span class="c-usdt">2,500 USDT</span> / <span class="c-usdc">2,500 USDC</span> (pinned on Mainnet · desktop v0.3.0+)</span>
+            <span class="hero-fact-label">Mainnet cap · <span class="c-usdt">2,500 USDT</span> / <span class="c-usdc">2,500 USDC</span> (live in v0.3.0)</span>
           </li>
           <li class="hero-fact">
             <span class="hero-fact-val">~50 min</span>
@@ -294,7 +294,7 @@
         <div class="section-head">
           <span class="section-eyebrow">Offers board · Done in the desktop app</span>
           <h2 class="section-title" id="post-heading">How to post an offer (Bob, the Ethereum side)</h2>
-          <p class="section-lead">This website cannot post for you: it never signs and holds no keys. You post from the desktop program <span data-release-version>v0.2.1</span> for <span class="c-eth">ETH</span> offers (or <strong>v0.3.0+</strong> for <span class="c-usdt">USDT</span> and <span class="c-usdc">USDC</span> offers), and your offer shows up in the list below.</p>
+          <p class="section-lead">This website cannot post for you: it never signs and holds no keys. You post from the desktop program <span data-release-version>v0.3.0</span> for <span class="c-eth">ETH</span>, <span class="c-usdt">USDT</span>, and <span class="c-usdc">USDC</span> offers, and your offer shows up in the list below.</p>
         </div>
         <ol class="post-steps">
           <li>Open No1d Swap and start a new swap as <strong>Bob</strong> (you have ETH—or USDT / USDC in <strong>v0.3.0+</strong>—and want NOID). Fill in the asset, amounts, and addresses so your invitation is made.</li>
@@ -318,7 +318,7 @@
           <h2 class="section-title" id="board-heading">Public Bulletin Board &amp; Invite Code Workbench</h2>
           <p class="board-post-link"><a class="btn btn-primary btn-sm" href="#post-an-offer">Post an offer</a></p>
           <p class="section-lead">
-            Browse same-origin Nostr offer snapshots from <code>./data/offers.json</code> (with Sepolia-only built-in samples for ETH, USDT, and USDC) and inspect or format public <code>no1dinv1:</code> invitation codes—v1 native ETH codes for No1d Swap <span data-release-version>v0.2.1</span> and v2 ERC-20 USDT / USDC codes for <strong>v0.3.0+</strong>. Everything displayed here is informational only—never deposit to any address shown on a web page. The desktop program reads every term from the code and both chains itself.
+            Browse same-origin Nostr offer snapshots from <code>./data/offers.json</code> (with Sepolia-only built-in samples for ETH, USDT, and USDC) and inspect or format public <code>no1dinv1:</code> invitation codes—v1 native ETH codes and v2 ERC-20 USDT / USDC codes for No1d Swap <span data-release-version>v0.3.0</span>. Everything displayed here is informational only—never deposit to any address shown on a web page. The desktop program reads every term from the code and both chains itself.
           </p>
         </div>
 
@@ -427,7 +427,7 @@
                 *Parano1d has no test network: the NOID is real money in every swap, including on Sepolia. Usual happy-path time is about <strong>50 minutes</strong> (most of it waiting for finality). Bob's post-reveal claim window is ≥ 75 min on mainnet (≥ 5 min on Sepolia).
               </p>
               <p class="form-hint">
-                †Mainnet <code>HTLCPoseidonERC20</code> is deployed and pinned on Ethereum Mainnet (up to <strong>2,500 USDT</strong> or <strong>2,500 USDC</strong> per swap); ERC-20 swaps require desktop <strong>v0.3.0+</strong> (current signed download stays <span data-release-version>v0.2.1</span> until signed <code>v0.3.0</code> installers ship).
+                †Mainnet <code>HTLCPoseidonERC20</code> is deployed and pinned on Ethereum Mainnet (up to <strong>2,500 USDT</strong> or <strong>2,500 USDC</strong> per swap in desktop <span data-release-version>v0.3.0</span>+).
               </p>
             </div>
           </div>
@@ -588,10 +588,10 @@
     <section class="section section-alt" id="download" aria-labelledby="download-heading">
       <div class="container">
         <div class="section-head">
-          <span class="section-eyebrow">Desktop program · <span data-release-version>v0.2.1</span></span>
+          <span class="section-eyebrow">Desktop program · <span data-release-version>v0.3.0</span></span>
           <h2 class="section-title" id="download-heading">Download &amp; verify before you open</h2>
           <p class="section-lead">
-            The release page and hosting account are not the proof; the offline Ed25519 signature on <code>release.json</code> is. If the signature or SHA-256 does not check out, do not install. Release <span data-release-version>v0.2.1</span> is the current signed release for <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span> swaps; <strong>v0.3.0</strong> adds <span class="c-noid">NOID</span> ↔ <span class="c-usdt">USDT</span> and <span class="c-noid">NOID</span> ↔ <span class="c-usdc">USDC</span> ERC-20 swaps alongside <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span> (download links stay on <span data-release-version>v0.2.1</span> until signed <code>v0.3.0</code> installers and <code>release.json.sig</code> are published).
+            The release page and hosting account are not the proof; the offline Ed25519 signature on <code>release.json</code> is. If the signature or SHA-256 does not check out, do not install. Release <span data-release-version>v0.3.0</span> is the current signed release for <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span>, <span class="c-noid">NOID</span> ↔ <span class="c-usdt">USDT</span>, and <span class="c-noid">NOID</span> ↔ <span class="c-usdc">USDC</span> swaps.
           </p>
         </div>
 
@@ -623,19 +623,19 @@
           <div class="download-body" role="tabpanel" id="panel-macos" aria-labelledby="tab-macos">
             <div class="download-cta-row">
               <div>
-                <h3>No1d Swap <span data-release-version>v0.2.1</span> for macOS (Apple Silicon)</h3>
+                <h3>No1d Swap <span data-release-version>v0.3.0</span> for macOS (Apple Silicon)</h3>
                 <p class="muted">
-                  Disk image: <code data-installer-mac>No1d-Swap-0.2.1-mac-arm64.dmg</code> · Also download <code>release.json</code> and <code>release.json.sig</code> from the same release and check the filename inside <code>release.json</code>.
+                  Disk image: <code data-installer-mac>No1d-Swap-0.3.0-mac-arm64.dmg</code> · Also download <code>release.json</code> and <code>release.json.sig</code> from the same release and check the filename inside <code>release.json</code>.
                 </p>
               </div>
               <a
                 class="btn btn-primary"
                 data-release-link
                 data-release-cta
-                href="https://github.com/00Para/noid-swap/releases/tag/v0.2.1"
+                href="https://github.com/00Para/noid-swap/releases/tag/v0.3.0"
                 target="_blank"
                 rel="noopener noreferrer"
-              >Open the v0.2.1 release</a>
+              >Open the v0.3.0 release</a>
             </div>
 
             <div class="pubkey-box">
@@ -681,16 +681,16 @@
                       type="button"
                       class="btn btn-copy"
                       data-copy-cmd="macSha256"
-                      data-copy-text="shasum -a 256 No1d-Swap-0.2.1-mac-arm64.dmg"
+                      data-copy-text="shasum -a 256 No1d-Swap-0.3.0-mac-arm64.dmg"
                       data-copy-label="macOS SHA-256 command"
                     >Copy</button>
                   </div>
-                  <pre><code data-cmd-text="macSha256">shasum -a 256 No1d-Swap-0.2.1-mac-arm64.dmg</code></pre>
+                  <pre><code data-cmd-text="macSha256">shasum -a 256 No1d-Swap-0.3.0-mac-arm64.dmg</code></pre>
                 </div>
               </li>
 
               <li class="verify-step">
-                <span class="verify-step-title">Step 3 (optional) — Second check via GitHub build provenance</span>
+                <span class="verify-step-title">Step 3 (optional, hosted CI builds only) — Second check via GitHub build provenance</span>
                 <div class="code-block">
                   <div class="code-block-head">
                     <span>macOS Terminal · GitHub CLI</span>
@@ -698,11 +698,11 @@
                       type="button"
                       class="btn btn-copy"
                       data-copy-cmd="macAttestation"
-                      data-copy-text="gh attestation verify No1d-Swap-0.2.1-mac-arm64.dmg --repo 00Para/noid-swap"
+                      data-copy-text="gh attestation verify No1d-Swap-0.3.0-mac-arm64.dmg --repo 00Para/noid-swap"
                       data-copy-label="macOS attestation command"
                     >Copy</button>
                   </div>
-                  <pre><code data-cmd-text="macAttestation">gh attestation verify No1d-Swap-0.2.1-mac-arm64.dmg --repo 00Para/noid-swap</code></pre>
+                  <pre><code data-cmd-text="macAttestation">gh attestation verify No1d-Swap-0.3.0-mac-arm64.dmg --repo 00Para/noid-swap</code></pre>
                 </div>
               </li>
             </ol>
@@ -710,7 +710,7 @@
             <div class="callout callout-due" role="note">
               <span class="callout-title">Unsigned macOS installer note</span>
               <p class="callout-body">
-                The disk image is not notarized or code-signed for Apple because this project has no legal name to put on a certificate. macOS will refuse to open it at first: open <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>—only after Steps 1 and 2 pass. On first launch, write down the <strong>paper recovery code</strong> before depositing anything.
+                The disk image is not notarized or code-signed for Apple because this project has no legal name to put on a certificate. macOS will refuse to open it at first: open <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>—only after Steps 1 and 2 pass. For <code>v0.3.0</code>, the macOS disk image was packaged from the hosted CI <code>swap-cli</code> binary and contract artifacts (verify with Steps 1 and 2; Windows x64 also carries GitHub build provenance). On first launch, write down the <strong>paper recovery code</strong> before depositing anything.
               </p>
             </div>
           </div>
@@ -719,19 +719,19 @@
           <div class="download-body" role="tabpanel" id="panel-windows" aria-labelledby="tab-windows" hidden>
             <div class="download-cta-row">
               <div>
-                <h3>No1d Swap <span data-release-version>v0.2.1</span> for Windows (x64)</h3>
+                <h3>No1d Swap <span data-release-version>v0.3.0</span> for Windows (x64)</h3>
                 <p class="muted">
-                  Installer: <code data-installer-win>No1d-Swap-0.2.1-win-x64.exe</code> · Also download <code>release.json</code> and <code>release.json.sig</code> from the same release and check the filename inside <code>release.json</code>.
+                  Installer: <code data-installer-win>No1d-Swap-0.3.0-win-x64.exe</code> · Also download <code>release.json</code> and <code>release.json.sig</code> from the same release and check the filename inside <code>release.json</code>.
                 </p>
               </div>
               <a
                 class="btn btn-primary"
                 data-release-link
                 data-release-cta
-                href="https://github.com/00Para/noid-swap/releases/tag/v0.2.1"
+                href="https://github.com/00Para/noid-swap/releases/tag/v0.3.0"
                 target="_blank"
                 rel="noopener noreferrer"
-              >Open the v0.2.1 release</a>
+              >Open the v0.3.0 release</a>
             </div>
 
             <div class="pubkey-box">
@@ -777,11 +777,11 @@
                       type="button"
                       class="btn btn-copy"
                       data-copy-cmd="winSha256"
-                      data-copy-text="Get-FileHash No1d-Swap-0.2.1-win-x64.exe"
+                      data-copy-text="Get-FileHash No1d-Swap-0.3.0-win-x64.exe"
                       data-copy-label="Windows SHA-256 command"
                     >Copy</button>
                   </div>
-                  <pre><code data-cmd-text="winSha256">Get-FileHash No1d-Swap-0.2.1-win-x64.exe</code></pre>
+                  <pre><code data-cmd-text="winSha256">Get-FileHash No1d-Swap-0.3.0-win-x64.exe</code></pre>
                 </div>
               </li>
 
@@ -794,11 +794,11 @@
                       type="button"
                       class="btn btn-copy"
                       data-copy-cmd="winAttestation"
-                      data-copy-text="gh attestation verify No1d-Swap-0.2.1-win-x64.exe --repo 00Para/noid-swap"
+                      data-copy-text="gh attestation verify No1d-Swap-0.3.0-win-x64.exe --repo 00Para/noid-swap"
                       data-copy-label="Windows attestation command"
                     >Copy</button>
                   </div>
-                  <pre><code data-cmd-text="winAttestation">gh attestation verify No1d-Swap-0.2.1-win-x64.exe --repo 00Para/noid-swap</code></pre>
+                  <pre><code data-cmd-text="winAttestation">gh attestation verify No1d-Swap-0.3.0-win-x64.exe --repo 00Para/noid-swap</code></pre>
                 </div>
               </li>
             </ol>
@@ -828,7 +828,7 @@
       </div>
 
       <nav class="footer-links" aria-label="Repository links">
-        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.2.1" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.3.0" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
         <a href="https://github.com/00Para/noid-swap/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>
         <a href="https://github.com/00Para/noid-swap" target="_blank" rel="noopener noreferrer">Source Repository</a>
       </nav>
