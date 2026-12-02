@@ -37,18 +37,18 @@
   color-scheme: dark;
 
   /* Surfaces */
-  --bg:           #050908;
-  --bg-elevated:  #080f0d;
-  --panel:        #0c1614;
-  --raise:        #132120;
-  --raise-hover:  #1a2b29;
-  --backdrop:     rgba(2, 5, 4, 0.78);
+  --bg:           #070d0b;
+  --bg-elevated:  #0b1412;
+  --panel:        #101d1a;
+  --raise:        #172925;
+  --raise-hover:  #1f3530;
+  --backdrop:     rgba(3, 7, 6, 0.80);
 
   /* Hairlines & Control Edges
    * --rule / --rule-2 divide layout regions; --edge passes 3:1 against dark surfaces. */
-  --rule:         #1c2927;
-  --rule-2:       #31433e;
-  --edge:         #62776f;
+  --rule:         #223632;
+  --rule-2:       #334d47;
+  --edge:         #6b857c;
 
   /* Ink */
   --text:         #e6edea;
@@ -131,15 +131,19 @@
   --r-pill:       999px;
 
   /* Elevation */
-  --shadow-panel: 0 2px 10px rgba(0, 0, 0, 0.28);
-  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.65);
+  --panel-sheen:        rgba(230, 237, 234, 0.055);
+  --shadow-panel:       0 4px 16px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(230, 237, 234, 0.045);
+  --shadow-panel-hover: 0 12px 30px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(230, 237, 234, 0.08);
+  --shadow-stage:       0 18px 50px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(230, 237, 234, 0.08);
+  --shadow-modal:       0 24px 64px rgba(0, 0, 0, 0.68);
 
   /* Focus */
   --focus-ring:   0 0 0 2px var(--bg), 0 0 0 4px var(--text);
 
   /* Motion */
-  --t-fast:       120ms;
-  --t-med:        200ms;
+  --t-fast:       130ms;
+  --t-med:        220ms;
+  --t-slow:       420ms;
   --ease:         cubic-bezier(0.2, 0.7, 0.3, 1);
 
   /* Layout */
@@ -158,5 +162,6 @@
   :root {
     --t-fast: 0ms;
     --t-med:  0ms;
+    --t-slow: 0ms;
   }
 }

@@ -55,45 +55,186 @@
   <main id="main-content" tabindex="-1">
     <!-- Hero -->
     <section class="hero" id="top" aria-labelledby="hero-heading">
-      <div class="container hero-inner">
-        <div class="hero-pill">
-          <span class="hero-pill-dot" aria-hidden="true"></span>
-          <span>Zero keys on this site · No wallet connection · Pure static site</span>
-        </div>
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="hero-pill">
+            <span class="hero-pill-dot" aria-hidden="true"></span>
+            <span>Zero keys on this site · No wallet connection · Pure static site</span>
+          </div>
 
-        <h1 class="hero-title" id="hero-heading">Bridge-free NOID ↔ ETH, USDT &amp; USDC atomic swaps directly between two people.</h1>
+          <h1 class="hero-title" id="hero-heading">Bridge-free <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span>, <span class="c-usdt">USDT</span> &amp; <span class="c-usdc">USDC</span> atomic swaps directly between two people.</h1>
 
-        <p class="hero-sub">
-          A contract on Parano1d and an immutable contract on Ethereum hold the funds. Either both people get what they agreed on, or both get their own funds back after a deadline. No bridge, no wrapped token, no custodian, and no HTLC admin key. Release <span data-release-version>v0.3.0</span> settles <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span>, <span class="c-noid">NOID</span> ↔ <span class="c-usdt">USDT</span>, and <span class="c-noid">NOID</span> ↔ <span class="c-usdc">USDC</span> directly on Ethereum Mainnet (<code>HTLCPoseidonV2</code> &amp; <code>HTLCPoseidonERC20</code> pinned and Sourcify-verified). Built for two people who have a reason to trust each other, and for small amounts.
-        </p>
-
-        <div class="trust-callout" role="note" aria-label="Trust boundary">
-          <span class="trust-callout-label">Trust boundary</span>
-          <p>
-            The website is just a bulletin board—it never touches keys, never signs anything, and can disappear mid-swap without affecting your funds. The desktop app handles the swap.
+          <p class="hero-sub">
+            A contract on Parano1d and an immutable contract on Ethereum hold the funds. Either both people get what they agreed on, or both get their own funds back after a deadline. No bridge, no wrapped token, no custodian, and no HTLC admin key. Release <span data-release-version>v0.3.0</span> settles <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span>, <span class="c-noid">NOID</span> ↔ <span class="c-usdt">USDT</span>, and <span class="c-noid">NOID</span> ↔ <span class="c-usdc">USDC</span> directly on Ethereum Mainnet (<code>HTLCPoseidonV2</code> &amp; <code>HTLCPoseidonERC20</code> pinned and Sourcify-verified). Built for two people who have a reason to trust each other, and for small amounts.
           </p>
+
+          <div class="trust-callout" role="note" aria-label="Trust boundary">
+            <span class="trust-callout-label">Trust boundary</span>
+            <p>
+              The website is just a bulletin board—it never touches keys, never signs anything, and can disappear mid-swap without affecting your funds. The desktop app handles the swap.
+            </p>
+          </div>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-hero-primary btn-lg" data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.3.0" target="_blank" rel="noopener noreferrer">Download Desktop App</a>
+            <a class="btn btn-secondary btn-lg" href="#post-an-offer">Post an offer</a>
+            <a class="btn btn-ghost btn-lg" href="#bulletin-board">Open Bulletin Board &amp; Invite Tool</a>
+          </div>
+
+          <ul class="hero-facts" aria-label="Protocol facts at a glance">
+            <li class="hero-fact">
+              <span class="hero-fact-val"><span class="c-noid">20,000 NOID</span> / <span class="c-eth">1 ETH</span></span>
+              <span class="hero-fact-label">Mainnet cap · <span class="c-usdt">2,500 USDT</span> / <span class="c-usdc">2,500 USDC</span> (live in v0.3.0)</span>
+            </li>
+            <li class="hero-fact">
+              <span class="hero-fact-val">~50 min</span>
+              <span class="hero-fact-label">Typical settlement time</span>
+            </li>
+            <li class="hero-fact">
+              <span class="hero-fact-val">0% · immutable</span>
+              <span class="hero-fact-label">HTLC fee &amp; admin keys (Tether/Circle retain token controls)</span>
+            </li>
+          </ul>
         </div>
 
-        <div class="hero-actions">
-          <a class="btn btn-primary btn-lg" data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.3.0" target="_blank" rel="noopener noreferrer">Download Desktop App</a>
-          <a class="btn btn-primary btn-lg" href="#post-an-offer">Post an offer</a>
-          <a class="btn btn-secondary btn-lg" href="#bulletin-board">Open Bulletin Board &amp; Invite Tool</a>
-        </div>
+        <aside class="swap-stage" id="hero-swap-stage" aria-label="Animated HTLC atomic swap protocol diagram">
+          <div class="stage-head">
+            <div class="stage-head-id">
+              <span class="stage-live-dot" aria-hidden="true"></span>
+              <span class="stage-title">HTLC · POSEIDON2B · MAINNET</span>
+            </div>
+            <span class="stage-mode">1-to-1 L1</span>
+          </div>
 
-        <ul class="hero-facts" aria-label="Protocol facts at a glance">
-          <li class="hero-fact">
-            <span class="hero-fact-val"><span class="c-noid">20,000 NOID</span> / <span class="c-eth">1 ETH</span></span>
-            <span class="hero-fact-label">Mainnet cap · <span class="c-usdt">2,500 USDT</span> / <span class="c-usdc">2,500 USDC</span> (live in v0.3.0)</span>
-          </li>
-          <li class="hero-fact">
-            <span class="hero-fact-val">~50 min</span>
-            <span class="hero-fact-label">Typical settlement time</span>
-          </li>
-          <li class="hero-fact">
-            <span class="hero-fact-val">0% · immutable</span>
-            <span class="hero-fact-label">HTLC fee &amp; admin keys (Tether/Circle retain token controls)</span>
-          </li>
-        </ul>
+          <div class="stage-canvas">
+            <div class="stage-node stage-node-noid">
+              <div class="stage-node-top">
+                <span class="stage-chain-label">
+                  <span class="stage-dot stage-dot-noid" aria-hidden="true"></span>
+                  Parano1d L1
+                </span>
+                <span class="stage-coin stage-coin-noid">NOID</span>
+              </div>
+              <div class="stage-node-meta">
+                <span class="stage-role">Lock first · 1-instr Pruv</span>
+                <span class="stage-cap c-noid">Cap: 20,000 NOID</span>
+              </div>
+              <div class="stage-node-sub">Refund ~6 h 45 m · ZK claim (secret stays private)</div>
+            </div>
+
+            <div class="stage-conduit">
+              <svg
+                class="stage-svg"
+                viewBox="0 0 360 132"
+                role="img"
+                aria-label="Atomic swap data flow between Parano1d L1 and Ethereum L1 through the Poseidon2b hashlock center emblem"
+              >
+                <defs>
+                  <linearGradient id="stage-rail-noid" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#9fe870" stop-opacity="0.9"></stop>
+                    <stop offset="100%" stop-color="#3ee6b8" stop-opacity="0.35"></stop>
+                  </linearGradient>
+                  <linearGradient id="stage-rail-eth" x1="0" y1="1" x2="0" y2="0">
+                    <stop offset="0%" stop-color="#93a8ff" stop-opacity="0.9"></stop>
+                    <stop offset="50%" stop-color="#52d1c6" stop-opacity="0.75"></stop>
+                    <stop offset="100%" stop-color="#3ee6b8" stop-opacity="0.35"></stop>
+                  </linearGradient>
+                  <filter id="stage-glow" x="-40%" y="-40%" width="180%" height="180%">
+                    <feGaussianBlur stdDeviation="2.5" result="blur"></feGaussianBlur>
+                    <feMerge>
+                      <feMergeNode in="blur"></feMergeNode>
+                      <feMergeNode in="SourceGraphic"></feMergeNode>
+                    </feMerge>
+                  </filter>
+                </defs>
+
+                <!-- Left flow rail: Parano1d lock -> center -> Ethereum verify -->
+                <path class="stage-rail-base" d="M 122 8 C 122 44, 144 50, 144 66 C 144 82, 122 88, 122 124"></path>
+                <path class="stage-rail-flow stage-rail-down" d="M 122 8 C 122 44, 144 50, 144 66 C 144 82, 122 88, 122 124"></path>
+
+                <!-- Right flow rail: Ethereum lock & secret reveal -> center -> Parano1d claim -->
+                <path class="stage-rail-base" d="M 238 124 C 238 88, 216 82, 216 66 C 216 50, 238 44, 238 8"></path>
+                <path class="stage-rail-flow stage-rail-up" d="M 238 124 C 238 88, 216 82, 216 66 C 216 50, 238 44, 238 8"></path>
+
+                <!-- Terminal connector pins -->
+                <circle class="stage-pin stage-pin-noid" cx="122" cy="8" r="3.5"></circle>
+                <circle class="stage-pin stage-pin-eth" cx="122" cy="124" r="3.5"></circle>
+                <circle class="stage-pin stage-pin-usdt" cx="238" cy="124" r="3.5"></circle>
+                <circle class="stage-pin stage-pin-safe" cx="238" cy="8" r="3.5"></circle>
+
+                <!-- Animated glowing packets on the rails -->
+                <circle class="stage-packet stage-packet-noid" cx="122" cy="8" r="4" filter="url(#stage-glow)"></circle>
+                <circle class="stage-packet stage-packet-eth" cx="238" cy="124" r="4" filter="url(#stage-glow)"></circle>
+
+                <!-- Center orbital rings -->
+                <g class="stage-center" transform="translate(180 66)">
+                  <circle class="stage-halo" r="46"></circle>
+                  <circle class="stage-ring-dash" r="40"></circle>
+                  <circle class="stage-ring-inner" r="32"></circle>
+                  <circle class="stage-emblem-bg" r="25"></circle>
+
+                  <!-- No1d Swap Emblem (exact brand geometry) -->
+                  <g transform="translate(-22 -22) scale(0.22)">
+                    <path class="stage-emblem-noid" d="M104.19 40.15 A60 60 0 1 1 40.91 89.58"></path>
+                    <path class="stage-emblem-eth" d="M128.25 84.98 A32 32 0 0 1 83.04 127.14"></path>
+                    <rect class="stage-emblem-secret" x="90" y="90" width="20" height="20" rx="2.5" transform="rotate(45 100 100)"></rect>
+                  </g>
+                </g>
+
+                <!-- Flanking protocol annotations -->
+                <text class="stage-svg-tag" x="16" y="59">H = Addr(s)</text>
+                <text class="stage-svg-sub" x="16" y="75">Poseidon2b lock</text>
+
+                <text class="stage-svg-tag stage-svg-right" x="344" y="59">Reveal s</text>
+                <text class="stage-svg-sub stage-svg-right" x="344" y="75">Atomic claim</text>
+              </svg>
+            </div>
+
+            <div class="stage-node stage-node-eth">
+              <div class="stage-node-top">
+                <span class="stage-chain-label">
+                  <span class="stage-dot stage-dot-eth" aria-hidden="true"></span>
+                  Ethereum L1
+                </span>
+                <div class="stage-asset-pills" role="group" aria-label="Preview Ethereum settlement asset">
+                  <button type="button" class="stage-pill stage-pill-usdt" data-stage-asset="usdt" aria-pressed="false">USDT</button>
+                  <button type="button" class="stage-pill stage-pill-usdc" data-stage-asset="usdc" aria-pressed="false">USDC</button>
+                  <button type="button" class="stage-pill stage-pill-eth" data-stage-asset="eth" aria-pressed="false">ETH</button>
+                </div>
+              </div>
+              <div class="stage-node-meta">
+                <span class="stage-role">Lock second · Reveal s</span>
+                <span class="stage-cap" id="stage-eth-cap"><span class="c-usdt">2,500 USDT/C</span> · <span class="c-eth">1 ETH</span></span>
+              </div>
+              <div class="stage-node-sub" id="stage-eth-sub">HTLCPoseidonV2 &amp; HTLCPoseidonERC20 · Refund ~2 h 20 m</div>
+            </div>
+
+            <ol class="stage-steps" aria-label="Four atomic swap settlement stages">
+              <li class="stage-step stage-step-1">
+                <span class="stage-step-num">1</span>
+                <span class="stage-step-text">NOID locks first</span>
+              </li>
+              <li class="stage-step stage-step-2">
+                <span class="stage-step-num">2</span>
+                <span class="stage-step-text">ETH/ERC-20 locks</span>
+              </li>
+              <li class="stage-step stage-step-3">
+                <span class="stage-step-num">3</span>
+                <span class="stage-step-text">Secret s revealed</span>
+              </li>
+              <li class="stage-step stage-step-4">
+                <span class="stage-step-num">4</span>
+                <span class="stage-step-text">Both settle atomically</span>
+              </li>
+            </ol>
+          </div>
+
+          <ul class="stage-invariants" aria-label="Protocol invariants">
+            <li class="stage-inv">0% HTLC fee</li>
+            <li class="stage-inv">No admin key</li>
+            <li class="stage-inv">Sourcify exact_match</li>
+          </ul>
+        </aside>
       </div>
     </section>
 
@@ -124,7 +265,7 @@
     <!-- Why Desktop -->
     <section class="section section-alt" id="why-desktop" aria-labelledby="why-desktop-heading">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head reveal">
           <span class="section-eyebrow">Architecture</span>
           <h2 class="section-title" id="why-desktop-heading">Why a desktop program, not a web app</h2>
           <p class="section-lead">
@@ -133,7 +274,7 @@
         </div>
 
         <ol class="feature-grid">
-          <li class="feature-card">
+          <li class="feature-card reveal">
             <span class="feature-num">01</span>
             <h3 class="feature-title">No silent code changes on refresh</h3>
             <p class="feature-body">
@@ -141,7 +282,7 @@
             </p>
           </li>
 
-          <li class="feature-card">
+          <li class="feature-card reveal reveal-d1">
             <span class="feature-num">02</span>
             <h3 class="feature-title">Keys stay sealed in your OS keystore</h3>
             <p class="feature-body">
@@ -149,7 +290,7 @@
             </p>
           </li>
 
-          <li class="feature-card">
+          <li class="feature-card reveal reveal-d2">
             <span class="feature-num">03</span>
             <h3 class="feature-title">Reliable multi-hour timelock watching</h3>
             <p class="feature-body">
@@ -157,7 +298,7 @@
             </p>
           </li>
 
-          <li class="feature-card">
+          <li class="feature-card reveal">
             <span class="feature-num">04</span>
             <h3 class="feature-title">Direct localhost node access &amp; native Rust ZK proving</h3>
             <p class="feature-body">
@@ -165,7 +306,7 @@
             </p>
           </li>
 
-          <li class="feature-card">
+          <li class="feature-card reveal reveal-d1">
             <span class="feature-num">05</span>
             <h3 class="feature-title">No central server to censor or take offline</h3>
             <p class="feature-body">
@@ -179,7 +320,7 @@
     <!-- How a Swap Works -->
     <section class="section" id="how-it-works" aria-labelledby="how-heading">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head reveal">
           <span class="section-eyebrow">Protocol</span>
           <h2 class="section-title" id="how-heading">How a swap works</h2>
           <p class="section-lead">
@@ -187,7 +328,7 @@
           </p>
         </div>
 
-        <figure class="diagram-frame">
+        <figure class="diagram-frame reveal">
           <img
             class="diagram-img"
             src="./assets/protocol-diagram.svg"
@@ -240,7 +381,7 @@
               <span class="badge" id="timeline-detail-actor">Bob · Desktop app</span>
             </div>
             <p class="timeline-detail-body" id="timeline-detail-body">
-              Bob saves an invitation file or copies a one-line <code>no1dinv1:</code> code containing only public fields: network, amounts, pinned contract, and Bob's NOID and ETH addresses. No secret ever appears in an invitation. Alice opens or pastes it into her desktop app to pre-fill her form, and checks every value locally.
+              Bob saves an invitation file or copies a one-line <code>no1dinv1:</code> code containing only public fields: network, asset (ETH, USDT, or USDC), amounts, pinned contract, and Bob's NOID and Ethereum addresses. No secret ever appears in an invitation. Alice opens or pastes it into her desktop app to pre-fill her form, and checks every value locally.
             </p>
             <div class="timeline-detail-meta" id="timeline-detail-meta">
               <span class="chip chip-safe" id="timeline-detail-meta-1">Public fields only — zero secrets</span>
@@ -254,7 +395,7 @@
           </div>
         </div>
 
-        <div class="explainer-box" aria-labelledby="explainer-heading">
+        <div class="explainer-box reveal" aria-labelledby="explainer-heading">
           <div>
             <span class="section-eyebrow">In plain words</span>
             <h3 id="explainer-heading">Why Parano1d makes the hashlock free—and why NOID always locks first</h3>
@@ -352,7 +493,7 @@
     <!-- Limits, Risks & Track Record -->
     <section class="section" id="limits" aria-labelledby="limits-heading">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head reveal">
           <span class="section-eyebrow">Read before swapping</span>
           <h2 class="section-title" id="limits-heading">Limits, risks &amp; track record</h2>
           <p class="section-lead">
@@ -360,7 +501,7 @@
           </p>
         </div>
 
-        <div class="limits-card">
+        <div class="limits-card reveal">
           <div class="limits-grid">
             <div class="limits-group">
               <h3>Three ways to lose coins</h3>
@@ -557,7 +698,7 @@
         </div>
 
         <div class="track-grid" role="region" aria-label="Live-run track record">
-          <article class="track-card">
+          <article class="track-card reveal">
             <span class="badge badge-mainnet">Mainnet · Run 8</span>
             <h3>1 settled, 0 refunded (terminal tools)</h3>
             <p>
@@ -565,7 +706,7 @@
             </p>
           </article>
 
-          <article class="track-card">
+          <article class="track-card reveal reveal-d1">
             <span class="badge">Hostile campaign · L1–L6</span>
             <h3>Runs 15–20 against misbehavior</h3>
             <p>
@@ -573,7 +714,7 @@
             </p>
           </article>
 
-          <article class="track-card">
+          <article class="track-card reveal reveal-d2">
             <span class="badge badge-sepolia">Desktop · Rehearsals 4.10–4.12</span>
             <h3>Two-machine autopilot on Sepolia</h3>
             <p>
@@ -587,7 +728,7 @@
     <!-- Download & Verify -->
     <section class="section section-alt" id="download" aria-labelledby="download-heading">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head reveal">
           <span class="section-eyebrow">Desktop program · <span data-release-version>v0.3.0</span></span>
           <h2 class="section-title" id="download-heading">Download &amp; verify before you open</h2>
           <p class="section-lead">
@@ -595,7 +736,7 @@
           </p>
         </div>
 
-        <div class="download-panel" id="download-tabs">
+        <div class="download-panel reveal" id="download-tabs">
           <div class="tablist" role="tablist" aria-label="Operating system downloads">
             <button
               type="button"
