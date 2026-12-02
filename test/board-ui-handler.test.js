@@ -73,7 +73,7 @@ test("F-21 & L-LOW-10: no visible no1d-invite advertising, stale miner gates, or
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.doesNotMatch(html, /about hourly/i);
   assert.match(html, /every 10 minutes/i);
-  const releaseTagMatches = html.match(/releases\/tag\/v0\.3\.0/g) || [];
+  const releaseTagMatches = html.match(/releases\/tag\/v0\.3\.1/g) || [];
   const wiredLinks = html.match(/data-release-link/g) || [];
   assert.ok(releaseTagMatches.length >= 4);
   assert.equal(wiredLinks.length, releaseTagMatches.length);
@@ -984,12 +984,12 @@ test("L-14, L-15, L-16, L-18 & M-11 CSS/HTML/README static audit fixes", () => {
   assert.doesNotMatch(src, /const firstSepolia = DEMO_OFFERS\[0\] \|\| null;/);
   assert.match(src, /const firstSepolia =\s*DEMO_OFFERS\.find\(/);
 
-  // L-16: zero double-space or stray-space typos around v0.3.0 in index.html
+  // L-16: zero double-space or stray-space typos around v0.3.1 in index.html
   const html = readFileSync(path.join(ROOT_DIR, "index.html"), "utf8");
-  assert.doesNotMatch(html, /v0\.3\.0<\/span>\s+\./);
-  assert.doesNotMatch(html, /v0\.3\.0<\/span> {2,}for /);
-  // Live signed v0.3.0 release links active
-  assert.match(html, /releases\/tag\/v0\.3\.0/);
+  assert.doesNotMatch(html, /v0\.3\.1<\/span>\s+\./);
+  assert.doesNotMatch(html, /v0\.3\.1<\/span> {2,}for /);
+  // Live signed v0.3.1 release links active
+  assert.match(html, /releases\/tag\/v0\.3\.1/);
 
   // L-18: assets/fonts/README.md matches Inter-OFL.txt copyright verbatim
   const fontsReadme = readFileSync(path.join(ROOT_DIR, "assets", "fonts", "README.md"), "utf8");
@@ -1007,12 +1007,13 @@ test("v0.3.0 ERC-20 launch copy: caps, Tether/Circle issuer risks, #contracts Ma
   assert.doesNotMatch(html, /5e9011/i, "index.html must contain zero Sepolia 5E9011 placeholder strings");
   assert.doesNotMatch(html, /Not yet deployed — fail-closed/i, "index.html must not claim Mainnet HTLCPoseidonERC20 is undeployed");
   assert.doesNotMatch(html, /fail-closed until deployed/i, "index.html hero must not claim Mainnet ERC-20 is undeployed");
-  assert.doesNotMatch(html, /releases\/tag\/v0\.2\.1/, "download links must point to signed v0.3.0 release");
-  assert.match(html, /releases\/tag\/v0\.3\.0/);
+  assert.doesNotMatch(html, /releases\/tag\/v0\.2\.1/, "download links must point to signed v0.3.1 release");
+  assert.doesNotMatch(html, /releases\/tag\/v0\.3\.0/, "download links must point to signed v0.3.1 release");
+  assert.match(html, /releases\/tag\/v0\.3\.1/);
 
   // USDT listed before USDC in title, hero, caps, stablecoin risks, contracts, and download copy
   assert.match(html, /NOID ↔ ETH, USDT &amp; USDC/);
-  assert.match(html, /v0\.3\.0.*NOID.*USDT.*NOID.*USDC/s);
+  assert.match(html, /v0\.3\.1.*NOID.*USDT.*NOID.*USDC/s);
 
   // Per-swap caps: Mainnet (20,000 NOID / 1 ETH / 2,500 USDT / 2,500 USDC) & Sepolia (20 NOID / 0.01 ETH / 25 USDT / 25 USDC)
   assert.match(html, /20,000 NOID/);
