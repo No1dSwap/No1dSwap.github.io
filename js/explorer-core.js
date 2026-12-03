@@ -437,6 +437,17 @@ export function checkCodeHash(codeHex, expectedHash) {
 
 export const RPC_TIMEOUT_MS = 12_000;
 export const RPC_MAX_BYTES = 1_048_576;
+export const RPC_MESSAGE_MAX_CHARS = 160;
+
+/**
+ * Free text from an RPC node is untrusted (a node the visitor typed in can write anything). Before any of it is shown, keep printable
+ * ASCII only (no control, line-break, bidi or zero-width character, no double quote so it cannot close the quotes around it), collapse runs of spaces, cap the length. Never empty.
+ */
+export function sanitizeRpcMessage(value, maxChars = RPC_MESSAGE_MAX_CHARS) {
+  if (typeof value !== "string") return "error";
+  const cleaned = value.replace(/[^\x20-\x7e]+/g, " ").replace(/"/g, "'").replace(/ {2,}/g, " ").trim().slice(0, maxChars).trim();
+  return cleaned === "" ? "error" : cleaned;
+}
 
 async function readTextCapped(response, maxBytes) {
   const declared = Number(response.headers?.get?.("content-length"));
@@ -517,8 +528,8 @@ export function createRpcClient({ url, fetchImpl, timeoutMs = RPC_TIMEOUT_MS }) 
         throw new ExplorerError("bad-response", `${host} returned an unexpected JSON-RPC response.`);
       }
       if (body.error !== undefined && body.error !== null) {
-        const msg = typeof body.error?.message === "string" ? body.error.message.slice(0, 160) : "error";
-        throw new ExplorerError("rpc-error", `${host} returned an error: ${msg}`, { rpcError: body.error });
+        const msg = sanitizeRpcMessage(body.error?.message);
+        throw new ExplorerError("rpc-error", `${host} returned an error: "${msg}"`, { rpcError: body.error });
       }
       if (!Object.hasOwn(body, "result")) {
         throw new ExplorerError("bad-response", `${host} returned no result.`);

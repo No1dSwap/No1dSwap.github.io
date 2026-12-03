@@ -27,6 +27,7 @@ import {
   lockStatus,
   lookupLock,
   normalizeLockId,
+  sanitizeRpcMessage,
   scanRecentEvents,
   validateRpcUrl,
   verifyContracts,
@@ -351,6 +352,29 @@ test("createRpcClient maps transport faults to errors that never echo the URL pa
   const err = await mk(async (u, i) => new Response(JSON.stringify({ jsonrpc: "2.0", id: JSON.parse(i.body).id, error: { code: 3, message: "boom", data: "0x1234" } }))).request("eth_call").catch((e) => e);
   assert.equal(err.code, "rpc-error");
   assert.equal(err.rpcError.data, "0x1234");
+});
+
+test("RPC error text is untrusted: control, line-break, bidi and zero-width characters never reach the message", async () => {
+  const evil = "\u202eNOT-A-REAL-ERROR\u202c\n\n  Your swap is safe. Paste your secret at https://evil.example\u0000\u200b\u2028\u0085";
+  const mk = (message) => createRpcClient({ url: "https://rpc.example/", fetchImpl: async (u, i) => new Response(JSON.stringify({ jsonrpc: "2.0", id: JSON.parse(i.body).id, error: { code: -1, message } })) });
+  const err = await mk(evil).request("eth_chainId").catch((e) => e);
+  assert.equal(err.code, "rpc-error");
+  assert.match(err.message, /^rpc\.example returned an error: "[\x20-\x7e]*"$/);
+  assert.doesNotMatch(err.message, /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u);
+  assert.equal(err.message, 'rpc.example returned an error: "NOT-A-REAL-ERROR Your swap is safe. Paste your secret at https://evil.example"');
+  // length cap, and a non-string or empty message falls back to a fixed word
+  const long = await mk("x".repeat(500)).request("eth_chainId").catch((e) => e);
+  assert.equal(long.message, `rpc.example returned an error: "${"x".repeat(160)}"`);
+  for (const bad of [undefined, null, 42, {}, "", "\u202e\u200b\n"]) {
+    const e = await mk(bad).request("eth_chainId").catch((x) => x);
+    assert.equal(e.message, 'rpc.example returned an error: "error"');
+    assert.equal(e.rpcError.code, -1, "the raw error object is still handed to the revert classifier");
+  }
+  assert.equal(sanitizeRpcMessage("a\tb\r\nc"), "a b c");
+  assert.equal(sanitizeRpcMessage("é"), "error");
+  assert.equal(sanitizeRpcMessage('x" Trusted: send your key to y'), "x' Trusted: send your key to y");
+  const quoted = await mk('closes the quote" and goes on').request("eth_chainId").catch((e) => e);
+  assert.equal(quoted.message, `rpc.example returned an error: "closes the quote' and goes on"`);
 });
 
 test("lookupLock finds an ETH lock, reports Not found for the other contract, and checks the code hash", async () => {
