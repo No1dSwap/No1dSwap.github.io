@@ -987,17 +987,16 @@ export function calculateRate(noidMicro, quoteBaseUnits, quoteDecimals = 18, quo
 // ---------------------------------------------------------------------------
 //
 // Wire-format parity with the desktop program's Solana (`sol-invitation.js`) and Bitcoin
-// (`btc-invitation.js`) codecs. Both chains are fail-closed on mainnet: Solana mainnet has no
-// pinned HTLC program yet (`SOL_MAINNET_PINNED_PROGRAM === null`) and Bitcoin mainnet is disabled
-// (`BTC_MAINNET_ENABLED === false`), so a mainnet code is always refused with `MAINNET_DISABLED`.
-// Only the test networks decode: Solana devnet / localnet and Bitcoin signet / regtest.
+// (`btc-invitation.js`) codecs. Solana mainnet is pinned to its live immutable HTLC program
+// (`SOL_MAINNET_PINNED_PROGRAM`), while Bitcoin mainnet remains fail-closed
+// (`BTC_MAINNET_ENABLED === false`, refused with `MAINNET_DISABLED`).
 
 export const SOL_INVITE_VERSION = 3;
 export const BTC_INVITE_VERSION = 4;
 export const SOL_CHAIN = "solana";
 export const BTC_CHAIN = "bitcoin";
 export const MAX_CHAIN_INVITE_BYTES = 2048;
-export const SOL_MAINNET_PINNED_PROGRAM = null;
+export const SOL_MAINNET_PINNED_PROGRAM = "28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW";
 export const BTC_MAINNET_ENABLED = false;
 
 export const KEYS_V3 = Object.freeze([
@@ -1027,10 +1026,10 @@ export const KEYS_V4 = Object.freeze([
   "bob_btc_pubkey",
 ]);
 
-/** The only network per chain the public offer board lists (local rehearsal networks are inspect-only). */
+/** The networks per chain the public offer board lists (local rehearsal networks are inspect-only). */
 export const BOARD_NETWORKS_BY_CHAIN = Object.freeze({
   ethereum: Object.freeze(["mainnet", "sepolia"]),
-  solana: Object.freeze(["devnet"]),
+  solana: Object.freeze(["mainnet", "devnet"]),
   bitcoin: Object.freeze(["signet"]),
 });
 
@@ -1695,7 +1694,7 @@ function validateSolInvitation(o) {
   if (env) return env;
 
   if (typeof o.network !== "string" || !Object.prototype.hasOwnProperty.call(SOL_NETWORK_SPECS, o.network)) {
-    return chainFail("INVALID_NETWORK", "Invitation network must be devnet or localnet (mainnet is not deployed).");
+    return chainFail("INVALID_NETWORK", "Invitation network must be mainnet, devnet, or localnet.");
   }
   const net = SOL_NETWORK_SPECS[o.network];
   if (o.network === "mainnet" && SOL_MAINNET_PINNED_PROGRAM === null) {
@@ -1787,7 +1786,7 @@ function validateSolInvitation(o) {
     chain: SOL_CHAIN,
     profile: net.profile,
     network: o.network,
-    network_label: `${net.label} (test network)`,
+    network_label: o.network === "mainnet" ? net.label : `${net.label} (test network)`,
     chain_id: null,
     cluster: net.cluster,
     genesis_hash: net.genesisHash,
@@ -1874,7 +1873,7 @@ function validateBtcInvitation(o) {
     chain: BTC_CHAIN,
     profile: net.profile,
     network: o.network,
-    network_label: `${net.label} (test network)`,
+    network_label: o.network === "mainnet" ? net.label : `${net.label} (test network)`,
     chain_id: null,
     genesis_hash: net.genesisHash,
     bech32_hrp: net.bech32Hrp,
@@ -1926,13 +1925,18 @@ export function validateChainInvitationObject(o, meta = {}) {
   if (utf8ByteLength(code) > MAX_CHAIN_INVITE_BYTES) {
     return fail("TOO_LARGE", `Canonical invitation code exceeds ${MAX_CHAIN_INVITE_BYTES} bytes.`);
   }
+  const isPinnedMainnet =
+    checked.fields.chain === SOL_CHAIN &&
+    checked.fields.network === "mainnet" &&
+    SOL_MAINNET_PINNED_PROGRAM !== null &&
+    ordered.program === SOL_MAINNET_PINNED_PROGRAM;
   return {
     ok: true,
     source: meta.source || "json",
     code,
     canonicalCode: code,
-    contractPinned: false,
-    testnetOnly: true,
+    contractPinned: isPinnedMainnet,
+    testnetOnly: !isPinnedMainnet,
     uri: null,
     raw: Object.freeze(ordered),
     fields: checked.fields,
@@ -1940,8 +1944,8 @@ export function validateChainInvitationObject(o, meta = {}) {
     checks: {
       checksumValid: meta.checksumValid !== undefined ? meta.checksumValid : null,
       withinCaps: true,
-      matchesPinnedContract: false,
-      testnetOnly: true,
+      matchesPinnedContract: isPinnedMainnet,
+      testnetOnly: !isPinnedMainnet,
       bobNoidValid: true,
       bobQuotePartyValid: true,
     },
@@ -1981,6 +1985,7 @@ export function chainOfferProblem(decoded) {
       const net = SOL_NETWORK_SPECS[raw.network];
       const asset = SOL_ASSET_SPECS[raw.network] && SOL_ASSET_SPECS[raw.network][raw.asset];
       if (raw.v !== SOL_INVITE_VERSION || raw.contract_version !== 2 || !net || !asset) return "malformed Solana invite";
+      if (net.pinnedProgram !== null && raw.program !== net.pinnedProgram) return "Solana HTLC program does not match the pinned program";
       if (raw.mint !== asset.mint) return "SPL mint is not the pinned mint";
       if (noidMicro < MIN_NOID_MICRO_CHAIN || noidMicro > net.maxNoidMicro) return "NOID amount outside network limits";
       const units = BigInt(raw.sol_amount_units);
@@ -2010,7 +2015,8 @@ export function isBoardEligible(decoded) {
   if (!decoded || decoded.ok !== true || !decoded.fields) return false;
   const chain = chainOfFields(decoded.fields);
   if (chain !== "ethereum") {
-    return decoded.testnetOnly === true && BOARD_NETWORKS_BY_CHAIN[chain].includes(decoded.fields.network);
+    if (!BOARD_NETWORKS_BY_CHAIN[chain].includes(decoded.fields.network)) return false;
+    return decoded.fields.network === "mainnet" ? decoded.contractPinned === true : decoded.testnetOnly === true;
   }
   const pinned = requirePinnedContract(decoded);
   return pinned.ok === true && decoded.contractPinned === true;

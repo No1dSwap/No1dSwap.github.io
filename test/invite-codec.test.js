@@ -1365,23 +1365,54 @@ test("exact BigInt formatting helpers for lamports and satoshis", () => {
   assert.equal(impliedNoidPerUnit(10_000n, 890_880n, 9), "11.224856");
 });
 
-test("mainnet is fail-closed with MAINNET_DISABLED for Solana and Bitcoin as JSON and as compact codes", () => {
-  assert.equal(SOL_MAINNET_PINNED_PROGRAM, null);
+test("Solana mainnet enforces pinned immutable program while Bitcoin mainnet stays fail-closed with MAINNET_DISABLED", () => {
+  assert.equal(SOL_MAINNET_PINNED_PROGRAM, "28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW");
   assert.equal(BTC_MAINNET_ENABLED, false);
 
-  const solMain = fx(SOL_SOL, { network: "mainnet" });
-  const solMainUsdt = fx(SOL_USDC, {
+  // Solana mainnet with wrong program ID is strictly refused with PROGRAM_PIN_MISMATCH.
+  const solMainWrong = fx(SOL_SOL, { network: "mainnet" });
+  const solMainUsdtWrong = fx(SOL_USDC, {
     network: "mainnet",
     asset: "USDT",
     mint: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
   });
+  for (const obj of [solMainWrong, solMainUsdtWrong]) {
+    for (const input of [JSON.stringify(obj), chainEnvelope(obj)]) {
+      const res = decodeInvite(input);
+      assert.equal(res.ok, false);
+      assert.equal(res.code, "PROGRAM_PIN_MISMATCH");
+      const viaInspector = inspectInput(input);
+      assert.equal(viaInspector.ok, false);
+      assert.equal(viaInspector.code, "PROGRAM_PIN_MISMATCH");
+    }
+    assert.equal(encodeChainInvite(obj).ok, false);
+  }
+  assert.equal(decodeInvite(JSON.stringify({ ...solMainWrong, pinned: true })).ok, false);
+
+  // Solana mainnet with exact pinned immutable program ID encodes, decodes, and is board-eligible.
+  for (const obj of [
+    { ...solMainWrong, program: SOL_MAINNET_PINNED_PROGRAM },
+    { ...solMainUsdtWrong, program: SOL_MAINNET_PINNED_PROGRAM },
+  ]) {
+    const enc = encodeChainInvite(obj);
+    assert.equal(enc.ok, true, enc.error);
+    const dec = decodeInvite(enc.canonicalCode);
+    assert.equal(dec.ok, true, dec.error);
+    assert.equal(dec.contractPinned, true);
+    assert.equal(dec.testnetOnly, false);
+    assert.equal(dec.uri, null);
+    assert.equal(isBoardEligible(dec), true);
+    assert.equal(chainOfferProblem(dec), null);
+  }
+
+  // Bitcoin mainnet stays unconditionally fail-closed with MAINNET_DISABLED.
   const btcMain = [
     fx(BTC_SIG, { network: "mainnet" }),
     fx(BTC_SIG, { network: "btc-mainnet" }),
     fx(BTC_SIG, { network: "bitcoin" }),
     fx(BTC_SIG, { network: " Mainnet " }),
   ];
-  for (const obj of [solMain, solMainUsdt, ...btcMain]) {
+  for (const obj of btcMain) {
     for (const input of [JSON.stringify(obj), chainEnvelope(obj)]) {
       const res = decodeInvite(input);
       assert.equal(res.ok, false);
@@ -1392,9 +1423,6 @@ test("mainnet is fail-closed with MAINNET_DISABLED for Solana and Bitcoin as JSO
     }
     assert.equal(encodeChainInvite(obj).ok, false);
   }
-
-  // Caller-supplied hints can never open mainnet: only a bare network string is read.
-  assert.equal(decodeInvite(JSON.stringify({ ...solMain, pinned: true })).ok, false);
 
   // Bitcoin mainnet addresses are refused by the address gate as well.
   const mainAddr = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
@@ -1415,7 +1443,7 @@ test("localnet and regtest decode for inspection but are never board-eligible", 
   assert.equal(isBoardEligible(regtest), false);
   assert.match(chainOfferProblem(local), /not listed/);
   assert.match(chainOfferProblem(regtest), /not listed/);
-  assert.deepEqual(BOARD_NETWORKS_BY_CHAIN.solana, ["devnet"]);
+  assert.deepEqual(BOARD_NETWORKS_BY_CHAIN.solana, ["mainnet", "devnet"]);
   assert.deepEqual(BOARD_NETWORKS_BY_CHAIN.bitcoin, ["signet"]);
 
   for (const name of [SOL_SOL, SOL_USDC, BTC_SIG]) {

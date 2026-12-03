@@ -2797,22 +2797,48 @@ test("validateOfferEvent accepts Solana devnet and Bitcoin signet offers as test
   assert.equal(validateOfferEvent(carrier, CHAIN_NOW_CTX).ok, true);
 });
 
-test("validateOfferEvent refuses Solana and Bitcoin mainnet fail-closed with MAINNET_DISABLED", () => {
-  const mainnetCodes = [
+test("validateOfferEvent enforces Solana mainnet pin and refuses Bitcoin mainnet fail-closed with MAINNET_DISABLED", () => {
+  // Unpinned Solana mainnet programs are strictly refused with PROGRAM_PIN_MISMATCH.
+  const unpinnedSolCodes = [
     chainCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet" }),
     chainCode({
       ...CHAIN_FIXTURES.solDevnetUsdc.invite,
       network: "mainnet",
       mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
     }),
+  ];
+  for (const code of unpinnedSolCodes) {
+    const res = validateOfferEvent(makeSignedOfferEvent({ code }), CHAIN_NOW_CTX);
+    assert.equal(res.ok, false);
+    assert.match(res.reason, /PROGRAM_PIN_MISMATCH/);
+  }
+  // Pinned immutable Solana mainnet offers are accepted cleanly.
+  const pinnedSolCodes = [
+    chainCode({
+      ...CHAIN_FIXTURES.solDevnetSol.invite,
+      network: "mainnet",
+      program: "28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW",
+    }),
+    chainCode({
+      ...CHAIN_FIXTURES.solDevnetUsdc.invite,
+      network: "mainnet",
+      program: "28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW",
+      mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    }),
+  ];
+  for (const code of pinnedSolCodes) {
+    const res = validateOfferEvent(makeSignedOfferEvent({ code }), CHAIN_NOW_CTX);
+    assert.equal(res.ok, true, res.reason);
+  }
+  // Bitcoin mainnet remains unconditionally refused with MAINNET_DISABLED.
+  const btcMainnetCodes = [
     chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" }),
     chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "btc-mainnet" }),
   ];
-  for (const code of mainnetCodes) {
+  for (const code of btcMainnetCodes) {
     const res = validateOfferEvent(makeSignedOfferEvent({ code }), CHAIN_NOW_CTX);
     assert.equal(res.ok, false);
     assert.match(res.reason, /MAINNET_DISABLED/);
-    // Even a caller that allow-lists "mainnet" cannot open Solana or Bitcoin mainnet.
     const wide = validateOfferEvent(makeSignedOfferEvent({ code }), {
       ...CHAIN_NOW_CTX,
       allowedNetworks: ["mainnet", "sepolia", "devnet", "signet", "localnet", "regtest"],

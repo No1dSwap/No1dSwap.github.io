@@ -1322,16 +1322,26 @@ test("Inspector reads Solana and Bitcoin test-network codes and refuses mainnet,
     assert.match(uriText, /inspection only/);
     assert.equal(hasCopy(), false);
 
-    // Mainnet is refused fail-closed with no copy or handoff.
-    for (const obj of [
-      { ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet" },
-      { ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" },
-    ]) {
-      const refused = inspect(chainWireCode(obj));
-      assert.match(refused, /Refused — mainnet is disabled for this chain/);
-      assert.equal(hasCopy(), false);
-      assert.equal(findOne(region, (n) => n.tagName === "BUTTON" && n.textContent === "Open in Desktop"), null);
-    }
+    // Bitcoin mainnet is refused fail-closed; Solana mainnet with wrong program is refused with no copy or handoff.
+    const btcRefused = inspect(chainWireCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" }));
+    assert.match(btcRefused, /Refused — mainnet is disabled for this chain/);
+    assert.equal(hasCopy(), false);
+    assert.equal(findOne(region, (n) => n.tagName === "BUTTON" && n.textContent === "Open in Desktop"), null);
+
+    const solWrongProg = inspect(chainWireCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet" }));
+    assert.match(solWrongProg, /does not match the pinned mainnet program ID/);
+    assert.equal(hasCopy(), false);
+    assert.equal(findOne(region, (n) => n.tagName === "BUTTON" && n.textContent === "Open in Desktop"), null);
+
+    const solMainOk = inspect(
+      chainWireCode({
+        ...CHAIN_FIXTURES.solDevnetSol.invite,
+        network: "mainnet",
+        program: "28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW",
+      }),
+    );
+    assert.match(solMainOk, /Solana HTLC program \(mainnet, pinned\)/);
+    assert.ok(findOne(region, (n) => n.tagName === "BUTTON" && n.textContent === "Open in Desktop"));
     assert.match(
       inspect(chainWireCode({ ...CHAIN_FIXTURES.btcSignet.invite, seed: "x" })),
       /secret or key material/,

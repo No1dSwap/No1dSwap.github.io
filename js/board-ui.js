@@ -144,7 +144,10 @@ function chainContractRows(f) {
   const rows = [];
   if (chain === "solana") {
     rows.push({
-      label: "Solana HTLC program (this site does not pin devnet programs; verify it in the desktop program)",
+      label:
+        f.network === "mainnet"
+          ? "Solana HTLC program (mainnet, pinned)"
+          : "Solana HTLC program (this site does not pin devnet programs; verify it in the desktop program)",
       value: f.program,
     });
     if (f.mint) rows.push({ label: `SPL mint (${f.asset}, pinned)`, value: f.mint });
@@ -2253,7 +2256,9 @@ export function mountBoardWidgets(options = {}) {
             canonicalCode,
             copyCodeBtn,
             "Copy no1dinv1:",
-            "Copied canonical no1dinv1: code (test network, copy-only).",
+            f.network === "mainnet"
+              ? "Copied canonical no1dinv1: code (mainnet, copy-only)."
+              : "Copied canonical no1dinv1: code (test network, copy-only).",
           );
         });
         const handoffBtn = el("button", {
