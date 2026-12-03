@@ -10,7 +10,7 @@
  * - Fails closed on >1 MB payload, UTF-8 BOM, invalid JSON, wrong schema version,
  *   malformed or >5 min future `generated_at`, or >6 h expired `generated_at`.
  * - Re-validates EVERY offer entry independently via `decodeInvite()` and
- *   `requirePinnedContract()` (ignoring any untrusted numeric, network, contract,
+ *   `isBoardEligible()` (pinned Ethereum contract, or Solana devnet / Bitcoin signet test networks) (ignoring any untrusted numeric, network, contract,
  *   URI, or Bob-address metadata in `offers.json`).
  * - Independently drops expired offers, recomputes maker liveness buckets against
  *   local `nowMs`, and recomputes duplicate/copied payload and repeated Bob address
@@ -20,9 +20,12 @@
 import {
   CODE_PREFIX,
   NETWORK_SPECS,
+  chainOfFields,
+  chainOfferProblem,
   decodeInvite,
   getAssetSpec,
-  requirePinnedContract,
+  isBoardEligible,
+  quotePartyKey,
   sanitizeDisplayText,
 } from "./invite-codec.js";
 import { isSameOriginPath, parseUtcIsoStrict } from "./market-data.js";
@@ -214,43 +217,47 @@ function validateOfferEntry(entry, nowMs, minPowBits) {
 
   const decoded = decodeInvite(trimmedCode);
   if (!decoded.ok) return null;
-  const pinnedCheck = requirePinnedContract(decoded);
-  if (!pinnedCheck.ok || decoded.contractPinned !== true) return null;
+  if (!isBoardEligible(decoded)) return null;
 
   // Explicit defense-in-depth cap, token allowlist, pinned contract & version verification
   const f = decoded.fields;
-  const asset = f.asset || "ETH";
-  const spec = NETWORK_SPECS[f.network];
-  const assetSpec = getAssetSpec(f.network, asset);
-  if (!spec || !assetSpec || !assetSpec.pinnedContract) return null;
+  if (chainOfFields(f) === "ethereum") {
+    const asset = f.asset || "ETH";
+    const spec = NETWORK_SPECS[f.network];
+    const assetSpec = getAssetSpec(f.network, asset);
+    if (!spec || !assetSpec || !assetSpec.pinnedContract) return null;
 
-  const contractLower = f.contract.toLowerCase();
-  if (contractLower !== assetSpec.pinnedContract.toLowerCase()) return null;
+    const contractLower = f.contract.toLowerCase();
+    if (contractLower !== assetSpec.pinnedContract.toLowerCase()) return null;
 
-  const bobEthLower = f.bob_eth.toLowerCase();
-  if (bobEthLower === contractLower || ZERO_ETH_ADDR_RE.test(bobEthLower)) {
+    const bobEthLower = f.bob_eth.toLowerCase();
+    if (bobEthLower === contractLower || ZERO_ETH_ADDR_RE.test(bobEthLower)) {
+      return null;
+    }
+
+    const noidMicro = BigInt(f.noid_micronoid);
+    if (noidMicro <= 0n || noidMicro > spec.maxNoidMicro) return null;
+
+    if (asset === "ETH") {
+      if (decoded.raw.v !== 1 || typeof f.eth_wei !== "string") return null;
+      const ethWei = BigInt(f.eth_wei);
+      if (ethWei <= 0n || ethWei > assetSpec.maxBaseUnits) return null;
+    } else {
+      if (decoded.raw.v !== 2 || !assetSpec.isErc20 || !assetSpec.token) return null;
+      if (typeof f.token !== "string" || f.token !== assetSpec.token) return null;
+      const tokenLower = f.token.toLowerCase();
+      if (contractLower === tokenLower || bobEthLower === tokenLower) return null;
+      if (typeof f.token_amount !== "string") return null;
+      const tokenBaseUnits = BigInt(f.token_amount);
+      if (tokenBaseUnits <= 0n || tokenBaseUnits > assetSpec.maxBaseUnits) return null;
+    }
+
+    const contractVer = Number(f.contract_version);
+    if (!spec.allowedContractVersions.includes(contractVer)) return null;
+  } else if (chainOfferProblem(decoded) !== null) {
+    // Solana devnet (v3) / Bitcoin signet (v4): independent network, mint and cap re-check.
     return null;
   }
-
-  const noidMicro = BigInt(f.noid_micronoid);
-  if (noidMicro <= 0n || noidMicro > spec.maxNoidMicro) return null;
-
-  if (asset === "ETH") {
-    if (decoded.raw.v !== 1 || typeof f.eth_wei !== "string") return null;
-    const ethWei = BigInt(f.eth_wei);
-    if (ethWei <= 0n || ethWei > assetSpec.maxBaseUnits) return null;
-  } else {
-    if (decoded.raw.v !== 2 || !assetSpec.isErc20 || !assetSpec.token) return null;
-    if (typeof f.token !== "string" || f.token !== assetSpec.token) return null;
-    const tokenLower = f.token.toLowerCase();
-    if (contractLower === tokenLower || bobEthLower === tokenLower) return null;
-    if (typeof f.token_amount !== "string") return null;
-    const tokenBaseUnits = BigInt(f.token_amount);
-    if (tokenBaseUnits <= 0n || tokenBaseUnits > assetSpec.maxBaseUnits) return null;
-  }
-
-  const contractVer = Number(f.contract_version);
-  if (!spec.allowedContractVersions.includes(contractVer)) return null;
 
   const note = typeof entry.note === "string" ? sanitizeDisplayText(entry.note, 140) : "";
 
@@ -494,7 +501,7 @@ export function parseOffersSnapshot(raw, nowMs = Date.now()) {
     group.push(offer);
 
     const bn = offer.decoded.fields.bob_noid;
-    const be = offer.decoded.fields.bob_eth.toLowerCase();
+    const be = quotePartyKey(offer.decoded.fields);
     bobNoidCounts.set(bn, (bobNoidCounts.get(bn) || 0) + 1);
     bobEthCounts.set(be, (bobEthCounts.get(be) || 0) + 1);
   }
@@ -513,7 +520,7 @@ export function parseOffersSnapshot(raw, nowMs = Date.now()) {
     const meta = codeMeta.get(offer.decoded.canonicalCode);
     const duplicatePayload = meta.count > 1;
     const bn = offer.decoded.fields.bob_noid;
-    const be = offer.decoded.fields.bob_eth.toLowerCase();
+    const be = quotePartyKey(offer.decoded.fields);
     const repeatedBobAddress =
       (bobNoidCounts.get(bn) || 0) > 1 || (bobEthCounts.get(be) || 0) > 1;
 

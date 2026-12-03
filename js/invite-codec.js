@@ -303,6 +303,15 @@ export function requirePinnedContract(decoded) {
   if (!decoded || decoded.ok !== true) {
     return decoded || { ok: false, code: "DAMAGED", error: "Invitation could not be decoded." };
   }
+  if (decoded.fields && chainOfFields(decoded.fields) !== "ethereum") {
+    return {
+      ok: false,
+      code: "TESTNET_ONLY",
+      field: "contract",
+      error:
+        "Refused: Solana and Bitcoin invitations are test-network only and have no pinned launch contract; copy the code into the desktop program instead.",
+    };
+  }
   const f = decoded.fields;
   const asset = f && typeof f.asset === "string" ? f.asset : "ETH";
   const assetSpec = f ? getAssetSpec(f.network, asset) : null;
@@ -974,6 +983,1040 @@ export function calculateRate(noidMicro, quoteBaseUnits, quoteDecimals = 18, quo
 }
 
 // ---------------------------------------------------------------------------
+// Solana (`v: 3`) and Bitcoin (`v: 4`) test-network invitations
+// ---------------------------------------------------------------------------
+//
+// Wire-format parity with the desktop program's Solana (`sol-invitation.js`) and Bitcoin
+// (`btc-invitation.js`) codecs. Both chains are fail-closed on mainnet: Solana mainnet has no
+// pinned HTLC program yet (`SOL_MAINNET_PINNED_PROGRAM === null`) and Bitcoin mainnet is disabled
+// (`BTC_MAINNET_ENABLED === false`), so a mainnet code is always refused with `MAINNET_DISABLED`.
+// Only the test networks decode: Solana devnet / localnet and Bitcoin signet / regtest.
+
+export const SOL_INVITE_VERSION = 3;
+export const BTC_INVITE_VERSION = 4;
+export const SOL_CHAIN = "solana";
+export const BTC_CHAIN = "bitcoin";
+export const MAX_CHAIN_INVITE_BYTES = 2048;
+export const SOL_MAINNET_PINNED_PROGRAM = null;
+export const BTC_MAINNET_ENABLED = false;
+
+export const KEYS_V3 = Object.freeze([
+  "kind",
+  "v",
+  "chain",
+  "network",
+  "asset",
+  "mint",
+  "program",
+  "contract_version",
+  "noid_micronoid",
+  "sol_amount_units",
+  "bob_noid",
+  "bob_sol",
+]);
+
+export const KEYS_V4 = Object.freeze([
+  "kind",
+  "v",
+  "chain",
+  "network",
+  "contract_version",
+  "noid_micronoid",
+  "btc_sats",
+  "bob_noid",
+  "bob_btc_pubkey",
+]);
+
+/** The only network per chain the public offer board lists (local rehearsal networks are inspect-only). */
+export const BOARD_NETWORKS_BY_CHAIN = Object.freeze({
+  ethereum: Object.freeze(["mainnet", "sepolia"]),
+  solana: Object.freeze(["devnet"]),
+  bitcoin: Object.freeze(["signet"]),
+});
+
+const CHAIN_MAX_JSON_DEPTH = 4;
+const MIN_NOID_MICRO_CHAIN = 10_000n;
+const MAX_U64 = (1n << 64n) - 1n;
+const SOLANA_RENT_EXEMPT_ZERO_BYTES = 890_880n;
+const CHAIN_POSITIVE_INT_RE = /^[1-9][0-9]{0,29}$/;
+const FORBIDDEN_PROTO_KEYS = Object.freeze(["__proto__", "constructor", "prototype"]);
+const FORBIDDEN_SECRET_KEY_RE =
+  /(?:^|[_-])(?:secret|seed|preimage|mnemonic|passphrase|password|keypair|privkey|wif|xprv|nsec)(?:$|[_-])|secret|preimage|mnemonic|passphrase|private[_-]?key|priv[_-]?key|secret[_-]?key|signing[_-]?key|btc[_-]?key|sol[_-]?key|eth[_-]?key|swap[_-]?key|seed[_-]?hex|seedhex|keypair|revealed[_-]?secret/i;
+
+const nullProtoMap = (entries) => Object.freeze(Object.assign(Object.create(null), entries));
+
+const MAINNET_USDT_MINT_B58 = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+const MAINNET_USDC_MINT_B58 = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const DEVNET_USDC_MINT_B58 = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
+const SOL_MAINNET_GENESIS = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
+const SOL_DEVNET_GENESIS = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG";
+
+export const SOL_RESERVED_PUBKEYS = Object.freeze([
+  "11111111111111111111111111111111",
+  "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+  "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+  "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+  "ComputeBudget111111111111111111111111111111",
+  "BPFLoaderUpgradeab1e11111111111111111111111",
+  MAINNET_USDT_MINT_B58,
+  MAINNET_USDC_MINT_B58,
+  DEVNET_USDC_MINT_B58,
+  "So11111111111111111111111111111111111111112",
+  "BPFLoader1111111111111111111111111111111111",
+  "BPFLoader2111111111111111111111111111111111",
+  "NativeLoader1111111111111111111111111111111",
+  "Vote111111111111111111111111111111111111111",
+  "Stake11111111111111111111111111111111111111",
+  "Ed25519SigVerify111111111111111111111111111",
+  "KeccakSecp256k11111111111111111111111111111",
+  "Sysvar1111111111111111111111111111111111111",
+  "SysvarC1ock11111111111111111111111111111111",
+  "SysvarRent111111111111111111111111111111111",
+  "Sysvar1nstructions1111111111111111111111111",
+  "SysvarRecentB1ockHashes11111111111111111111",
+  "SysvarS1otHashes111111111111111111111111111",
+  "SysvarS1otHistory11111111111111111111111111",
+  "SysvarStakeHistory1111111111111111111111111",
+  "SysvarEpochSchedu1e111111111111111111111111",
+  "SysvarFees111111111111111111111111111111111",
+  "SysvarRewards111111111111111111111111111111",
+  "SysvarEpochRewards1111111111111111111111111",
+  "SysvarLastRestartS1ot1111111111111111111111",
+]);
+const SOL_RESERVED_PUBKEY_SET = new Set(SOL_RESERVED_PUBKEYS);
+
+const solAsset = (network, asset, decimals, isNative, mint, issuer, minBaseUnits, maxBaseUnits) =>
+  Object.freeze({
+    network,
+    asset,
+    symbol: asset,
+    decimals,
+    isNative,
+    mint,
+    issuer,
+    minBaseUnits,
+    maxBaseUnits,
+  });
+
+export const SOL_NETWORK_SPECS = nullProtoMap({
+  mainnet: Object.freeze({
+    network: "mainnet",
+    profile: "sol-mainnet",
+    label: "Solana Mainnet",
+    cluster: "mainnet-beta",
+    genesisHash: SOL_MAINNET_GENESIS,
+    pinnedProgram: SOL_MAINNET_PINNED_PROGRAM,
+    maxNoidMicro: 500_000_000n,
+    maxSolLamports: 25_000_000_000n,
+    maxSplUnits: 2_500_000_000n,
+  }),
+  devnet: Object.freeze({
+    network: "devnet",
+    profile: "sol-devnet",
+    label: "Solana Devnet",
+    cluster: "devnet",
+    genesisHash: SOL_DEVNET_GENESIS,
+    pinnedProgram: null,
+    maxNoidMicro: 20_000_000n,
+    maxSolLamports: 500_000_000n,
+    maxSplUnits: 25_000_000n,
+  }),
+  localnet: Object.freeze({
+    network: "localnet",
+    profile: "sol-rehearsal",
+    label: "Solana Localnet",
+    cluster: "localnet",
+    genesisHash: null,
+    pinnedProgram: null,
+    maxNoidMicro: 20_000_000n,
+    maxSolLamports: 500_000_000n,
+    maxSplUnits: 25_000_000n,
+  }),
+});
+
+export const SOL_ASSET_SPECS = nullProtoMap({
+  mainnet: nullProtoMap({
+    SOL: solAsset("mainnet", "SOL", 9, true, null, null, SOLANA_RENT_EXEMPT_ZERO_BYTES, 25_000_000_000n),
+    USDT: solAsset("mainnet", "USDT", 6, false, MAINNET_USDT_MINT_B58, "Tether", 1n, 2_500_000_000n),
+    USDC: solAsset("mainnet", "USDC", 6, false, MAINNET_USDC_MINT_B58, "Circle", 1n, 2_500_000_000n),
+  }),
+  devnet: nullProtoMap({
+    SOL: solAsset("devnet", "SOL", 9, true, null, null, SOLANA_RENT_EXEMPT_ZERO_BYTES, 500_000_000n),
+    USDC: solAsset("devnet", "USDC", 6, false, DEVNET_USDC_MINT_B58, "Circle", 1n, 25_000_000n),
+  }),
+  localnet: nullProtoMap({
+    SOL: solAsset("localnet", "SOL", 9, true, null, null, SOLANA_RENT_EXEMPT_ZERO_BYTES, 500_000_000n),
+    USDC: solAsset("localnet", "USDC", 6, false, DEVNET_USDC_MINT_B58, "Circle", 1n, 25_000_000n),
+  }),
+});
+
+export const BTC_NETWORK_SPECS = nullProtoMap({
+  mainnet: Object.freeze({
+    network: "mainnet",
+    profile: "btc-mainnet",
+    label: "Bitcoin Mainnet",
+    genesisHash: "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f",
+    bech32Hrp: "bc",
+    maxNoidMicro: 500_000_000n,
+    minLockSats: 10_000n,
+    maxLockSats: 25_000_000n,
+  }),
+  signet: Object.freeze({
+    network: "signet",
+    profile: "btc-signet",
+    label: "Bitcoin Signet",
+    genesisHash: "00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6",
+    bech32Hrp: "tb",
+    maxNoidMicro: 20_000_000n,
+    minLockSats: 5_000n,
+    maxLockSats: 2_000_000n,
+  }),
+  regtest: Object.freeze({
+    network: "regtest",
+    profile: "btc-regtest",
+    label: "Bitcoin Regtest",
+    genesisHash: "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
+    bech32Hrp: "bcrt",
+    maxNoidMicro: 20_000_000n,
+    minLockSats: 5_000n,
+    maxLockSats: 50_000_000n,
+  }),
+});
+
+/**
+ * Returns `"solana"` or `"bitcoin"` for a v3/v4 invitation's decoded `fields`, else `"ethereum"`.
+ * @param {object|null} fields
+ * @returns {"ethereum"|"solana"|"bitcoin"}
+ */
+export function chainOfFields(fields) {
+  if (fields && fields.chain === SOL_CHAIN) return SOL_CHAIN;
+  if (fields && fields.chain === BTC_CHAIN) return BTC_CHAIN;
+  return "ethereum";
+}
+
+/**
+ * Bob's quote-side address or key for any decoded invitation (`bob_eth`, `bob_sol`, or
+ * `bob_btc_pubkey`), or `""` if none.
+ * @param {object|null} fields
+ * @returns {string}
+ */
+export function quotePartyAddress(fields) {
+  if (!fields || typeof fields !== "object") return "";
+  for (const k of ["bob_eth", "bob_sol", "bob_btc_pubkey"]) {
+    if (typeof fields[k] === "string" && fields[k]) return fields[k];
+  }
+  return "";
+}
+
+/**
+ * Comparison key for repeated-address detection: Ethereum addresses and Bitcoin keys are
+ * case-insensitive hex; Solana Base58 is case-sensitive. The chain prefix keeps chains apart.
+ * @param {object|null} fields
+ * @returns {string}
+ */
+export function quotePartyKey(fields) {
+  const addr = quotePartyAddress(fields);
+  const chain = chainOfFields(fields);
+  return `${chain}:${chain === SOL_CHAIN ? addr : addr.toLowerCase()}`;
+}
+
+// --- Canonical Base58 (32-byte Solana public keys) -------------------------
+
+const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+const BASE58_PUBKEY_MAX_LEN = 44;
+const MAX_U256 = (1n << 256n) - 1n;
+const BASE58_DIGITS = new Int8Array(128).fill(-1);
+for (let i = 0; i < BASE58_ALPHABET.length; i++) BASE58_DIGITS[BASE58_ALPHABET.charCodeAt(i)] = i;
+
+/**
+ * Encodes bytes as canonical Bitcoin/Solana Base58.
+ * @param {Uint8Array} buf
+ * @returns {string}
+ */
+export function encodeBase58(buf) {
+  if (!(buf instanceof Uint8Array)) throw new TypeError("encodeBase58 input must be a Uint8Array");
+  if (buf.length === 0) return "";
+  let zeros = 0;
+  while (zeros < buf.length && buf[zeros] === 0) zeros++;
+  if (zeros === buf.length) return "1".repeat(zeros);
+  let value = 0n;
+  for (let i = zeros; i < buf.length; i++) value = (value << 8n) | BigInt(buf[i]);
+  const chars = [];
+  while (value > 0n) {
+    chars.push(BASE58_ALPHABET[Number(value % 58n)]);
+    value /= 58n;
+  }
+  chars.reverse();
+  return "1".repeat(zeros) + chars.join("");
+}
+
+/**
+ * Strictly decodes a canonical Base58 32-byte Solana public key (rejects non-canonical,
+ * over-long, over-flowing, or wrong-length input). Throws `Error` on any violation.
+ * @param {string} str
+ * @returns {Uint8Array} 32 bytes
+ */
+export function decodePubkey(str) {
+  if (typeof str !== "string") throw new TypeError("Pubkey must be a Base58 string");
+  const n = str.length;
+  if (n === 0 || n > BASE58_PUBKEY_MAX_LEN) throw new Error("Invalid Solana pubkey Base58 length");
+  let zeros = 0;
+  while (zeros < n && str.charCodeAt(zeros) === 0x31) zeros++;
+  if (zeros > 32) throw new Error("Invalid Solana pubkey: too many leading zero bytes");
+  if (zeros === n) {
+    if (zeros === 32) return new Uint8Array(32);
+    throw new Error("Invalid Solana pubkey: wrong decoded length");
+  }
+  let value = 0n;
+  for (let i = zeros; i < n; i++) {
+    const code = str.charCodeAt(i);
+    const digit = code < 128 ? BASE58_DIGITS[code] : -1;
+    if (digit < 0) throw new Error("Invalid Solana pubkey: disallowed character");
+    value = value * 58n + BigInt(digit);
+    if (value > MAX_U256) throw new Error("Invalid Solana pubkey: value overflows 32 bytes");
+  }
+  const out = new Uint8Array(32);
+  let v = value;
+  for (let j = 31; j >= 0; j--) {
+    out[j] = Number(v & 0xffn);
+    v >>= 8n;
+  }
+  let firstNonZero = 0;
+  while (firstNonZero < 32 && out[firstNonZero] === 0) firstNonZero++;
+  if (firstNonZero !== zeros) throw new Error("Invalid Solana pubkey: wrong decoded length");
+  if (encodeBase58(out) !== str) throw new Error("Invalid Solana pubkey: non-canonical Base58 encoding");
+  return out;
+}
+
+/**
+ * Encodes exactly 32 bytes as a canonical Base58 Solana public key.
+ * @param {Uint8Array} buf
+ * @returns {string}
+ */
+export function encodePubkey(buf) {
+  if (!(buf instanceof Uint8Array) || buf.length !== 32) {
+    throw new Error("Solana pubkey must be exactly 32 bytes");
+  }
+  return encodeBase58(buf);
+}
+
+// --- Ed25519 curve membership (curve25519-dalek decompress parity) ---------
+
+const ED25519_P = (1n << 255n) - 19n;
+const ED25519_P_MINUS_5_OVER_8 = (ED25519_P - 5n) >> 3n;
+
+function modPow(base, exp, mod) {
+  let result = 1n;
+  let b = ((base % mod) + mod) % mod;
+  let e = exp;
+  while (e > 0n) {
+    if (e & 1n) result = (result * b) % mod;
+    b = (b * b) % mod;
+    e >>= 1n;
+  }
+  return result;
+}
+
+const edMod = (a) => ((a % ED25519_P) + ED25519_P) % ED25519_P;
+const ED25519_D = edMod(-121665n * modPow(121666n, ED25519_P - 2n, ED25519_P));
+
+/**
+ * True if the 32 bytes decompress to a valid Ed25519 curve point (so a Solana wallet key can
+ * sign); false for off-curve Program Derived Addresses.
+ * @param {Uint8Array} bytes32
+ * @returns {boolean}
+ */
+export function isOnEd25519Curve(bytes32) {
+  if (!(bytes32 instanceof Uint8Array) || bytes32.length !== 32) {
+    throw new TypeError("isOnEd25519Curve requires a 32-byte Uint8Array");
+  }
+  let y = 0n;
+  for (let i = 31; i >= 0; i--) {
+    y = (y << 8n) | BigInt(i === 31 ? bytes32[i] & 0x7f : bytes32[i]);
+  }
+  y = edMod(y);
+  const y2 = (y * y) % ED25519_P;
+  const u = edMod(y2 - 1n);
+  const v = edMod(ED25519_D * y2 + 1n);
+  const v2 = (v * v) % ED25519_P;
+  const v3 = (v2 * v) % ED25519_P;
+  const v7 = (((v3 * v3) % ED25519_P) * v) % ED25519_P;
+  const uv3 = (u * v3) % ED25519_P;
+  const uv7 = (u * v7) % ED25519_P;
+  const r = (uv3 * modPow(uv7, ED25519_P_MINUS_5_OVER_8, ED25519_P)) % ED25519_P;
+  const check = (v * ((r * r) % ED25519_P)) % ED25519_P;
+  return check === u || check === edMod(-u);
+}
+
+/**
+ * True if `pubkey` (canonical Base58 string) is a reserved Solana program, loader, sysvar, or
+ * pinned stablecoin mint.
+ * @param {string} pubkey
+ * @returns {boolean}
+ */
+export function isReservedSolanaPubkey(pubkey) {
+  return typeof pubkey === "string" && SOL_RESERVED_PUBKEY_SET.has(pubkey);
+}
+
+const allZero = (bytes) => bytes.every((b) => b === 0);
+
+function validateSolProgram(program) {
+  if (typeof program !== "string") {
+    return "Solana HTLC program must be a canonical Base58 string.";
+  }
+  let bytes;
+  try {
+    bytes = decodePubkey(program);
+  } catch {
+    return "Solana HTLC program is not a valid canonical 32-byte Base58 pubkey.";
+  }
+  if (allZero(bytes)) return "Solana HTLC program must not be the all-zero System Program ID.";
+  if (SOL_RESERVED_PUBKEY_SET.has(program)) {
+    return "Solana HTLC program cannot be a reserved Solana program, sysvar, or mint ID.";
+  }
+  return null;
+}
+
+function validateBobSol(bobSol, program, mint) {
+  const bad = (code, why) => ({ code, why });
+  if (typeof bobSol !== "string") return bad("INVALID_BOB_SOL", "bob_sol must be a canonical Base58 Solana pubkey string.");
+  let bytes;
+  try {
+    bytes = decodePubkey(bobSol);
+  } catch {
+    return bad("INVALID_BOB_SOL", "bob_sol is not a valid canonical 32-byte Base58 Solana pubkey.");
+  }
+  if (allZero(bytes)) return bad("INVALID_BOB_SOL", "bob_sol must not be the all-zero pubkey (System Program).");
+  if (bobSol === program) return bad("ADDRESS_COLLISION", "bob_sol must not equal the Solana HTLC program ID.");
+  if (typeof mint === "string" && bobSol === mint) {
+    return bad("ADDRESS_COLLISION", "bob_sol must not equal the SPL token mint address.");
+  }
+  if (SOL_RESERVED_PUBKEY_SET.has(bobSol)) {
+    return bad("INVALID_BOB_SOL", "bob_sol cannot be a reserved Solana program, sysvar, or mint ID.");
+  }
+  if (!isOnEd25519Curve(bytes)) {
+    return bad("OFF_CURVE_BOB_SOL", "bob_sol is off the Ed25519 curve (Program Derived Addresses cannot sign).");
+  }
+  return null;
+}
+
+// --- secp256k1 compressed public keys and Bitcoin SegWit addresses ---------
+
+const SECP256K1_P = (1n << 256n) - (1n << 32n) - 977n;
+const SECP256K1_LEGENDRE_EXP = (SECP256K1_P - 1n) >> 1n;
+
+/**
+ * Validates a 33-byte compressed secp256k1 public key given as 66 lowercase hex characters
+ * (prefix 02/03, 0 < x < p, and x^3 + 7 a non-zero quadratic residue).
+ * @param {string} pubkey
+ * @returns {{ok:true, hex:string, bytes:Uint8Array}|{ok:false, reason:string}}
+ */
+export function validateCompressedPubkey(pubkey) {
+  if (typeof pubkey !== "string" || !/^(?:02|03)[0-9a-f]{64}$/.test(pubkey)) {
+    return { ok: false, reason: "must be 66 lowercase hex characters starting with 02 or 03" };
+  }
+  const x = BigInt(`0x${pubkey.slice(2)}`);
+  if (x === 0n) return { ok: false, reason: "x-coordinate must be non-zero" };
+  if (x >= SECP256K1_P) return { ok: false, reason: "x-coordinate is not below the curve prime" };
+  const rhs = (((x * x) % SECP256K1_P) * x + 7n) % SECP256K1_P;
+  if (rhs === 0n || modPow(rhs, SECP256K1_LEGENDRE_EXP, SECP256K1_P) !== 1n) {
+    return { ok: false, reason: "point is not on the secp256k1 curve" };
+  }
+  const bytes = new Uint8Array(33);
+  for (let i = 0; i < 33; i++) bytes[i] = parseInt(pubkey.slice(i * 2, i * 2 + 2), 16);
+  return { ok: true, hex: pubkey, bytes };
+}
+
+const BECH32_CONST = 1;
+const BTC_HRP_TO_NETWORK = nullProtoMap({ bc: "mainnet", tb: "signet", bcrt: "regtest" });
+
+function convertBits5To8(data) {
+  let acc = 0;
+  let bits = 0;
+  const out = [];
+  for (const v of data) {
+    if (v < 0 || v > 31) return null;
+    acc = (acc << 5) | v;
+    bits += 5;
+    while (bits >= 8) {
+      bits -= 8;
+      out.push((acc >> bits) & 0xff);
+    }
+    acc &= (1 << bits) - 1;
+  }
+  if (bits >= 5 || acc !== 0) return null;
+  return new Uint8Array(out);
+}
+
+/**
+ * Strictly decodes a Bitcoin SegWit Bech32 (BIP-173, witness v0) or Bech32m (BIP-350, v1-v16)
+ * address for the `bc`, `tb`, or `bcrt` human-readable part. Legacy base58 addresses are refused.
+ * Mainnet (`bc1...`) decodes structurally; use `validateBtcAddress` for the fail-closed gate.
+ * @param {unknown} addr
+ * @returns {{ok:true, network:string, hrp:string, witnessVersion:number, program:Uint8Array, kind:string, address:string}|{ok:false, code:string, reason:string}}
+ */
+export function decodeBtcBech32Address(addr) {
+  const bad = (reason) => ({ ok: false, code: "INVALID_BTC_ADDRESS", reason });
+  if (typeof addr !== "string" || addr.length === 0) return bad("Bitcoin address must be a non-empty string.");
+  if (addr !== addr.trim() || /[\x00-\x1f\x7f]/.test(addr)) {
+    return bad("Bitcoin address must not contain whitespace or control characters.");
+  }
+  if (addr.length < 14 || addr.length > 90) return bad("Bitcoin Bech32 address length is out of range.");
+  if (/^[13mn2]/.test(addr)) return bad("Legacy Bitcoin addresses are not supported; use a SegWit Bech32 address.");
+  if (/[a-z]/.test(addr) && /[A-Z]/.test(addr)) return bad("Bitcoin Bech32 address mixes upper and lower case.");
+  const lower = addr.toLowerCase();
+  const sep = lower.lastIndexOf("1");
+  if (sep < 1 || sep + 7 > lower.length) return bad("Bitcoin Bech32 address is missing its separator or truncated.");
+  const hrp = lower.slice(0, sep);
+  if (!Object.prototype.hasOwnProperty.call(BTC_HRP_TO_NETWORK, hrp)) {
+    return bad("Unsupported Bitcoin Bech32 prefix (expected tb, bcrt, or bc).");
+  }
+  const data = [];
+  for (const ch of lower.slice(sep + 1)) {
+    const idx = BECH32_CHARSET.indexOf(ch);
+    if (idx < 0) return bad("Bitcoin Bech32 address contains a character outside the Bech32 alphabet.");
+    data.push(idx);
+  }
+  if (data.length < 7) return bad("Bitcoin Bech32 address is too short.");
+  const witnessVersion = data[0];
+  if (witnessVersion > 16) return bad("Invalid SegWit witness version.");
+  const expected = witnessVersion === 0 ? BECH32_CONST : BECH32M_CONST;
+  if (bech32Polymod(bech32HrpExpand(hrp).concat(data)) !== expected) {
+    return bad(witnessVersion === 0 ? "Bitcoin Bech32 checksum mismatch." : "Bitcoin Bech32m checksum mismatch.");
+  }
+  const program = convertBits5To8(data.slice(1, -6));
+  if (!program) return bad("Bitcoin Bech32 address has invalid bit padding.");
+  if (program.length < 2 || program.length > 40) return bad("Invalid SegWit witness program length.");
+  if (witnessVersion === 0 && program.length !== 20 && program.length !== 32) {
+    return bad("SegWit v0 witness program must be 20 or 32 bytes.");
+  }
+  if (witnessVersion === 1 && program.length !== 32) return bad("SegWit v1 witness program must be 32 bytes.");
+  const kind =
+    witnessVersion === 0
+      ? program.length === 20
+        ? "p2wpkh"
+        : "p2wsh"
+      : witnessVersion === 1
+        ? "p2tr"
+        : `segwit_v${witnessVersion}`;
+  return {
+    ok: true,
+    network: BTC_HRP_TO_NETWORK[hrp],
+    hrp,
+    witnessVersion,
+    program,
+    kind,
+    address: lower,
+  };
+}
+
+/**
+ * Bitcoin address check with the mainnet fail-closed gate (`BTC_MAINNET_ENABLED === false`
+ * refuses every `bc1...` address and every mainnet expectation with `MAINNET_DISABLED`).
+ * @param {unknown} addr
+ * @param {"signet"|"regtest"|"mainnet"} [expectedNetwork]
+ */
+export function validateBtcAddress(addr, expectedNetwork) {
+  const decoded = decodeBtcBech32Address(addr);
+  if (!decoded.ok) return decoded;
+  if (decoded.network === "mainnet" && !BTC_MAINNET_ENABLED) {
+    return { ok: false, code: "MAINNET_DISABLED", reason: "Bitcoin mainnet addresses are refused while mainnet is disabled." };
+  }
+  if (expectedNetwork !== undefined) {
+    const want = String(expectedNetwork).trim().toLowerCase().replace(/^btc-/, "");
+    if (want === "mainnet" && !BTC_MAINNET_ENABLED) {
+      return { ok: false, code: "MAINNET_DISABLED", reason: "Bitcoin mainnet is disabled." };
+    }
+    if (decoded.network !== want) {
+      return { ok: false, code: "WRONG_NETWORK_ADDRESS", reason: "Bitcoin address is for a different network." };
+    }
+  }
+  return decoded;
+}
+
+// --- Display helpers --------------------------------------------------------
+
+/**
+ * Exact BigInt decimal formatting of whole base units with no trailing zeros
+ * (`formatChainUnits(890880n, 9) === "0.00089088"`).
+ * @param {bigint|string} units
+ * @param {number} decimals
+ * @returns {string}
+ */
+export function formatChainUnits(units, decimals) {
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) {
+    throw new RangeError("decimals must be an integer in 0..18");
+  }
+  let n;
+  if (typeof units === "bigint") n = units;
+  else if (typeof units === "string" && /^(?:0|[1-9][0-9]*)$/.test(units)) n = BigInt(units);
+  else throw new TypeError("units must be a non-negative BigInt or base-10 integer string");
+  if (n < 0n) throw new RangeError("units must be non-negative");
+  return toDecimal(n, decimals);
+}
+
+/** Satoshis to an exact BTC decimal string (`"100000"` -> `"0.001"`). */
+export const formatSatsToBtc = (sats) => formatChainUnits(sats, 8);
+/** Lamports to an exact SOL decimal string (`"890880"` -> `"0.00089088"`). */
+export const formatLamportsToSol = (lamports) => formatChainUnits(lamports, 9);
+
+/**
+ * Implied NOID per whole unit of the quote asset in exact BigInt fixed-point arithmetic,
+ * rounded half-up to `precision` decimals with trailing zeros stripped; `null` on bad input.
+ * @param {bigint|string} noidMicro
+ * @param {bigint|string} baseUnits
+ * @param {number} decimals
+ * @param {number} [precision=6]
+ * @returns {string|null}
+ */
+export function impliedNoidPerUnit(noidMicro, baseUnits, decimals, precision = 6) {
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) return null;
+  if (!Number.isInteger(precision) || precision < 0 || precision > 18) return null;
+  const toBig = (v) =>
+    typeof v === "bigint" ? v : typeof v === "string" && CHAIN_POSITIVE_INT_RE.test(v) ? BigInt(v) : null;
+  const n = toBig(noidMicro);
+  const q = toBig(baseUnits);
+  if (n === null || q === null || n <= 0n || q <= 0n) return null;
+  const num = n * pow10(decimals);
+  const den = q * 1_000_000n;
+  const scale = pow10(precision);
+  return toDecimal((num * scale * 2n + den) / (den * 2n), precision);
+}
+
+// --- Validators -------------------------------------------------------------
+
+const chainFail = (code, why) => ({ ok: false, code, why });
+
+function jsonDepth(value, depth = 1) {
+  if (value === null || typeof value !== "object") return depth;
+  let max = depth;
+  for (const child of Array.isArray(value) ? value : Object.values(value)) {
+    max = Math.max(max, jsonDepth(child, depth + 1));
+  }
+  return max;
+}
+
+/** Rejects prototype-pollution and secret-bearing key names at any nesting depth. */
+function forbiddenKeyFailure(value, depth = 0) {
+  if (value === null || typeof value !== "object" || depth > CHAIN_MAX_JSON_DEPTH) return null;
+  const children = Array.isArray(value) ? value : Object.values(value);
+  if (!Array.isArray(value)) {
+    for (const k of Object.getOwnPropertyNames(value)) {
+      if (FORBIDDEN_PROTO_KEYS.includes(k)) {
+        return chainFail("PROTOTYPE_POLLUTION", "Invitation contains a forbidden prototype key.");
+      }
+      if (FORBIDDEN_SECRET_KEY_RE.test(k)) {
+        return chainFail(
+          "FORBIDDEN_SECRET_KEY",
+          "Invitation must never carry secret, seed, private key, mnemonic, or preimage fields.",
+        );
+      }
+    }
+  }
+  for (const child of children) {
+    const nested = forbiddenKeyFailure(child, depth + 1);
+    if (nested) return nested;
+  }
+  return null;
+}
+
+function checkSharedChainEnvelope(o, version, expectedKeys, chain, versionLabel) {
+  if (Object.getOwnPropertySymbols(o).length > 0) {
+    return chainFail("UNKNOWN_KEY", "Invitation object must not contain symbol keys.");
+  }
+  const keys = Object.getOwnPropertyNames(o);
+  for (const k of keys) {
+    if (FORBIDDEN_PROTO_KEYS.includes(k)) {
+      return chainFail("PROTOTYPE_POLLUTION", "Invitation contains a forbidden prototype key.");
+    }
+    if (FORBIDDEN_SECRET_KEY_RE.test(k)) {
+      return chainFail(
+        "FORBIDDEN_SECRET_KEY",
+        "Invitation must never carry secret, seed, private key, mnemonic, or preimage fields.",
+      );
+    }
+  }
+  if (o.kind !== KIND) return chainFail("INVALID_KIND", `Invitation kind must be "${KIND}".`);
+  if (o.v !== version) {
+    return chainFail("UNSUPPORTED_VERSION", `Expected invitation version ${version} for ${versionLabel} invitations.`);
+  }
+  for (const k of keys) {
+    if (!expectedKeys.includes(k)) {
+      const safe = sanitizeDisplayText(k, 32);
+      return chainFail(
+        "UNKNOWN_KEY",
+        safe ? `Invitation contains unexpected field "${safe}".` : "Invitation contains an unexpected field.",
+      );
+    }
+  }
+  for (const k of expectedKeys) {
+    if (!Object.prototype.hasOwnProperty.call(o, k)) {
+      return chainFail("MISSING_KEY", `Invitation is missing required field "${k}".`);
+    }
+  }
+  if (o.chain !== chain) return chainFail("INVALID_CHAIN", `Invitation chain must be "${chain}".`);
+  return null;
+}
+
+function checkNoidLeg(o, maxNoidMicro, label) {
+  if (typeof o.noid_micronoid !== "string" || !CHAIN_POSITIVE_INT_RE.test(o.noid_micronoid)) {
+    return { fail: chainFail("INVALID_AMOUNT", "noid_micronoid must be a positive base-10 integer string.") };
+  }
+  const noidMicro = BigInt(o.noid_micronoid);
+  if (noidMicro < MIN_NOID_MICRO_CHAIN) {
+    return {
+      fail: chainFail(
+        "BELOW_DUST_FLOOR",
+        `noid_micronoid is below the minimum dust floor (${MIN_NOID_MICRO_CHAIN.toString()} micro-NOID).`,
+      ),
+    };
+  }
+  if (noidMicro > maxNoidMicro) {
+    return {
+      fail: chainFail(
+        "OVER_CAP",
+        `noid_micronoid exceeds the ${label} cap (${maxNoidMicro.toString()} micro-NOID).`,
+      ),
+    };
+  }
+  return { noidMicro };
+}
+
+function noidPayoutProblem(addr) {
+  const problem = noidAddressProblem(addr);
+  if (problem) return `bob_noid: ${problem}`;
+  const decoded = decodeBech32m(addr, "o", 32);
+  if (decoded.ok && allZero(decoded.bytes)) return "bob_noid must not be the all-zero Parano1d address.";
+  return null;
+}
+
+function validateSolInvitation(o) {
+  const env = checkSharedChainEnvelope(o, SOL_INVITE_VERSION, KEYS_V3, SOL_CHAIN, "Solana");
+  if (env) return env;
+
+  if (typeof o.network !== "string" || !Object.prototype.hasOwnProperty.call(SOL_NETWORK_SPECS, o.network)) {
+    return chainFail("INVALID_NETWORK", "Invitation network must be devnet or localnet (mainnet is not deployed).");
+  }
+  const net = SOL_NETWORK_SPECS[o.network];
+  if (o.network === "mainnet" && SOL_MAINNET_PINNED_PROGRAM === null) {
+    return chainFail(
+      "MAINNET_DISABLED",
+      "Solana mainnet is not deployed: no pinned HTLC program exists yet, so mainnet invitations are refused.",
+    );
+  }
+
+  if (typeof o.asset !== "string" || !Object.prototype.hasOwnProperty.call(SOL_ASSET_SPECS[o.network], o.asset)) {
+    const safe = sanitizeDisplayText(typeof o.asset === "string" ? o.asset : "", 16);
+    return chainFail("UNSUPPORTED_ASSET", `Asset ${safe ? `"${safe}" ` : ""}is not supported on Solana ${o.network}.`);
+  }
+  const asset = SOL_ASSET_SPECS[o.network][o.asset];
+
+  if (asset.isNative) {
+    if (o.mint !== null) return chainFail("INVALID_MINT", "Native SOL invitations must set mint to null.");
+  } else {
+    if (typeof o.mint !== "string") return chainFail("INVALID_MINT", `SPL ${asset.asset} invitation must name its pinned mint.`);
+    try {
+      decodePubkey(o.mint);
+    } catch {
+      return chainFail("INVALID_MINT", `SPL ${asset.asset} mint is not a valid canonical Base58 pubkey.`);
+    }
+    if (o.mint !== asset.mint) {
+      return chainFail("INVALID_MINT", `SPL ${asset.asset} mint does not match the pinned ${o.network} mint.`);
+    }
+  }
+
+  const programProblem = validateSolProgram(o.program);
+  if (programProblem) return chainFail("INVALID_PROGRAM", programProblem);
+  if (net.pinnedProgram !== null && o.program !== net.pinnedProgram) {
+    return chainFail("PROGRAM_PIN_MISMATCH", `Solana HTLC program does not match the pinned ${o.network} program ID.`);
+  }
+  if (o.mint !== null && o.program === o.mint) {
+    return chainFail("INVALID_PROGRAM", "Solana HTLC program ID must not equal the SPL token mint.");
+  }
+  if (o.contract_version !== 2) {
+    return chainFail("INVALID_CONTRACT_VERSION", "contract_version must be 2 for Solana invitations.");
+  }
+
+  const noid = checkNoidLeg(o, net.maxNoidMicro, o.network);
+  if (noid.fail) return noid.fail;
+
+  if (typeof o.sol_amount_units !== "string" || !CHAIN_POSITIVE_INT_RE.test(o.sol_amount_units)) {
+    return chainFail("INVALID_AMOUNT", "sol_amount_units must be a positive base-10 integer string.");
+  }
+  const units = BigInt(o.sol_amount_units);
+  if (units > MAX_U64) return chainFail("OVER_CAP", "sol_amount_units exceeds the u64 range.");
+  if (asset.isNative && units < asset.minBaseUnits) {
+    return chainFail(
+      "BELOW_RENT_FLOOR",
+      `Native SOL amount is below the rent-exemption floor (${asset.minBaseUnits.toString()} lamports).`,
+    );
+  }
+  if (units < asset.minBaseUnits) {
+    return chainFail("INVALID_AMOUNT", `sol_amount_units must be at least ${asset.minBaseUnits.toString()}.`);
+  }
+  if (units > asset.maxBaseUnits) {
+    return chainFail(
+      "OVER_CAP",
+      `sol_amount_units exceeds the ${o.network} ${asset.asset} cap (${asset.maxBaseUnits.toString()} base units).`,
+    );
+  }
+
+  const noidProblem = noidPayoutProblem(o.bob_noid);
+  if (noidProblem) return chainFail("INVALID_BOB_NOID", noidProblem);
+  const bobProblem = validateBobSol(o.bob_sol, o.program, o.mint);
+  if (bobProblem) return chainFail(bobProblem.code, bobProblem.why);
+
+  const raw = {
+    kind: KIND,
+    v: SOL_INVITE_VERSION,
+    chain: SOL_CHAIN,
+    network: o.network,
+    asset: asset.asset,
+    mint: asset.isNative ? null : asset.mint,
+    program: o.program,
+    contract_version: 2,
+    noid_micronoid: o.noid_micronoid,
+    sol_amount_units: o.sol_amount_units,
+    bob_noid: o.bob_noid,
+    bob_sol: o.bob_sol,
+  };
+  const quoteAmount = toDecimal(units, asset.decimals);
+  const fields = {
+    role: "alice",
+    invite_version: SOL_INVITE_VERSION,
+    chain: SOL_CHAIN,
+    profile: net.profile,
+    network: o.network,
+    network_label: `${net.label} (test network)`,
+    chain_id: null,
+    cluster: net.cluster,
+    genesis_hash: net.genesisHash,
+    asset: asset.asset,
+    mint: raw.mint,
+    token: null,
+    issuer: asset.issuer,
+    is_native: asset.isNative,
+    program: o.program,
+    contract: null,
+    contract_version: "2",
+    noid_amount: toDecimal(noid.noidMicro, 6),
+    noid_micronoid: o.noid_micronoid,
+    quote_amount: quoteAmount,
+    quote_base_units: o.sol_amount_units,
+    quote_decimals: asset.decimals,
+    sol_amount_units: o.sol_amount_units,
+    sol_amount: quoteAmount,
+    implied_noid_per_unit: impliedNoidPerUnit(noid.noidMicro, units, asset.decimals),
+    bob_noid: o.bob_noid,
+    bob_sol: o.bob_sol,
+    quote_party_label: "Bob Solana address",
+  };
+  return { ok: true, raw, fields, order: KEYS_V3, base: units, decimals: asset.decimals, symbol: asset.asset, noidMicro: noid.noidMicro };
+}
+
+function validateBtcInvitation(o) {
+  const env = checkSharedChainEnvelope(o, BTC_INVITE_VERSION, KEYS_V4, BTC_CHAIN, "Bitcoin");
+  if (env) return env;
+
+  const lowerNet = typeof o.network === "string" ? o.network.trim().toLowerCase() : "";
+  if ((lowerNet === "mainnet" || lowerNet === "btc-mainnet" || lowerNet === "bitcoin") && !BTC_MAINNET_ENABLED) {
+    return chainFail(
+      "MAINNET_DISABLED",
+      "Bitcoin mainnet is disabled: mainnet invitations are refused.",
+    );
+  }
+  if (typeof o.network !== "string" || !Object.prototype.hasOwnProperty.call(BTC_NETWORK_SPECS, o.network)) {
+    return chainFail("INVALID_NETWORK", "Invitation network must be signet or regtest (mainnet is disabled).");
+  }
+  const net = BTC_NETWORK_SPECS[o.network];
+  if (net.network === "mainnet" && !BTC_MAINNET_ENABLED) {
+    return chainFail("MAINNET_DISABLED", "Bitcoin mainnet is disabled: mainnet invitations are refused.");
+  }
+  if (o.contract_version !== 1 && o.contract_version !== 2) {
+    return chainFail("INVALID_CONTRACT_VERSION", "contract_version must be 1 or 2 for Bitcoin invitations.");
+  }
+
+  const noid = checkNoidLeg(o, net.maxNoidMicro, o.network);
+  if (noid.fail) return noid.fail;
+
+  if (typeof o.btc_sats !== "string" || !CHAIN_POSITIVE_INT_RE.test(o.btc_sats)) {
+    return chainFail("INVALID_AMOUNT", "btc_sats must be a positive base-10 integer string.");
+  }
+  const sats = BigInt(o.btc_sats);
+  if (sats > MAX_U64) return chainFail("OVER_CAP", "btc_sats exceeds the u64 range.");
+  if (sats < net.minLockSats) {
+    return chainFail("BELOW_MIN_LOCK", `btc_sats is below the ${o.network} minimum lock (${net.minLockSats.toString()} sats).`);
+  }
+  if (sats > net.maxLockSats) {
+    return chainFail("OVER_CAP", `btc_sats exceeds the ${o.network} cap (${net.maxLockSats.toString()} sats).`);
+  }
+
+  const noidProblem = noidPayoutProblem(o.bob_noid);
+  if (noidProblem) return chainFail("INVALID_BOB_NOID", noidProblem);
+  const pk = validateCompressedPubkey(o.bob_btc_pubkey);
+  if (!pk.ok) return chainFail("INVALID_BOB_BTC_PUBKEY", `bob_btc_pubkey invalid: ${pk.reason}.`);
+
+  const raw = {
+    kind: KIND,
+    v: BTC_INVITE_VERSION,
+    chain: BTC_CHAIN,
+    network: o.network,
+    contract_version: o.contract_version,
+    noid_micronoid: o.noid_micronoid,
+    btc_sats: o.btc_sats,
+    bob_noid: o.bob_noid,
+    bob_btc_pubkey: o.bob_btc_pubkey,
+  };
+  const quoteAmount = toDecimal(sats, 8);
+  const fields = {
+    role: "alice",
+    invite_version: BTC_INVITE_VERSION,
+    chain: BTC_CHAIN,
+    profile: net.profile,
+    network: o.network,
+    network_label: `${net.label} (test network)`,
+    chain_id: null,
+    genesis_hash: net.genesisHash,
+    bech32_hrp: net.bech32Hrp,
+    asset: "BTC",
+    token: null,
+    issuer: null,
+    contract: null,
+    contract_version: String(o.contract_version),
+    noid_amount: toDecimal(noid.noidMicro, 6),
+    noid_micronoid: o.noid_micronoid,
+    quote_amount: quoteAmount,
+    quote_base_units: o.btc_sats,
+    quote_decimals: 8,
+    btc_sats: o.btc_sats,
+    btc_amount: quoteAmount,
+    implied_noid_per_unit: impliedNoidPerUnit(noid.noidMicro, sats, 8),
+    bob_noid: o.bob_noid,
+    bob_btc_pubkey: o.bob_btc_pubkey,
+    quote_party_label: "Bob Bitcoin public key",
+  };
+  return { ok: true, raw, fields, order: KEYS_V4, base: sats, decimals: 8, symbol: "BTC", noidMicro: noid.noidMicro };
+}
+
+/**
+ * Validates a parsed `v: 3` (Solana) or `v: 4` (Bitcoin) invitation object and builds its
+ * canonical `no1dinv1:` code and display fields. Never throws. Mainnet is always refused.
+ * @param {object} o
+ * @param {{checksumValid?:boolean|null, source?:string}} [meta]
+ */
+export function validateChainInvitationObject(o, meta = {}) {
+  const fail = (code, error) => ({ ok: false, code, error });
+  if (!isPlainObject(o)) return fail("DAMAGED", "Invitation must be a JSON object.");
+  if (jsonDepth(o) > CHAIN_MAX_JSON_DEPTH) return fail("DAMAGED", "Invitation JSON is nested too deeply.");
+  const forbidden = forbiddenKeyFailure(o);
+  if (forbidden) return fail(forbidden.code, forbidden.why);
+  const checked = o.v === SOL_INVITE_VERSION ? validateSolInvitation(o) : o.v === BTC_INVITE_VERSION ? validateBtcInvitation(o) : null;
+  if (!checked) return fail("DAMAGED", "This is not a valid No1d Swap v3 or v4 invitation.");
+  if (!checked.ok) return fail(checked.code, checked.why);
+
+  const ordered = {};
+  for (const k of checked.order) ordered[k] = checked.raw[k];
+  const compact = JSON.stringify(ordered);
+  const payload = utf8Bytes(compact);
+  const csum = sha256(payload).subarray(0, CHECKSUM_BYTES);
+  const combined = new Uint8Array(payload.length + CHECKSUM_BYTES);
+  combined.set(payload, 0);
+  combined.set(csum, payload.length);
+  const code = CODE_PREFIX + base64urlEncode(combined);
+  if (utf8ByteLength(code) > MAX_CHAIN_INVITE_BYTES) {
+    return fail("TOO_LARGE", `Canonical invitation code exceeds ${MAX_CHAIN_INVITE_BYTES} bytes.`);
+  }
+  return {
+    ok: true,
+    source: meta.source || "json",
+    code,
+    canonicalCode: code,
+    contractPinned: false,
+    testnetOnly: true,
+    uri: null,
+    raw: Object.freeze(ordered),
+    fields: checked.fields,
+    rate: calculateRate(checked.noidMicro, checked.base, checked.decimals, checked.symbol),
+    checks: {
+      checksumValid: meta.checksumValid !== undefined ? meta.checksumValid : null,
+      withinCaps: true,
+      matchesPinnedContract: false,
+      testnetOnly: true,
+      bobNoidValid: true,
+      bobQuotePartyValid: true,
+    },
+  };
+}
+
+/**
+ * Encodes public Solana/Bitcoin test-network swap terms (the exact `v: 3` or `v: 4` wire object)
+ * into a canonical invitation, re-verified through `decodeInvite`. Used by tests and tooling;
+ * the public builder UI stays Sepolia-only.
+ * @param {object} invite
+ */
+export function encodeChainInvite(invite) {
+  const checked = validateChainInvitationObject(invite, { source: "json" });
+  if (!checked.ok) return checked;
+  const verified = decodeInvite(checked.canonicalCode);
+  if (!verified.ok) return verified;
+  return verified;
+}
+
+/**
+ * Independent defense-in-depth re-check of a decoded `v: 3` / `v: 4` invitation against the pinned
+ * network, mint, and per-swap caps. Returns a short problem string, or `null` when it holds.
+ * Always refuses mainnet and any network the public board does not list.
+ * @param {object|null} decoded
+ * @returns {string|null}
+ */
+export function chainOfferProblem(decoded) {
+  if (!decoded || decoded.ok !== true || !decoded.raw || !decoded.fields) return "not a decoded invitation";
+  const raw = decoded.raw;
+  const chain = chainOfFields(decoded.fields);
+  if (chain === "ethereum") return "not a Solana or Bitcoin invitation";
+  if (!BOARD_NETWORKS_BY_CHAIN[chain].includes(raw.network)) return `network ${chain} ${raw.network} is not listed`;
+  try {
+    const noidMicro = BigInt(raw.noid_micronoid);
+    if (chain === SOL_CHAIN) {
+      const net = SOL_NETWORK_SPECS[raw.network];
+      const asset = SOL_ASSET_SPECS[raw.network] && SOL_ASSET_SPECS[raw.network][raw.asset];
+      if (raw.v !== SOL_INVITE_VERSION || raw.contract_version !== 2 || !net || !asset) return "malformed Solana invite";
+      if (raw.mint !== asset.mint) return "SPL mint is not the pinned mint";
+      if (noidMicro < MIN_NOID_MICRO_CHAIN || noidMicro > net.maxNoidMicro) return "NOID amount outside network limits";
+      const units = BigInt(raw.sol_amount_units);
+      if (units < asset.minBaseUnits || units > asset.maxBaseUnits) return `${raw.asset} amount outside network limits`;
+      if (raw.bob_sol === raw.program || raw.bob_sol === raw.mint) return "bob_sol collides with the program or mint";
+      return null;
+    }
+    const net = BTC_NETWORK_SPECS[raw.network];
+    if (raw.v !== BTC_INVITE_VERSION || !net) return "malformed Bitcoin invite";
+    if (raw.contract_version !== 1 && raw.contract_version !== 2) return "disallowed contract_version";
+    if (noidMicro < MIN_NOID_MICRO_CHAIN || noidMicro > net.maxNoidMicro) return "NOID amount outside network limits";
+    const sats = BigInt(raw.btc_sats);
+    if (sats < net.minLockSats || sats > net.maxLockSats) return "BTC amount outside network limits";
+    return null;
+  } catch {
+    return "malformed invitation amounts";
+  }
+}
+
+/**
+ * True when a decoded invitation may appear on the public offer board: Ethereum v1/v2 only when
+ * the HTLC contract is pinned; Solana v3 only on devnet and Bitcoin v4 only on signet (both are
+ * labelled test networks and are never launchable from the page).
+ * @param {object|null} decoded
+ */
+export function isBoardEligible(decoded) {
+  if (!decoded || decoded.ok !== true || !decoded.fields) return false;
+  const chain = chainOfFields(decoded.fields);
+  if (chain !== "ethereum") {
+    return decoded.testnetOnly === true && BOARD_NETWORKS_BY_CHAIN[chain].includes(decoded.fields.network);
+  }
+  const pinned = requirePinnedContract(decoded);
+  return pinned.ok === true && decoded.contractPinned === true;
+}
+
+// ---------------------------------------------------------------------------
 // Core Invitation JSON Parser, Encoder, Decoder, and URI Helpers
 // ---------------------------------------------------------------------------
 
@@ -1042,6 +2085,14 @@ export function parseInvitationJson(text, meta = {}) {
   }
   if (!isPlainObject(o)) {
     return fail("DAMAGED", "Invitation must be a JSON object.");
+  }
+
+  // Solana (v3) and Bitcoin (v4) test-network invitations use their own strict 2048-byte schema.
+  if (o.v === SOL_INVITE_VERSION || o.v === BTC_INVITE_VERSION) {
+    if (utf8ByteLength(text) > MAX_CHAIN_INVITE_BYTES) {
+      return fail("TOO_LARGE", `Invitation payload is too large (limit is ${MAX_CHAIN_INVITE_BYTES} bytes).`);
+    }
+    return validateChainInvitationObject(o, meta);
   }
 
   const isV2 = o.v === 2;
@@ -1382,7 +2433,18 @@ export function decodeInvite(input) {
     return fail("DAMAGED", "Invitation payload is not valid UTF-8 text.");
   }
 
-  return parseInvitationJson(jsonText, { checksumValid: true, source: "code" });
+  const parsed = parseInvitationJson(jsonText, { checksumValid: true, source: "code" });
+  if (parsed.ok && chainOfFields(parsed.fields) !== "ethereum") {
+    // Solana and Bitcoin codes carry the desktop program's 2048-byte ceiling on the whole code and
+    // refuse a byte order mark inside the payload (v1 and v2 payload handling is unchanged).
+    if (utf8ByteLength(trimmed) > MAX_CHAIN_INVITE_BYTES) {
+      return fail("TOO_LARGE", `Invitation code is too large (limit is ${MAX_CHAIN_INVITE_BYTES} bytes).`);
+    }
+    if (payload.length >= 3 && payload[0] === 0xef && payload[1] === 0xbb && payload[2] === 0xbf) {
+      return fail("DAMAGED", "Invitation payload must not start with a byte order mark.");
+    }
+  }
+  return parsed;
 }
 
 /** Alias matching the desktop program's `invitation.parseCode`. */

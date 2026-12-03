@@ -13,6 +13,9 @@
  *   `decodeInvite(offer.code)` after enforcing `requirePinnedContract()`.
  *   Untrusted card metadata fields (amounts, addresses, URIs) are ignored.
  * - Unpinned HTLC contracts are refused across both cards and the Inspector.
+ * - Solana (v3) and Bitcoin (v4) invitations are test-network only: the board lists Solana
+ *   devnet and Bitcoin signet offers, the Inspector also reads their local rehearsal networks,
+ *   mainnet is refused fail-closed by the codec, and neither chain ever gets a launch link.
  * - Strictly same-origin (`./data/offers.json` on `'self'`), zero third-party
  *   requests, zero storage of secrets, zero wallet connections.
  * - `no1d-invite:` links are pre-fill only and are dispatched only when the user
@@ -21,10 +24,14 @@
 
 import {
   ASSET_SPECS,
+  BTC_NETWORK_SPECS,
   NETWORK_SPECS,
+  SOL_ASSET_SPECS,
+  SOL_NETWORK_SPECS,
   URI_PREFIX,
   buildInviteUri,
   calculateRate,
+  chainOfFields,
   decimalToInt,
   decodeInvite,
   encodeInvite,
@@ -32,9 +39,13 @@ import {
   formatGroupedDecimal,
   getAssetSpec,
   inspectInput,
+  isBoardEligible,
   noidAddressProblem,
+  quotePartyAddress,
+  quotePartyKey,
   requirePinnedContract,
   sanitizeDisplayText,
+  toDecimal,
 } from "./invite-codec.js";
 import {
   canShowOfferReferenceDiff,
@@ -93,21 +104,52 @@ export function usesSampleBobAddress(fields) {
 const V2_DESKTOP_VERSION_NOTE =
   "Requires No1d Swap v0.3.0+ (v0.2.x desktop builds support native ETH invitations only).";
 
+const CHAIN_DESKTOP_NOTE =
+  "Solana and Bitcoin invitations are test-network previews only. The current public desktop release does not take them yet; nothing here can launch or fund a swap.";
+
 function assetSlug(asset) {
   if (asset === "USDT") return "usdt";
   if (asset === "USDC") return "usdc";
+  if (asset === "SOL") return "sol";
+  if (asset === "BTC") return "btc";
   return "eth";
 }
 
 function pairBadgeClass(asset) {
   if (asset === "USDT") return "badge badge-usdt";
   if (asset === "USDC") return "badge badge-usdc";
+  if (asset === "SOL") return "badge badge-pair-sol";
+  if (asset === "BTC") return "badge badge-pair-btc";
   return "badge badge-pair-eth";
 }
 
-function issuerRiskNote(asset, issuer) {
+function issuerRiskNote(asset, issuer, chain = "ethereum") {
   const name = issuer || (asset === "USDT" ? "Tether" : asset === "USDC" ? "Circle" : "the issuer");
-  return `Issuer risk (${name}): ${asset} is a centralized ERC-20 token; ${name} can freeze addresses on-chain and the $1 peg is not guaranteed.`;
+  const kind = chain === "solana" ? "SPL token" : "ERC-20 token";
+  const what = chain === "solana" ? "token accounts" : "addresses";
+  return `Issuer risk (${name}): ${asset} is a centralized ${kind}; ${name} can freeze ${what} on-chain and the $1 peg is not guaranteed.`;
+}
+
+/** Label for Bob's quote-side address or key, by chain. */
+function quotePartyLabel(f) {
+  const chain = chainOfFields(f);
+  if (chain === "solana") return "Bob's Solana address";
+  if (chain === "bitcoin") return "Bob's Bitcoin public key (compressed secp256k1)";
+  return "Bob's Ethereum address";
+}
+
+/** Rows that describe the on-chain program / mint for a Solana invitation, or the script note for Bitcoin. */
+function chainContractRows(f) {
+  const chain = chainOfFields(f);
+  const rows = [];
+  if (chain === "solana") {
+    rows.push({
+      label: "Solana HTLC program (this site does not pin devnet programs; verify it in the desktop program)",
+      value: f.program,
+    });
+    if (f.mint) rows.push({ label: `SPL mint (${f.asset}, pinned)`, value: f.mint });
+  }
+  return rows;
 }
 
 /**
@@ -125,6 +167,7 @@ function issuerRiskNote(asset, issuer) {
  */
 export function computeOfferReferenceDiffText(fields, snap) {
   if (!fields || typeof fields !== "object") return null;
+  if (chainOfFields(fields) !== "ethereum") return null;
   const asset = fields.asset || "ETH";
   if (!canShowOfferReferenceDiff(snap, fields.network, asset)) {
     return null;
@@ -253,8 +296,7 @@ export function resolveOfferForDisplay(offer) {
   }
   const decoded = decodeInvite(offer.code);
   if (!decoded.ok) return null;
-  const pinnedCheck = requirePinnedContract(decoded);
-  if (!pinnedCheck.ok || !decoded.contractPinned) return null;
+  if (!isBoardEligible(decoded)) return null;
 
   const isSample =
     Boolean(offer.demo) || SAMPLE_CANONICAL_CODES.has(decoded.canonicalCode);
@@ -441,6 +483,64 @@ function createHandoffModalController() {
     lastTrigger = null;
   }
 
+  function presentDialog(titleId, descId, head, body, actions, focusEl) {
+    const useNativeDialog =
+      typeof HTMLDialogElement !== "undefined" &&
+      typeof HTMLDialogElement.prototype.showModal === "function";
+
+    if (useNativeDialog) {
+      const dialog = el(
+        "dialog",
+        {
+          className: "modal",
+          "aria-labelledby": titleId,
+          "aria-describedby": descId,
+        },
+        [head, body, actions],
+      );
+      dialog.addEventListener("cancel", (ev) => {
+        ev.preventDefault();
+        closeModal();
+      });
+      dialog.addEventListener("click", (ev) => {
+        if (ev.target === dialog) closeModal();
+      });
+      document.body.appendChild(dialog);
+      activeDialog = dialog;
+      dialog.showModal();
+      focusEl.focus();
+    } else {
+      const card = el(
+        "div",
+        {
+          className: "modal-dialog",
+          role: "dialog",
+          "aria-modal": "true",
+          "aria-labelledby": titleId,
+          "aria-describedby": descId,
+        },
+        [head, body, actions],
+      );
+      const backdrop = el("div", { className: "modal-backdrop" }, [card]);
+      const onKeyDown = (ev) => {
+        if (ev.key === "Escape") {
+          document.removeEventListener("keydown", onKeyDown);
+          closeModal();
+        }
+      };
+      backdrop.addEventListener("click", (ev) => {
+        if (ev.target === backdrop) {
+          document.removeEventListener("keydown", onKeyDown);
+          closeModal();
+        }
+      });
+      document.addEventListener("keydown", onKeyDown);
+      document.body.appendChild(backdrop);
+      activeDialog = backdrop;
+      focusEl.focus();
+    }
+  }
+
   function openHandoff(rawCode, triggerBtn) {
     closeModal();
     lastTrigger = triggerBtn || document.activeElement;
@@ -448,6 +548,10 @@ function createHandoffModalController() {
     const decoded = decodeInvite(rawCode);
     if (!decoded.ok) {
       showToast("Refused — invitation code could not be decoded.");
+      return;
+    }
+    if (chainOfFields(decoded.fields) !== "ethereum") {
+      openChainHandoff(decoded);
       return;
     }
     const pinnedCheck = requirePinnedContract(decoded);
@@ -648,61 +752,122 @@ function createHandoffModalController() {
       doneBtn,
     ]);
 
-    const useNativeDialog =
-      typeof HTMLDialogElement !== "undefined" &&
-      typeof HTMLDialogElement.prototype.showModal === "function";
+    presentDialog(titleId, descId, head, body, actions, copyBtn);
+  }
 
-    if (useNativeDialog) {
-      const dialog = el(
-        "dialog",
-        {
-          className: "modal",
-          "aria-labelledby": titleId,
-          "aria-describedby": descId,
-        },
-        [head, body, actions],
-      );
-      dialog.addEventListener("cancel", (ev) => {
-        ev.preventDefault();
-        closeModal();
-      });
-      dialog.addEventListener("click", (ev) => {
-        if (ev.target === dialog) closeModal();
-      });
-      document.body.appendChild(dialog);
-      activeDialog = dialog;
-      dialog.showModal();
-      copyBtn.focus();
-    } else {
-      const card = el(
-        "div",
-        {
-          className: "modal-dialog",
-          role: "dialog",
-          "aria-modal": "true",
-          "aria-labelledby": titleId,
-          "aria-describedby": descId,
-        },
-        [head, body, actions],
-      );
-      const backdrop = el("div", { className: "modal-backdrop" }, [card]);
-      const onKeyDown = (ev) => {
-        if (ev.key === "Escape") {
-          document.removeEventListener("keydown", onKeyDown);
-          closeModal();
-        }
-      };
-      backdrop.addEventListener("click", (ev) => {
-        if (ev.target === backdrop) {
-          document.removeEventListener("keydown", onKeyDown);
-          closeModal();
-        }
-      });
-      document.addEventListener("keydown", onKeyDown);
-      document.body.appendChild(backdrop);
-      activeDialog = backdrop;
-      copyBtn.focus();
+  /**
+   * Copy-only handoff for Solana (v3) and Bitcoin (v4) test-network invitations. There is no
+   * launch link and no no1d-invite: URI for these chains: the code is copied and pasted by hand.
+   */
+  function openChainHandoff(decoded) {
+    const code = decoded.canonicalCode;
+    if (SAMPLE_CANONICAL_CODES.has(code) || usesSampleBobAddress(decoded.fields)) {
+      showToast(SAMPLE_BOB_DISABLED_MSG);
+      return;
     }
+    const f = decoded.fields;
+    const chain = chainOfFields(f);
+    const asset = f.asset;
+    const titleId = "handoff-modal-title";
+    const descId = "handoff-modal-desc";
+
+    const closeBtn = el("button", {
+      type: "button",
+      className: "modal-close",
+      "aria-label": "Close desktop handoff dialog",
+      text: "×",
+      on: { click: closeModal },
+    });
+    const head = el("div", { className: "modal-head" }, [
+      el("h3", { id: titleId, className: "modal-title", text: "Test network invitation: copy the code" }),
+      closeBtn,
+    ]);
+
+    const summaryRows = [
+      el("div", { className: "kv-row" }, [
+        el("dt", { text: "Network" }),
+        el("dd", { text: f.network_label }),
+      ]),
+      el("div", { className: "kv-row" }, [
+        el("dt", { text: "Pair" }),
+        el("dd", { text: `NOID / ${asset}` }),
+      ]),
+      el("div", { className: "kv-row" }, [
+        el("dt", { text: "Bob gives" }),
+        el("dd", {
+          className: `num c-${assetSlug(asset)}`,
+          text: `${formatGroupedDecimal(f.quote_amount)} ${asset}`,
+        }),
+      ]),
+      el("div", { className: "kv-row" }, [
+        el("dt", { text: "Bob wants" }),
+        el("dd", { className: "num c-noid", text: `${formatGroupedDecimal(f.noid_amount)} NOID` }),
+      ]),
+    ];
+    for (const row of chainContractRows(f)) {
+      summaryRows.push(
+        el("div", { className: "kv-row" }, [
+          el("dt", { text: row.label }),
+          el("dd", { className: "num break-all", text: row.value }),
+        ]),
+      );
+    }
+    if (decoded.rate && decoded.rate.quoteInNoidLabel) {
+      summaryRows.push(
+        el("div", { className: "kv-row" }, [
+          el("dt", { text: "Implied rate" }),
+          el("dd", { className: "num", text: decoded.rate.quoteInNoidLabel }),
+        ]),
+      );
+    }
+    if (chain === "solana" && f.issuer) {
+      summaryRows.push(
+        el("div", { className: "kv-row" }, [
+          el("dt", { text: "Issuer risk" }),
+          el("dd", { text: issuerRiskNote(asset, f.issuer, chain) }),
+        ]),
+      );
+    }
+
+    const copyBtn = el("button", {
+      type: "button",
+      className: "btn btn-primary btn-copy",
+      text: "Copy no1dinv1: Code",
+    });
+    copyBtn.addEventListener("click", () => {
+      handleCopyAction(
+        code,
+        copyBtn,
+        "Copy no1dinv1: Code",
+        "Copied no1dinv1: code (test network, copy-only).",
+      );
+    });
+    const doneBtn = el("button", {
+      type: "button",
+      className: "btn btn-ghost",
+      text: "Close",
+      on: { click: closeModal },
+    });
+
+    const body = el("div", { className: "modal-body" }, [
+      el("div", { className: "callout callout-due" }, [
+        el("span", { className: "callout-title", text: BOARD_WARNING }),
+        el("p", { className: "callout-body", text: CHAIN_DESKTOP_NOTE }),
+      ]),
+      el("p", {
+        id: descId,
+        text: "This is a test network preview with copy-only handoff: there is no launch button and no link handler. Verify every term inside the desktop program, never on a website.",
+      }),
+      el("dl", { className: "kv-list" }, summaryRows),
+      el("span", { className: "form-label", text: "Canonical no1dinv1: invitation code (public terms only)" }),
+      el("pre", { className: "modal-code", text: code }),
+      el("p", {
+        className: "form-hint",
+        text: "Never send coins to any address shown on a website. The desktop program reads every term from the code and both chains itself.",
+      }),
+    ]);
+    const actions = el("div", { className: "modal-actions" }, [copyBtn, doneBtn]);
+    presentDialog(titleId, descId, head, body, actions, copyBtn);
   }
 
   return { openHandoff, closeModal };
@@ -775,6 +940,8 @@ export function mountBoardWidgets(options = {}) {
       { id: "all", label: "All" },
       { id: "mainnet", label: "Mainnet" },
       { id: "sepolia", label: "Sepolia" },
+      { id: "devnet", label: "Solana devnet (test)" },
+      { id: "signet", label: "Bitcoin signet (test)" },
     ];
 
     for (const opt of filterOptions) {
@@ -805,12 +972,14 @@ export function mountBoardWidgets(options = {}) {
       "aria-labelledby": "board-pair-filter-label",
     });
 
-    // List USDT before USDC in pair filters
+    // List USDT before USDC in pair filters; SOL and BTC are Solana devnet / Bitcoin signet test pairs
     const pairFilterOptions = [
       { id: "all", label: "All" },
       { id: "ETH", label: "NOID / ETH" },
       { id: "USDT", label: "NOID / USDT" },
       { id: "USDC", label: "NOID / USDC" },
+      { id: "SOL", label: "NOID / SOL" },
+      { id: "BTC", label: "NOID / BTC" },
     ];
 
     for (const opt of pairFilterOptions) {
@@ -1023,8 +1192,11 @@ export function mountBoardWidgets(options = {}) {
     function buildOfferCard(entry, dupFlags) {
       const { decoded, demo, local, live, note, postedAtUtc } = entry;
       const f = decoded.fields;
+      const chain = chainOfFields(f);
+      const isTestChain = chain !== "ethereum";
       const asset = f.asset || "ETH";
-      const isErc20 = asset === "USDT" || asset === "USDC";
+      const hasIssuer = asset === "USDT" || asset === "USDC";
+      const isErc20 = !isTestChain && hasIssuer;
       const quoteAmount = f.quote_amount || f.eth_amount;
       const slug = assetSlug(asset);
       const canonicalCode = decoded.canonicalCode;
@@ -1032,7 +1204,11 @@ export function mountBoardWidgets(options = {}) {
 
       const cardClasses = [
         "offer-card",
-        f.network === "mainnet" ? "offer-card-mainnet" : "offer-card-sepolia",
+        isTestChain
+          ? "offer-card-testchain"
+          : f.network === "mainnet"
+            ? "offer-card-mainnet"
+            : "offer-card-sepolia",
       ];
       if (local) cardClasses.push("offer-card-local");
 
@@ -1059,10 +1235,14 @@ export function mountBoardWidgets(options = {}) {
       const badges = [
         el("span", {
           className:
-            f.network === "mainnet"
+            !isTestChain && f.network === "mainnet"
               ? "badge badge-mainnet"
               : "badge badge-sepolia",
-          text: f.network === "mainnet" ? "Mainnet" : "Sepolia",
+          text: isTestChain
+            ? f.network_label
+            : f.network === "mainnet"
+              ? "Mainnet"
+              : "Sepolia",
         }),
         el("span", {
           className: pairBadgeClass(asset),
@@ -1071,7 +1251,7 @@ export function mountBoardWidgets(options = {}) {
         originBadge,
       ];
 
-      if (f.network === "sepolia") {
+      if (isTestChain || f.network === "sepolia") {
         badges.push(
           el("span", {
             className: "badge badge-due",
@@ -1080,7 +1260,15 @@ export function mountBoardWidgets(options = {}) {
         );
       }
 
-      if (isErc20 || f.invite_version === 2) {
+      if (isTestChain) {
+        badges.push(
+          el("span", {
+            className: "badge badge-neutral",
+            title: CHAIN_DESKTOP_NOTE,
+            text: "Test network only",
+          }),
+        );
+      } else if (isErc20 || f.invite_version === 2) {
         badges.push(
           el("span", {
             className: "badge badge-neutral",
@@ -1129,7 +1317,7 @@ export function mountBoardWidgets(options = {}) {
         badges.push(
           el("span", {
             className: "badge badge-due",
-            title: "Bob's NOID or ETH payout address appears in more than one listing",
+            title: "Bob's NOID or quote-side payout address or key appears in more than one listing",
             text: "Repeated Bob address",
           }),
         );
@@ -1288,9 +1476,9 @@ export function mountBoardWidgets(options = {}) {
         el("div", { className: "offer-addr-row" }, [
           el("span", {
             className: "offer-addr-label",
-            text: "Bob's Ethereum swap address (informational only)",
+            text: `${quotePartyLabel(f)}${isTestChain ? "" : " swap address"} (informational only)`,
           }),
-          el("span", { className: "offer-addr-val", text: f.bob_eth }),
+          el("span", { className: "offer-addr-val", text: quotePartyAddress(f) }),
         ]),
       ];
 
@@ -1306,23 +1494,42 @@ export function mountBoardWidgets(options = {}) {
         );
       }
 
-      detailRows.push(
-        el("div", { className: "offer-addr-row" }, [
-          el("span", {
-            className: "offer-addr-label",
-            text: isErc20
-              ? `Pinned ERC-20 HTLC contract (v${f.contract_version})`
-              : `Pinned HTLC contract (v${f.contract_version})`,
-          }),
-          el("span", { className: "offer-addr-val", text: f.contract }),
-        ]),
-      );
+      if (!isTestChain) {
+        detailRows.push(
+          el("div", { className: "offer-addr-row" }, [
+            el("span", {
+              className: "offer-addr-label",
+              text: isErc20
+                ? `Pinned ERC-20 HTLC contract (v${f.contract_version})`
+                : `Pinned HTLC contract (v${f.contract_version})`,
+            }),
+            el("span", { className: "offer-addr-val", text: f.contract }),
+          ]),
+        );
+      }
+      for (const row of chainContractRows(f)) {
+        detailRows.push(
+          el("div", { className: "offer-addr-row" }, [
+            el("span", { className: "offer-addr-label", text: row.label }),
+            el("span", { className: "offer-addr-val", text: row.value }),
+          ]),
+        );
+      }
 
       if (isErc20) {
         detailRows.push(
           el("span", {
             className: "form-hint",
             text: `${issuerRiskNote(asset, f.issuer)} ${V2_DESKTOP_VERSION_NOTE}`,
+          }),
+        );
+      } else if (isTestChain) {
+        detailRows.push(
+          el("span", {
+            className: "form-hint",
+            text: hasIssuer
+              ? `${issuerRiskNote(asset, f.issuer, chain)} ${CHAIN_DESKTOP_NOTE}`
+              : CHAIN_DESKTOP_NOTE,
           }),
         );
       }
@@ -1373,7 +1580,11 @@ export function mountBoardWidgets(options = {}) {
 
       const details = el("details", { className: "offer-details" }, [
         el("summary", {
-          text: isErc20
+          text: isTestChain
+            ? live
+              ? "Show full Bob payout address or key, program details & Nostr metadata"
+              : "Show full Bob payout address or key & program details"
+            : isErc20
             ? live
               ? "Show full Bob payout addresses, token & HTLC contracts & Nostr metadata"
               : "Show full Bob payout addresses, token & HTLC contracts"
@@ -1476,7 +1687,7 @@ export function mountBoardWidgets(options = {}) {
         group.push(entry);
 
         const bn = entry.decoded.fields.bob_noid;
-        const be = entry.decoded.fields.bob_eth.toLowerCase();
+        const be = quotePartyKey(entry.decoded.fields);
         bobNoidCounts.set(bn, (bobNoidCounts.get(bn) || 0) + 1);
         bobEthCounts.set(be, (bobEthCounts.get(be) || 0) + 1);
       }
@@ -1610,6 +1821,9 @@ export function mountBoardWidgets(options = {}) {
             emptyMsg =
               "No active mainnet Nostr offers are currently listed (built-in samples are Sepolia-only). Paste a mainnet code into the Inspector below to check its format.";
           }
+        } else if (state.networkFilter === "devnet" || state.networkFilter === "signet") {
+          emptyMsg =
+            "No Solana devnet or Bitcoin signet test offers are currently listed. These are test-network previews only; paste a code into the Inspector below to check its format.";
         } else {
           emptyMsg =
             "No listings match the selected network and pair filters. Switch to All or create a Sepolia test preview below.";
@@ -1623,7 +1837,7 @@ export function mountBoardWidgets(options = {}) {
       for (const entry of sorted) {
         const c = entry.decoded.canonicalCode;
         const bn = entry.decoded.fields.bob_noid;
-        const be = entry.decoded.fields.bob_eth.toLowerCase();
+        const be = quotePartyKey(entry.decoded.fields);
         const meta = codeMeta.get(c);
         const duplicatePayload = Boolean(meta && meta.count > 1);
         const repeatedAddress =
@@ -1758,7 +1972,7 @@ export function mountBoardWidgets(options = {}) {
       el("label", {
         className: "form-label",
         for: "inspect-code-input",
-        text: "Invitation code (no1dinv1:) or invitation JSON (v1 ETH / v2 USDT·USDC)",
+        text: "Invitation code (no1dinv1:) or invitation JSON (v1 ETH / v2 USDT·USDC / v3 Solana & v4 Bitcoin test networks)",
       }),
       inspectTextarea,
       el("span", {
@@ -1838,6 +2052,11 @@ export function mountBoardWidgets(options = {}) {
     panelInspect.appendChild(inspectResultBox);
 
     function sourceLabel(src, inviteVersion = 1) {
+      if (inviteVersion === 3 || inviteVersion === 4) {
+        const chainName = inviteVersion === 3 ? "Solana" : "Bitcoin";
+        const kind = src === "json" ? "Raw invitation JSON" : src === "uri" ? "no1d-invite: URI (inspection only)" : "Compact no1dinv1: code";
+        return `${kind} (v${inviteVersion} ${chainName}, test network)`;
+      }
       if (src === "uri") return "no1d-invite: URI (pre-fill only)";
       if (src === "json") {
         return inviteVersion === 2
@@ -1873,9 +2092,181 @@ export function mountBoardWidgets(options = {}) {
           return "Disallowed contract version";
         case "INVALID_URI":
           return "Invalid no1d-invite: link";
+        case "MAINNET_DISABLED":
+          return "Refused — mainnet is disabled for this chain";
+        case "FORBIDDEN_SECRET_KEY":
+          return "Refused — secret or key material in invitation";
+        case "TESTNET_ONLY":
+          return "Refused — test network only";
         default:
           return "Invalid invitation input";
       }
+    }
+
+    /**
+     * Inspector result for a decoded Solana (v3) or Bitcoin (v4) invitation. Test networks only:
+     * no pinned-contract claim, no launch link, and no no1d-invite: URI is ever produced.
+     */
+    function renderChainInspectResult(res) {
+      inspectTextarea.removeAttribute("aria-invalid");
+      const f = res.fields;
+      const chain = chainOfFields(f);
+      const asset = f.asset;
+      const slug = assetSlug(asset);
+      const canonicalCode = res.canonicalCode;
+      const hasChecksum = res.checks && res.checks.checksumValid === true;
+      const hasIssuer = asset === "USDT" || asset === "USDC";
+
+      const wrapper = el("div", { className: "board-shell" });
+      wrapper.appendChild(
+        el("div", {
+          className: "validation-banner is-neutral",
+          text: hasChecksum
+            ? "Well-formed: checksum and format pass. This says nothing about who posted it."
+            : "Well-formed invitation JSON: format passes (no compact checksum wrapper). This says nothing about who posted it.",
+        }),
+      );
+      wrapper.appendChild(
+        el("div", { className: "validation-banner is-warn" }, [
+          el("strong", { text: "Test network only: " }),
+          el("span", { text: CHAIN_DESKTOP_NOTE }),
+        ]),
+      );
+      wrapper.appendChild(
+        el("div", { className: "callout callout-due" }, [
+          el("span", { className: "callout-title", text: BOARD_WARNING }),
+          el("p", {
+            className: "callout-body",
+            text: "Format checks only inspect syntax, checksum, and caps. Never deposit from a website; confirm every term and the 4×4 check line inside the desktop program.",
+          }),
+        ]),
+      );
+
+      const noidMax = chain === "solana" ? SOL_NETWORK_SPECS[f.network].maxNoidMicro : BTC_NETWORK_SPECS[f.network].maxNoidMicro;
+      const quoteMax =
+        chain === "solana"
+          ? toDecimal(SOL_ASSET_SPECS[f.network][asset].maxBaseUnits, f.quote_decimals)
+          : toDecimal(BTC_NETWORK_SPECS[f.network].maxLockSats, 8);
+      const capText = `Within ${f.network_label} caps (≤ ${formatGroupedDecimal(toDecimal(noidMax, 6))} NOID, ≤ ${formatGroupedDecimal(quoteMax)} ${asset})`;
+      const baseUnitName = chain === "bitcoin" ? "sats" : asset === "SOL" ? "lamports" : "base units";
+
+      const rateText =
+        res.rate && res.rate.quoteInNoidLabel && res.rate.noidInQuoteLabel
+          ? `${res.rate.quoteInNoidLabel} · ${res.rate.noidInQuoteLabel}`
+          : "—";
+
+      const kvRows = [
+        el("div", { className: "kv-row" }, [
+          el("dt", { text: "Input source" }),
+          el("dd", { text: sourceLabel(res.source, f.invite_version) }),
+        ]),
+        el("div", { className: "kv-row" }, [
+          el("dt", { text: "Network & pair" }),
+          el("dd", null, [
+            el("span", { className: "badge badge-sepolia", text: f.network_label }),
+            " ",
+            el("span", { className: pairBadgeClass(asset), text: `NOID / ${asset}` }),
+            " ",
+            el("span", { className: "badge badge-due", text: `Real NOID · Test ${asset}` }),
+          ]),
+        ]),
+        el("div", { className: "kv-row" }, [
+          el("dt", { text: `Bob gives (${asset})` }),
+          el("dd", null, [
+            el("span", {
+              className: `amt amt-${slug}`,
+              text: `${formatGroupedDecimal(f.quote_amount)} ${asset}`,
+            }),
+            " ",
+            el("span", {
+              className: "num dim",
+              text: `(${f.quote_base_units} ${baseUnitName} · ${f.quote_decimals} dec)`,
+            }),
+          ]),
+        ]),
+        el("div", { className: "kv-row" }, [
+          el("dt", { text: "Bob wants (NOID)" }),
+          el("dd", null, [
+            el("span", { className: "amt amt-noid", text: `${formatGroupedDecimal(f.noid_amount)} NOID` }),
+            " ",
+            el("span", { className: "num dim", text: `(${f.noid_micronoid} μNOID)` }),
+          ]),
+        ]),
+        el("div", { className: "kv-row" }, [
+          el("dt", { text: "Implied rate" }),
+          el("dd", { className: "num", text: rateText }),
+        ]),
+        el("div", { className: "kv-row" }, [
+          el("dt", { text: "Bob's NOID payout address" }),
+          el("dd", { className: "num break-all", text: f.bob_noid }),
+        ]),
+        el("div", { className: "kv-row" }, [
+          el("dt", { text: quotePartyLabel(f) }),
+          el("dd", { className: "num break-all", text: quotePartyAddress(f) }),
+        ]),
+      ];
+      for (const row of chainContractRows(f)) {
+        kvRows.push(
+          el("div", { className: "kv-row" }, [
+            el("dt", { text: row.label }),
+            el("dd", { className: "num break-all", text: row.value }),
+          ]),
+        );
+      }
+      kvRows.push(
+        el("div", { className: "kv-row" }, [
+          el("dt", { text: "Contract version" }),
+          el("dd", { className: "num", text: `v${f.contract_version}` }),
+        ]),
+        el("div", { className: "kv-row" }, [
+          el("dt", { text: "Cap check" }),
+          el("dd", null, [el("span", { className: "chip chip-neutral", text: capText })]),
+        ]),
+      );
+      if (hasIssuer) {
+        kvRows.push(
+          el("div", { className: "kv-row" }, [
+            el("dt", { text: "Issuer risk" }),
+            el("dd", { text: issuerRiskNote(asset, f.issuer, chain) }),
+          ]),
+        );
+      }
+      wrapper.appendChild(el("dl", { className: "kv-list" }, kvRows));
+
+      if (res.source === "json" || res.source === "uri") {
+        wrapper.appendChild(
+          el("span", { className: "offer-demo-note", text: RAW_JSON_INSPECT_ONLY_MSG }),
+        );
+      } else if (SAMPLE_CANONICAL_CODES.has(canonicalCode) || usesSampleBobAddress(f)) {
+        // Belt-and-suspenders: never offer copy or handoff for a built-in sample Bob address.
+        wrapper.appendChild(
+          el("span", { className: "offer-demo-note", text: SAMPLE_BOB_DISABLED_MSG }),
+        );
+      } else {
+        const copyCodeBtn = el("button", {
+          type: "button",
+          className: "btn btn-secondary btn-sm btn-copy",
+          text: "Copy no1dinv1:",
+        });
+        copyCodeBtn.addEventListener("click", () => {
+          handleCopyAction(
+            canonicalCode,
+            copyCodeBtn,
+            "Copy no1dinv1:",
+            "Copied canonical no1dinv1: code (test network, copy-only).",
+          );
+        });
+        const handoffBtn = el("button", {
+          type: "button",
+          className: "btn btn-amber btn-sm",
+          text: "Open in Desktop",
+        });
+        handoffBtn.addEventListener("click", () => {
+          modal.openHandoff(canonicalCode, handoffBtn);
+        });
+        wrapper.appendChild(el("div", { className: "form-actions" }, [copyCodeBtn, handoffBtn]));
+      }
+      inspectResultBox.appendChild(wrapper);
     }
 
     function renderInspectResult() {
@@ -1919,6 +2310,11 @@ export function mountBoardWidgets(options = {}) {
           el("p", { className: "form-hint", text: BOARD_WARNING }),
         ]);
         inspectResultBox.appendChild(errWrap);
+        return;
+      }
+
+      if (chainOfFields(res.fields) !== "ethereum") {
+        renderChainInspectResult(res);
         return;
       }
 

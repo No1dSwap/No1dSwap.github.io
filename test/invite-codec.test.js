@@ -1241,3 +1241,476 @@ test("Mainnet ERC-20 buildInvitationJson and encodeInvite pin 0x921f6A05... and 
   assert.equal(mainEth.contractPinned, true);
   assert.equal(mainEth.raw.v, 1);
 });
+
+// ---------------------------------------------------------------------------
+// Solana (v: 3) and Bitcoin (v: 4) test-network invitations
+// ---------------------------------------------------------------------------
+
+import {
+  BOARD_NETWORKS_BY_CHAIN,
+  BTC_MAINNET_ENABLED,
+  SOL_MAINNET_PINNED_PROGRAM,
+  SOL_RESERVED_PUBKEYS,
+  chainOfFields,
+  chainOfferProblem,
+  decodeBtcBech32Address,
+  decodePubkey,
+  encodeBase58,
+  encodeChainInvite,
+  encodePubkey,
+  formatChainUnits,
+  formatLamportsToSol,
+  formatSatsToBtc,
+  impliedNoidPerUnit,
+  isBoardEligible,
+  isOnEd25519Curve,
+  isReservedSolanaPubkey,
+  quotePartyAddress,
+  quotePartyKey,
+  validateBtcAddress,
+  validateCompressedPubkey,
+} from "../js/invite-codec.js";
+import { CHAIN_EXTRAS, CHAIN_FIXTURES } from "./chain-fixtures.mjs";
+
+const CHAIN_SHA = (bytes) => Buffer.from(sha256(bytes).subarray(0, 4));
+function chainEnvelope(objOrText) {
+  const payload = Buffer.from(typeof objOrText === "string" ? objOrText : JSON.stringify(objOrText), "utf8");
+  return `no1dinv1:${Buffer.concat([payload, CHAIN_SHA(payload)]).toString("base64url")}`;
+}
+const fx = (name, patch = {}) => ({ ...CHAIN_FIXTURES[name].invite, ...patch });
+const SOL_SOL = "solDevnetSol";
+const SOL_USDC = "solDevnetUsdc";
+const BTC_SIG = "btcSignet";
+
+test("v3/v4 golden parity: reference canonical codes decode byte-for-byte and re-encode identically", () => {
+  for (const [name, { invite, code }] of Object.entries(CHAIN_FIXTURES)) {
+    const decoded = decodeInvite(code);
+    assert.equal(decoded.ok, true, `${name}: ${decoded.error}`);
+    assert.equal(decoded.canonicalCode, code, `${name} canonical code`);
+    assert.equal(decoded.source, "code");
+    assert.equal(decoded.checks.checksumValid, true);
+    assert.deepEqual(decoded.raw, invite);
+    assert.equal(encodeChainInvite(invite).canonicalCode, code, `${name} encodeChainInvite`);
+    const fromJson = decodeInvite(JSON.stringify(invite));
+    assert.equal(fromJson.ok, true);
+    assert.equal(fromJson.source, "json");
+    assert.equal(fromJson.canonicalCode, code);
+    // Test networks: never pinned, never launchable, always labelled.
+    assert.equal(decoded.testnetOnly, true);
+    assert.equal(decoded.contractPinned, false);
+    assert.equal(decoded.uri, null);
+    assert.match(decoded.fields.network_label, /test network/);
+    assert.equal(Object.prototype.hasOwnProperty.call(decoded.fields, "bob_eth"), false);
+    assert.equal(decoded.fields.contract, null);
+  }
+});
+
+test("v3 Solana fields: chain, exact 9-decimal lamports and 6-decimal USDC, rate, and issuer", () => {
+  const sol = decodeInvite(CHAIN_FIXTURES[SOL_SOL].code);
+  assert.equal(chainOfFields(sol.fields), "solana");
+  assert.equal(sol.fields.invite_version, 3);
+  assert.equal(sol.fields.asset, "SOL");
+  assert.equal(sol.fields.quote_amount, "0.001");
+  assert.equal(sol.fields.quote_base_units, "1000000");
+  assert.equal(sol.fields.quote_decimals, 9);
+  assert.equal(sol.fields.noid_amount, "5");
+  assert.equal(sol.fields.mint, null);
+  assert.equal(sol.fields.issuer, null);
+  assert.equal(sol.fields.implied_noid_per_unit, "5000");
+  assert.equal(sol.rate.quoteInNoid, "5000");
+  assert.equal(sol.fields.quote_party_label, "Bob Solana address");
+  assert.equal(quotePartyAddress(sol.fields), CHAIN_FIXTURES[SOL_SOL].invite.bob_sol);
+
+  const usdc = decodeInvite(CHAIN_FIXTURES[SOL_USDC].code);
+  assert.equal(usdc.fields.asset, "USDC");
+  assert.equal(usdc.fields.quote_amount, "10");
+  assert.equal(usdc.fields.quote_decimals, 6);
+  assert.equal(usdc.fields.noid_amount, "12.5");
+  assert.equal(usdc.fields.mint, "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
+  assert.equal(usdc.fields.issuer, "Circle");
+  assert.equal(usdc.fields.implied_noid_per_unit, "1.25");
+});
+
+test("v4 Bitcoin fields: exact 8-decimal satoshis, rate, and compressed pubkey", () => {
+  const btc = decodeInvite(CHAIN_FIXTURES[BTC_SIG].code);
+  assert.equal(chainOfFields(btc.fields), "bitcoin");
+  assert.equal(btc.fields.invite_version, 4);
+  assert.equal(btc.fields.asset, "BTC");
+  assert.equal(btc.fields.quote_amount, "0.001");
+  assert.equal(btc.fields.quote_base_units, "100000");
+  assert.equal(btc.fields.quote_decimals, 8);
+  assert.equal(btc.fields.bech32_hrp, "tb");
+  assert.equal(btc.fields.implied_noid_per_unit, "5000");
+  assert.equal(quotePartyAddress(btc.fields), CHAIN_FIXTURES[BTC_SIG].invite.bob_btc_pubkey);
+  assert.match(btc.fields.bob_btc_pubkey, /^0[23][0-9a-f]{64}$/);
+});
+
+test("exact BigInt formatting helpers for lamports and satoshis", () => {
+  assert.equal(formatChainUnits(890_880n, 9), "0.00089088");
+  assert.equal(formatLamportsToSol("890880"), "0.00089088");
+  assert.equal(formatLamportsToSol(1_000_000_000n), "1");
+  assert.equal(formatLamportsToSol("500000000"), "0.5");
+  assert.equal(formatSatsToBtc("5000"), "0.00005");
+  assert.equal(formatSatsToBtc(100_000_000n), "1");
+  assert.equal(formatSatsToBtc("2000000"), "0.02");
+  assert.equal(formatSatsToBtc("1"), "0.00000001");
+  assert.equal(formatChainUnits(25_000_000n, 6), "25");
+  assert.throws(() => formatChainUnits(-1n, 8), RangeError);
+  assert.throws(() => formatChainUnits("1.5", 8), TypeError);
+  assert.throws(() => formatChainUnits(1n, 19), RangeError);
+  assert.equal(impliedNoidPerUnit("12500000", "10000000", 6), "1.25");
+  assert.equal(impliedNoidPerUnit(5_000_000n, 100_000n, 8), "5000");
+  assert.equal(impliedNoidPerUnit("0", "1", 6), null);
+  assert.equal(impliedNoidPerUnit("1", "1", 99), null);
+  assert.equal(impliedNoidPerUnit(10_000n, 890_880n, 9), "11.224856");
+});
+
+test("mainnet is fail-closed with MAINNET_DISABLED for Solana and Bitcoin as JSON and as compact codes", () => {
+  assert.equal(SOL_MAINNET_PINNED_PROGRAM, null);
+  assert.equal(BTC_MAINNET_ENABLED, false);
+
+  const solMain = fx(SOL_SOL, { network: "mainnet" });
+  const solMainUsdt = fx(SOL_USDC, {
+    network: "mainnet",
+    asset: "USDT",
+    mint: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+  });
+  const btcMain = [
+    fx(BTC_SIG, { network: "mainnet" }),
+    fx(BTC_SIG, { network: "btc-mainnet" }),
+    fx(BTC_SIG, { network: "bitcoin" }),
+    fx(BTC_SIG, { network: " Mainnet " }),
+  ];
+  for (const obj of [solMain, solMainUsdt, ...btcMain]) {
+    for (const input of [JSON.stringify(obj), chainEnvelope(obj)]) {
+      const res = decodeInvite(input);
+      assert.equal(res.ok, false);
+      assert.equal(res.code, "MAINNET_DISABLED", JSON.stringify(obj.network));
+      const viaInspector = inspectInput(input);
+      assert.equal(viaInspector.ok, false);
+      assert.equal(viaInspector.code, "MAINNET_DISABLED");
+    }
+    assert.equal(encodeChainInvite(obj).ok, false);
+  }
+
+  // Caller-supplied hints can never open mainnet: only a bare network string is read.
+  assert.equal(decodeInvite(JSON.stringify({ ...solMain, pinned: true })).ok, false);
+
+  // Bitcoin mainnet addresses are refused by the address gate as well.
+  const mainAddr = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
+  assert.equal(validateBtcAddress(mainAddr).code, "MAINNET_DISABLED");
+  assert.equal(validateBtcAddress("tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx", "mainnet").code, "MAINNET_DISABLED");
+  assert.equal(validateBtcAddress("tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx", "btc-mainnet").code, "MAINNET_DISABLED");
+  assert.equal(decodeBtcBech32Address(mainAddr).network, "mainnet"); // structural decode only
+});
+
+test("localnet and regtest decode for inspection but are never board-eligible", () => {
+  const local = decodeInvite(CHAIN_FIXTURES.solLocalnetSol.code);
+  const regtest = decodeInvite(CHAIN_FIXTURES.btcRegtest.code);
+  assert.equal(local.ok, true);
+  assert.equal(regtest.ok, true);
+  assert.equal(local.fields.network_label, "Solana Localnet (test network)");
+  assert.equal(regtest.fields.network_label, "Bitcoin Regtest (test network)");
+  assert.equal(isBoardEligible(local), false);
+  assert.equal(isBoardEligible(regtest), false);
+  assert.match(chainOfferProblem(local), /not listed/);
+  assert.match(chainOfferProblem(regtest), /not listed/);
+  assert.deepEqual(BOARD_NETWORKS_BY_CHAIN.solana, ["devnet"]);
+  assert.deepEqual(BOARD_NETWORKS_BY_CHAIN.bitcoin, ["signet"]);
+
+  for (const name of [SOL_SOL, SOL_USDC, BTC_SIG]) {
+    const d = decodeInvite(CHAIN_FIXTURES[name].code);
+    assert.equal(isBoardEligible(d), true, name);
+    assert.equal(chainOfferProblem(d), null, name);
+  }
+  // Ethereum codes keep their own pinned-contract gate; failed decodes are never eligible.
+  const sepolia = encodeInvite({
+    network: "sepolia",
+    noidAmount: "10",
+    ethAmount: "0.01",
+    bobNoid: CHAIN_FIXTURES[SOL_SOL].invite.bob_noid,
+    bobEth: toChecksumAddress("0x330000000000000000000000000000000000abcd"),
+  });
+  assert.equal(isBoardEligible(decodeInvite(sepolia.canonicalCode)), true);
+  assert.equal(chainOfferProblem(decodeInvite(sepolia.canonicalCode)), "not a Solana or Bitcoin invitation");
+  assert.equal(isBoardEligible({ ok: false }), false);
+  assert.equal(isBoardEligible(null), false);
+});
+
+test("v3 adversarial: schema, secrets, prototype keys, duplicates, and cross-version bleed are rejected", () => {
+  const base = fx(SOL_SOL);
+  const cases = [
+    ["unknown key", { ...base, extra: "x" }, "UNKNOWN_KEY"],
+    ["eth_wei bleed", { ...base, eth_wei: "1" }, "UNKNOWN_KEY"],
+    ["contract bleed", { ...base, contract: "0x" + "11".repeat(20) }, "UNKNOWN_KEY"],
+    ["bob_eth bleed", { ...base, bob_eth: "0x" + "11".repeat(20) }, "UNKNOWN_KEY"],
+    ["secret key", { ...base, secret: "x" }, "FORBIDDEN_SECRET_KEY"],
+    ["seed key", { ...base, seed: "x" }, "FORBIDDEN_SECRET_KEY"],
+    ["preimage key", { ...base, hashlock_preimage: "x" }, "FORBIDDEN_SECRET_KEY"],
+    ["private key", { ...base, bob_sol_privkey: "x" }, "FORBIDDEN_SECRET_KEY"],
+    ["nested secret key", { ...base, mint: { mnemonic: "x" } }, "FORBIDDEN_SECRET_KEY"],
+    ["missing key", (() => { const o = { ...base }; delete o.mint; return o; })(), "MISSING_KEY"],
+    ["wrong kind", { ...base, kind: "other" }, "INVALID_KIND"],
+    ["wrong chain", { ...base, chain: "bitcoin" }, "INVALID_CHAIN"],
+    ["bad network", { ...base, network: "testnet" }, "INVALID_NETWORK"],
+    ["usdt on devnet", { ...base, asset: "USDT", mint: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB" }, "UNSUPPORTED_ASSET"],
+    ["unknown asset", { ...base, asset: "ETH" }, "UNSUPPORTED_ASSET"],
+    ["native with mint", { ...base, mint: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU" }, "INVALID_MINT"],
+    ["wrong usdc mint", { ...fx(SOL_USDC), mint: CHAIN_EXTRAS.program }, "INVALID_MINT"],
+    ["usdc null mint", { ...fx(SOL_USDC), mint: null }, "INVALID_MINT"],
+    ["system program id", { ...base, program: "11111111111111111111111111111111" }, "INVALID_PROGRAM"],
+    ["token program id", { ...base, program: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" }, "INVALID_PROGRAM"],
+    ["sysvar program id", { ...base, program: "SysvarC1ock11111111111111111111111111111111" }, "INVALID_PROGRAM"],
+    ["33 ones program", { ...base, program: "1".repeat(33) }, "INVALID_PROGRAM"],
+    ["non-base58 program", { ...base, program: "0".repeat(44) }, "INVALID_PROGRAM"],
+    ["program not string", { ...base, program: 5 }, "INVALID_PROGRAM"],
+    ["contract_version 1", { ...base, contract_version: 1 }, "INVALID_CONTRACT_VERSION"],
+    ["contract_version string", { ...base, contract_version: "2" }, "INVALID_CONTRACT_VERSION"],
+    ["noid not string", { ...base, noid_micronoid: 5000000 }, "INVALID_AMOUNT"],
+    ["noid leading zero", { ...base, noid_micronoid: "05000000" }, "INVALID_AMOUNT"],
+    ["noid exponent", { ...base, noid_micronoid: "5e6" }, "INVALID_AMOUNT"],
+    ["noid dust", { ...base, noid_micronoid: "9999" }, "BELOW_DUST_FLOOR"],
+    ["noid over devnet cap", { ...base, noid_micronoid: "20000001" }, "OVER_CAP"],
+    ["lamports zero", { ...base, sol_amount_units: "0" }, "INVALID_AMOUNT"],
+    ["lamports decimal", { ...base, sol_amount_units: "1.5" }, "INVALID_AMOUNT"],
+    ["lamports number", { ...base, sol_amount_units: 1000000 }, "INVALID_AMOUNT"],
+    ["below rent floor", { ...base, sol_amount_units: "890879" }, "BELOW_RENT_FLOOR"],
+    ["over devnet SOL cap", { ...base, sol_amount_units: "500000001" }, "OVER_CAP"],
+    ["u64 overflow", { ...base, sol_amount_units: "18446744073709551616" }, "OVER_CAP"],
+    ["usdc over cap", { ...fx(SOL_USDC), sol_amount_units: "25000001" }, "OVER_CAP"],
+    ["bob_noid checksum", { ...base, bob_noid: base.bob_noid.slice(0, -1) + (base.bob_noid.endsWith("q") ? "p" : "q") }, "INVALID_BOB_NOID"],
+    ["bob_noid all zero", { ...base, bob_noid: encodeBech32m(new Uint8Array(32), "o") }, "INVALID_BOB_NOID"],
+    ["bob_noid eth address", { ...base, bob_noid: "0x" + "11".repeat(20) }, "INVALID_BOB_NOID"],
+    ["bob_sol off-curve PDA", { ...base, bob_sol: CHAIN_EXTRAS.offCurveSol }, "OFF_CURVE_BOB_SOL"],
+    ["bob_sol reserved", { ...base, bob_sol: "SysvarC1ock11111111111111111111111111111111" }, "INVALID_BOB_SOL"],
+    ["bob_sol zero key", { ...base, bob_sol: "1".repeat(32) }, "INVALID_BOB_SOL"],
+    ["bob_sol bad chars", { ...base, bob_sol: "0OIl" + base.bob_sol.slice(4) }, "INVALID_BOB_SOL"],
+    ["bob_sol equals program", { ...base, bob_sol: base.program }, "ADDRESS_COLLISION"],
+    ["bob_sol equals mint", { ...fx(SOL_USDC), bob_sol: fx(SOL_USDC).mint }, "ADDRESS_COLLISION"],
+  ];
+  for (const [label, obj, code] of cases) {
+    for (const input of [JSON.stringify(obj), chainEnvelope(obj)]) {
+      const res = decodeInvite(input);
+      assert.equal(res.ok, false, label);
+      assert.equal(res.code, code, `${label}: ${res.error}`);
+      assert.equal(typeof res.error, "string");
+    }
+  }
+});
+
+test("v4 adversarial: schema, secrets, caps, and compressed pubkey rules are rejected", () => {
+  const base = fx(BTC_SIG);
+  const offCurve = "02" + "00".repeat(31) + "05";
+  const cases = [
+    ["unknown key", { ...base, extra: 1 }, "UNKNOWN_KEY"],
+    ["contract bleed", { ...base, contract: "0x" + "11".repeat(20) }, "UNKNOWN_KEY"],
+    ["wif key", { ...base, wif: "x" }, "FORBIDDEN_SECRET_KEY"],
+    ["revealed secret key", { ...base, revealed_secret: "x" }, "FORBIDDEN_SECRET_KEY"],
+    ["btc_key", { ...base, btc_key: "x" }, "FORBIDDEN_SECRET_KEY"],
+    ["missing key", (() => { const o = { ...base }; delete o.btc_sats; return o; })(), "MISSING_KEY"],
+    ["wrong chain", { ...base, chain: "solana" }, "INVALID_CHAIN"],
+    ["bad network", { ...base, network: "testnet" }, "INVALID_NETWORK"],
+    ["contract_version 3", { ...base, contract_version: 3 }, "INVALID_CONTRACT_VERSION"],
+    ["noid dust", { ...base, noid_micronoid: "9999" }, "BELOW_DUST_FLOOR"],
+    ["noid over signet cap", { ...base, noid_micronoid: "20000001" }, "OVER_CAP"],
+    ["sats below signet min", { ...base, btc_sats: "4999" }, "BELOW_MIN_LOCK"],
+    ["sats over signet cap", { ...base, btc_sats: "2000001" }, "OVER_CAP"],
+    ["sats decimal", { ...base, btc_sats: "0.001" }, "INVALID_AMOUNT"],
+    ["sats number", { ...base, btc_sats: 100000 }, "INVALID_AMOUNT"],
+    ["regtest over cap", { ...fx("btcRegtest"), btc_sats: "50000001" }, "OVER_CAP"],
+    ["pubkey uppercase", { ...base, bob_btc_pubkey: base.bob_btc_pubkey.toUpperCase() }, "INVALID_BOB_BTC_PUBKEY"],
+    ["pubkey 0x prefix", { ...base, bob_btc_pubkey: "0x" + base.bob_btc_pubkey }, "INVALID_BOB_BTC_PUBKEY"],
+    ["pubkey uncompressed prefix", { ...base, bob_btc_pubkey: "04" + base.bob_btc_pubkey.slice(2) }, "INVALID_BOB_BTC_PUBKEY"],
+    ["pubkey x zero", { ...base, bob_btc_pubkey: "02" + "00".repeat(32) }, "INVALID_BOB_BTC_PUBKEY"],
+    ["pubkey x >= p", { ...base, bob_btc_pubkey: "02" + "ff".repeat(32) }, "INVALID_BOB_BTC_PUBKEY"],
+    ["pubkey off-curve", { ...base, bob_btc_pubkey: offCurve }, "INVALID_BOB_BTC_PUBKEY"],
+    ["pubkey short", { ...base, bob_btc_pubkey: base.bob_btc_pubkey.slice(0, 64) }, "INVALID_BOB_BTC_PUBKEY"],
+    ["bob_noid wrong hrp", { ...base, bob_noid: encodeBech32m(new Uint8Array(32).fill(7), "x") }, "INVALID_BOB_NOID"],
+  ];
+  for (const [label, obj, code] of cases) {
+    for (const input of [JSON.stringify(obj), chainEnvelope(obj)]) {
+      const res = decodeInvite(input);
+      assert.equal(res.ok, false, label);
+      assert.equal(res.code, code, `${label}: ${res.error}`);
+    }
+  }
+});
+
+test("v3/v4 envelope adversarial: checksum, base64url, duplicates, prototype keys, BOM, version typing, size", () => {
+  const good = CHAIN_FIXTURES[SOL_SOL].code;
+  const goodJson = JSON.stringify(CHAIN_FIXTURES[SOL_SOL].invite);
+
+  const flipped = good.slice(0, -1) + (good.endsWith("A") ? "B" : "A");
+  assert.notEqual(decodeInvite(flipped).ok, true);
+  assert.equal(decodeInvite(good.slice(0, -6)).ok, false);
+  assert.equal(decodeInvite(`${good}=`).ok, false);
+  assert.equal(decodeInvite(`${good}!`).ok, false);
+  const badChecksum = chainEnvelope(goodJson).slice(0, -2) + "AA";
+  assert.equal(decodeInvite(badChecksum).ok, false);
+
+  // Duplicate keys (also when the first copy is unicode-escaped), at the object root or nested.
+  const dupRaw = goodJson.replace('"network":"devnet"', '"network":"devnet","network":"mainnet"');
+  assert.equal(decodeInvite(dupRaw).ok, false);
+  assert.equal(decodeInvite(chainEnvelope(dupRaw)).ok, false);
+  const dupEscaped = goodJson.replace('"network":"devnet"', '"network":"devnet","\\u006eetwork":"mainnet"');
+  assert.equal(decodeInvite(dupEscaped).ok, false);
+
+  // Prototype-pollution keys, including an escaped spelling.
+  for (const key of ["__proto__", "constructor", "prototype", "\\u005f_proto__"]) {
+    const polluted = goodJson.replace("{", `{"${key}":{},`);
+    const res = decodeInvite(chainEnvelope(polluted));
+    assert.equal(res.ok, false, key);
+    assert.equal(res.code === "PROTOTYPE_POLLUTION" || res.code === "FORBIDDEN_SECRET_KEY", true, `${key}: ${res.code}`);
+  }
+
+  // BOM and non-UTF-8 payloads.
+  assert.equal(decodeInvite("﻿" + goodJson).ok, false);
+  const bomPayload = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(goodJson)]);
+  assert.equal(
+    decodeInvite(`no1dinv1:${Buffer.concat([bomPayload, CHAIN_SHA(bomPayload)]).toString("base64url")}`).ok,
+    false,
+  );
+  const badUtf8 = Buffer.from([0x7b, 0xff, 0xfe, 0x7d]);
+  assert.equal(
+    decodeInvite(`no1dinv1:${Buffer.concat([badUtf8, CHAIN_SHA(badUtf8)]).toString("base64url")}`).code,
+    "DAMAGED",
+  );
+
+  // Version typing: v is the number 3 or 4 only; strings and floats never reach the chain validators.
+  for (const v of ["3", "4", 3.5, [3], null]) {
+    assert.equal(decodeInvite(JSON.stringify({ ...CHAIN_FIXTURES[SOL_SOL].invite, v })).ok, false, String(v));
+  }
+  // A v: 3 body with the Bitcoin chain keys (and the reverse) never validates as the other chain.
+  assert.equal(decodeInvite(JSON.stringify({ ...CHAIN_FIXTURES[BTC_SIG].invite, v: 3 })).ok, false);
+  assert.equal(decodeInvite(JSON.stringify({ ...CHAIN_FIXTURES[SOL_SOL].invite, v: 4 })).ok, false);
+
+  // A v: 1 Ethereum body carrying a chain field is still rejected by the Ethereum schema.
+  const eth = encodeInvite({
+    network: "sepolia",
+    noidAmount: "10",
+    ethAmount: "0.01",
+    bobNoid: CHAIN_FIXTURES[SOL_SOL].invite.bob_noid,
+    bobEth: toChecksumAddress("0x330000000000000000000000000000000000abcd"),
+  });
+  const withChain = decodeInvite(JSON.stringify({ ...eth.raw, chain: "solana" }));
+  assert.equal(withChain.ok, false);
+  assert.equal(withChain.code, "UNEXPECTED_FIELD");
+
+  // Size: JSON text over 2048 bytes is refused for v3/v4 (v1/v2 keep their own limit), and so is a
+  // short-JSON code whose wire form exceeds 2048 bytes.
+  const padded = goodJson.replace("{", `{${" ".repeat(2100)}`);
+  assert.equal(decodeInvite(padded).code, "TOO_LARGE");
+  const midPadded = goodJson + " ".repeat(1500);
+  const longCode = chainEnvelope(midPadded);
+  assert.ok(longCode.length > 2048);
+  assert.equal(decodeInvite(longCode).code, "TOO_LARGE");
+  assert.equal(decodeInvite(chainEnvelope(goodJson + " ".repeat(200))).ok, true);
+});
+
+test("v3/v4 invitations never produce a no1d-invite: launch URI", () => {
+  for (const name of [SOL_SOL, SOL_USDC, BTC_SIG, "solLocalnetSol", "btcRegtest"]) {
+    const code = CHAIN_FIXTURES[name].code;
+    const built = buildInviteUri(code);
+    assert.equal(built.ok, false, name);
+    assert.equal(built.code, "TESTNET_ONLY");
+    assert.equal("uri" in built && built.uri, false);
+
+    const decoded = decodeInvite(code);
+    const pinned = requirePinnedContract(decoded);
+    assert.equal(pinned.ok, false);
+    assert.equal(pinned.code, "TESTNET_ONLY");
+
+    const parsed = parseInviteUri(`no1d-invite://invite?code=${encodeURIComponent(code)}`);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.source, "uri");
+    assert.equal(parsed.uri, null);
+    assert.equal(inspectInput(code).uri, null);
+    assert.equal(encodeChainInvite(CHAIN_FIXTURES[name].invite).uri, null);
+  }
+});
+
+test("Solana primitives: canonical Base58, Ed25519 curve membership, and the reserved ID list", () => {
+  const key = CHAIN_FIXTURES[SOL_SOL].invite.bob_sol;
+  const bytes = decodePubkey(key);
+  assert.equal(bytes.length, 32);
+  assert.equal(encodePubkey(bytes), key);
+  assert.equal(isOnEd25519Curve(bytes), true);
+  assert.equal(isOnEd25519Curve(decodePubkey(CHAIN_EXTRAS.offCurveSol)), false);
+  assert.equal(encodePubkey(new Uint8Array(32)), "11111111111111111111111111111111");
+  assert.equal(encodeBase58(new Uint8Array([0, 0, 1])), "112");
+  assert.equal(encodeBase58(new Uint8Array(0)), "");
+
+  assert.throws(() => decodePubkey(""));
+  assert.throws(() => decodePubkey(key + "1"));
+  assert.throws(() => decodePubkey("1".repeat(33)));
+  assert.throws(() => decodePubkey("1".repeat(31)));
+  assert.throws(() => decodePubkey("0" + key.slice(1)));
+  assert.throws(() => decodePubkey("é" + key.slice(1)));
+  assert.throws(() => decodePubkey("z".repeat(44)));
+  assert.throws(() => decodePubkey(5));
+  assert.throws(() => encodePubkey(new Uint8Array(31)));
+  assert.throws(() => isOnEd25519Curve(new Uint8Array(31)));
+
+  assert.equal(SOL_RESERVED_PUBKEYS.length, 30);
+  assert.equal(new Set(SOL_RESERVED_PUBKEYS).size, 30);
+  for (const id of SOL_RESERVED_PUBKEYS) {
+    assert.equal(decodePubkey(id).length, 32, id);
+    assert.equal(isReservedSolanaPubkey(id), true);
+  }
+  assert.equal(isReservedSolanaPubkey(key), false);
+  assert.equal(isReservedSolanaPubkey(5), false);
+});
+
+test("Bitcoin primitives: compressed secp256k1 keys and BIP-173 / BIP-350 SegWit addresses", () => {
+  const pk = CHAIN_FIXTURES[BTC_SIG].invite.bob_btc_pubkey;
+  assert.equal(validateCompressedPubkey(pk).ok, true);
+  assert.equal(validateCompressedPubkey(pk).bytes.length, 33);
+  assert.equal(validateCompressedPubkey(pk.toUpperCase()).ok, false);
+  assert.equal(validateCompressedPubkey(5).ok, false);
+  assert.equal(validateCompressedPubkey("02" + "00".repeat(31) + "05").ok, false);
+  assert.equal(validateCompressedPubkey("02" + "00".repeat(31) + "01").ok, true);
+
+  const p2wpkhSignet = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
+  const p2wpkhRegtest = "bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080";
+  const p2trSignet = "tb1pqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesf3hn0c";
+  assert.equal(validateBtcAddress(p2wpkhSignet, "signet").kind, "p2wpkh");
+  assert.equal(validateBtcAddress(p2wpkhRegtest, "regtest").kind, "p2wpkh");
+  assert.equal(validateBtcAddress(p2trSignet).kind, "p2tr");
+  assert.equal(validateBtcAddress(p2trSignet.toUpperCase()).ok, true);
+  assert.equal(validateBtcAddress(p2wpkhSignet, "regtest").code, "WRONG_NETWORK_ADDRESS");
+
+  const mixedCase = "tb1qW508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
+  const badChecksum = p2wpkhSignet.slice(0, -1) + (p2wpkhSignet.endsWith("x") ? "z" : "x");
+  const badTaproot = p2trSignet.slice(0, -1) + (p2trSignet.endsWith("0") ? "2" : "0");
+  for (const bad of [
+    "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2",
+    "3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy",
+    "mipcBbFg9gMiCh81Kj8tqqdgoZub1ZJRfn",
+    mixedCase,
+    badChecksum,
+    badTaproot,
+    "tb1",
+    "",
+    5,
+    ` ${p2wpkhSignet}`,
+    "ltc1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+  ]) {
+    const res = validateBtcAddress(bad);
+    assert.equal(res.ok, false, String(bad));
+    assert.equal(res.code, "INVALID_BTC_ADDRESS");
+  }
+});
+
+test("quotePartyKey separates chains and applies the right case rules", () => {
+  const eth = { bob_eth: "0xAbCd" + "0".repeat(36) };
+  const eth2 = { bob_eth: "0xabcd" + "0".repeat(36) };
+  assert.equal(quotePartyKey(eth), quotePartyKey(eth2));
+  const sol = { chain: "solana", bob_sol: "AbC" };
+  const sol2 = { chain: "solana", bob_sol: "abc" };
+  assert.notEqual(quotePartyKey(sol), quotePartyKey(sol2));
+  const btc = { chain: "bitcoin", bob_btc_pubkey: "02AB" };
+  assert.equal(quotePartyKey(btc), "bitcoin:02ab");
+  assert.notEqual(quotePartyKey({ bob_eth: "abc" }), quotePartyKey({ chain: "solana", bob_sol: "abc" }));
+  assert.equal(quotePartyAddress(null), "");
+  assert.equal(chainOfFields(null), "ethereum");
+});

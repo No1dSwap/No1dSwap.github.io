@@ -204,6 +204,14 @@ section[tabindex="-1"]:focus {
   color: var(--usdc);
 }
 
+.c-sol {
+  color: var(--sol);
+}
+
+.c-btc {
+  color: var(--btc);
+}
+
 .c-safe {
   color: var(--safe);
 }
@@ -726,6 +734,18 @@ section[tabindex="-1"]:focus {
   color: var(--usdc);
 }
 
+.badge-pair-sol {
+  border-color: var(--sol-rule);
+  background: var(--sol-bg);
+  color: var(--sol);
+}
+
+.badge-pair-btc {
+  border-color: var(--btc-rule);
+  background: var(--btc-bg);
+  color: var(--btc);
+}
+
 .badge-demo {
   border-color: var(--rule-2);
   background: var(--bg);
@@ -792,6 +812,16 @@ section[tabindex="-1"]:focus {
 .amt-usdc .amt-val,
 .amt-usdc .amt-unit {
   color: var(--usdc);
+}
+
+.amt-sol .amt-val,
+.amt-sol .amt-unit {
+  color: var(--sol);
+}
+
+.amt-btc .amt-val,
+.amt-btc .amt-unit {
+  color: var(--btc);
 }
 
 /* ==========================================================================
@@ -2697,6 +2727,16 @@ section[tabindex="-1"]:focus {
   box-shadow: var(--shadow-panel-hover), 0 0 22px rgba(147, 168, 255, 0.09);
 }
 
+.offer-card-testchain {
+  border-left-color: var(--sol);
+}
+
+.offer-card-testchain:hover {
+  border-color: var(--sol-rule);
+  border-left-color: var(--sol);
+  box-shadow: var(--shadow-panel-hover), 0 0 22px rgba(195, 162, 255, 0.09);
+}
+
 .offer-card-local {
   border-left-color: var(--due);
 }
@@ -2753,6 +2793,14 @@ section[tabindex="-1"]:focus {
 
 .offer-leg-usdc {
   border-left-color: var(--usdc);
+}
+
+.offer-leg-sol {
+  border-left-color: var(--sol);
+}
+
+.offer-leg-btc {
+  border-left-color: var(--btc);
 }
 
 .offer-leg-noid {

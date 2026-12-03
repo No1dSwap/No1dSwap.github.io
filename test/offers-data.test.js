@@ -959,3 +959,152 @@ test("parseOffersSnapshot defense-in-depth for ERC-20 v: 2: keeps pinned Mainnet
     assert.equal(o.decoded.fields.contract, PINNED_MAINNET_ERC20);
   }
 });
+
+// ---------------------------------------------------------------------------
+// Solana devnet (v: 3) and Bitcoin signet (v: 4) test-network offers
+// ---------------------------------------------------------------------------
+
+import { encodeChainInvite } from "../js/invite-codec.js";
+import { CHAIN_FIXTURES } from "./chain-fixtures.mjs";
+
+function chainEnvelopeCode(obj) {
+  const payload = Buffer.from(JSON.stringify(obj), "utf8");
+  const csum = Buffer.from(sha256(payload).subarray(0, 4));
+  return `no1dinv1:${Buffer.concat([payload, csum]).toString("base64url")}`;
+}
+
+function chainRawOffer(n, code, overrides = {}) {
+  const fill = "0123456789abcdef"[n % 16];
+  return makeRawOffer({
+    code,
+    event_id: makePowEventId(fill),
+    d: String(n % 10).repeat(32),
+    pubkey: fill.repeat(64),
+    ...overrides,
+  });
+}
+
+test("offers snapshot lists Solana devnet and Bitcoin signet offers, with exact decoded amounts", () => {
+  const snap = parseOffersSnapshot(
+    makeRawSnapshot({
+      offers: [
+        chainRawOffer(1, CHAIN_FIXTURES.solDevnetSol.code),
+        chainRawOffer(2, CHAIN_FIXTURES.solDevnetUsdc.code),
+        chainRawOffer(3, CHAIN_FIXTURES.btcSignet.code),
+        chainRawOffer(4, makeValidInviteCode({ network: "mainnet", seed: 4 })),
+      ],
+    }),
+    BASE_NOW_MS,
+  );
+  assert.equal(snap.ok, true);
+  assert.equal(snap.offersVisible, true);
+  assert.equal(snap.offers.length, 4);
+  assert.equal(snap.droppedCount, 0);
+  const byChain = Object.fromEntries(
+    snap.offers.map((o) => [`${o.decoded.fields.chain || "ethereum"}:${o.decoded.fields.asset}`, o]),
+  );
+  assert.equal(byChain["solana:SOL"].decoded.fields.quote_amount, "0.001");
+  assert.equal(byChain["solana:USDC"].decoded.fields.quote_amount, "10");
+  assert.equal(byChain["bitcoin:BTC"].decoded.fields.quote_amount, "0.001");
+  assert.equal(byChain["ethereum:ETH"].decoded.fields.network, "mainnet");
+  for (const key of ["solana:SOL", "solana:USDC", "bitcoin:BTC"]) {
+    const o = byChain[key];
+    assert.equal(o.decoded.testnetOnly, true);
+    assert.equal(o.decoded.uri, null);
+    assert.equal(o.flags.duplicatePayload, false);
+    assert.equal(o.flags.repeatedBobAddress, false);
+    assert.equal(o.code, o.decoded.canonicalCode);
+  }
+});
+
+test("offers snapshot drops Solana/Bitcoin localnet, regtest, mainnet, tampered, and cross-chain offers", () => {
+  const mainnetSol = chainEnvelopeCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet" });
+  const mainnetBtc = chainEnvelopeCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" });
+  const mainnetBtcAlias = chainEnvelopeCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "btc-mainnet" });
+  const overCap = chainEnvelopeCode({ ...CHAIN_FIXTURES.btcSignet.invite, btc_sats: "2000001" });
+  const wrongKeys = chainEnvelopeCode({ ...CHAIN_FIXTURES.btcSignet.invite, bob_sol: "x" });
+  const flipped = CHAIN_FIXTURES.btcSignet.code.slice(0, -1) + (CHAIN_FIXTURES.btcSignet.code.endsWith("A") ? "B" : "A");
+  const codes = [
+    CHAIN_FIXTURES.solLocalnetSol.code,
+    CHAIN_FIXTURES.btcRegtest.code,
+    mainnetSol,
+    mainnetBtc,
+    mainnetBtcAlias,
+    overCap,
+    wrongKeys,
+    flipped,
+    JSON.stringify(CHAIN_FIXTURES.btcSignet.invite), // raw JSON is never a wire code
+  ];
+  const snap = parseOffersSnapshot(
+    makeRawSnapshot({ offers: codes.map((c, i) => chainRawOffer(i + 1, c)) }),
+    BASE_NOW_MS,
+  );
+  assert.equal(snap.ok, true);
+  assert.equal(snap.offers.length, 0);
+  assert.equal(snap.droppedCount, codes.length);
+});
+
+test("offers snapshot ignores forged metadata on Solana/Bitcoin entries and derives every field from the code", () => {
+  const forged = chainRawOffer(1, CHAIN_FIXTURES.btcSignet.code, {
+    network: "mainnet",
+    btc_sats: "99999999999",
+    bob_btc_pubkey: "02" + "11".repeat(32),
+    uri: "no1d-invite://invite?code=x",
+    chain: "ethereum",
+  });
+  const snap = parseOffersSnapshot(makeRawSnapshot({ offers: [forged] }), BASE_NOW_MS);
+  assert.equal(snap.offers.length, 1);
+  const f = snap.offers[0].decoded.fields;
+  assert.equal(f.network, "signet");
+  assert.equal(f.btc_sats, "100000");
+  assert.equal(f.bob_btc_pubkey, CHAIN_FIXTURES.btcSignet.invite.bob_btc_pubkey);
+  assert.equal(snap.offers[0].decoded.uri, null);
+});
+
+test("offers snapshot flags repeated Bob keys and duplicate payloads across Solana and Bitcoin offers", () => {
+  const sameBob = encodeChainInvite({
+    ...CHAIN_FIXTURES.solDevnetSol.invite,
+    sol_amount_units: "2000000",
+  }).canonicalCode;
+  const snap = parseOffersSnapshot(
+    makeRawSnapshot({
+      offers: [
+        chainRawOffer(1, CHAIN_FIXTURES.solDevnetSol.code),
+        chainRawOffer(2, sameBob),
+        chainRawOffer(3, CHAIN_FIXTURES.btcSignet.code),
+        chainRawOffer(4, CHAIN_FIXTURES.btcSignet.code),
+        chainRawOffer(5, CHAIN_FIXTURES.solDevnetUsdc.code),
+      ],
+    }),
+    BASE_NOW_MS,
+  );
+  assert.equal(snap.offers.length, 5);
+  const sol = snap.offers.filter((o) => o.decoded.fields.asset === "SOL");
+  assert.equal(sol.length, 2);
+  for (const o of sol) assert.equal(o.flags.repeatedBobAddress, true);
+  const btc = snap.offers.filter((o) => o.decoded.fields.asset === "BTC");
+  for (const o of btc) {
+    assert.equal(o.flags.duplicatePayload, true);
+    assert.equal(o.flags.duplicateCount, 2);
+    assert.equal(o.flags.distinctPubkeys, 2);
+  }
+  const usdc = snap.offers.find((o) => o.decoded.fields.asset === "USDC");
+  assert.equal(usdc.flags.repeatedBobAddress, false);
+  assert.equal(usdc.flags.duplicatePayload, false);
+});
+
+test("resolveOfferForDisplay accepts Solana devnet and Bitcoin signet codes and refuses local, mainnet, and invalid ones", () => {
+  for (const name of ["solDevnetSol", "solDevnetUsdc", "btcSignet"]) {
+    const entry = resolveOfferForDisplay({ code: CHAIN_FIXTURES[name].code, live: true });
+    assert.ok(entry, name);
+    assert.equal(entry.decoded.canonicalCode, CHAIN_FIXTURES[name].code);
+  }
+  for (const code of [
+    CHAIN_FIXTURES.solLocalnetSol.code,
+    CHAIN_FIXTURES.btcRegtest.code,
+    chainEnvelopeCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet" }),
+    "no1dinv1:AAAA",
+  ]) {
+    assert.equal(resolveOfferForDisplay({ code }), null);
+  }
+});

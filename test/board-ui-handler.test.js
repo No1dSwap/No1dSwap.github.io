@@ -321,7 +321,14 @@ test("v0.3.0 ERC-20 UI: zero HTML sinks/inline styles, pair filter (USDT before 
     );
     assert.ok(pairGroup);
     const pairLabels = pairGroup.children.map((b) => b.textContent);
-    assert.deepEqual(pairLabels, ["All", "NOID / ETH", "NOID / USDT", "NOID / USDC"]);
+    assert.deepEqual(pairLabels, [
+      "All",
+      "NOID / ETH",
+      "NOID / USDT",
+      "NOID / USDC",
+      "NOID / SOL",
+      "NOID / BTC",
+    ]);
 
     // 2. All cards include ETH, USDT, and USDC samples with proper badges, token contract & Tether/Circle notes
     const fullBoardText = boardRoot.textContent;
@@ -1106,5 +1113,250 @@ test("social preview metadata: self-hosted 1200x630 og-card.png, Open Graph & Tw
   assert.ok(releaseSpans.length >= 6, "expected data-release-version spans in index.html");
   for (const ver of releaseSpans) {
     assert.equal(ver, "v0.3.1", `stale static data-release-version span: ${ver}`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Solana devnet (v: 3) and Bitcoin signet (v: 4) test-network UI
+// ---------------------------------------------------------------------------
+
+import { encodeChainInvite } from "../js/invite-codec.js";
+import { parseOffersSnapshot } from "../js/offers-data.js";
+import { DEMO_OFFERS } from "../js/sample-offers.js";
+import { CHAIN_FIXTURES } from "./chain-fixtures.mjs";
+
+function chainWireCode(obj) {
+  const payload = Buffer.from(JSON.stringify(obj), "utf8");
+  const csum = Buffer.from(sha256(payload).subarray(0, 4));
+  return `no1dinv1:${Buffer.concat([payload, csum]).toString("base64url")}`;
+}
+
+function makeChainSnapshot(nowMs) {
+  const entry = (n, code) => ({
+    event_id: "00000" + "abcdef0123456789"[n].repeat(59),
+    d: String(n).repeat(32),
+    pubkey: "abcdef0123456789"[n].repeat(64),
+    created_at: "2026-11-26T20:25:00Z",
+    expires_at: "2026-11-26T22:25:00Z",
+    pow_bits: 16,
+    code,
+    note: "preview",
+    liveness: { status: "online", last_seen_at: "2026-11-26T20:28:00Z", has_heartbeat: true },
+    relays: ["wss://relay.example.org"],
+  });
+  return parseOffersSnapshot(
+    {
+      v: 1,
+      sample: false,
+      generated_at: "2026-11-26T20:29:00Z",
+      min_pow_bits: 16,
+      relays: [],
+      offers: [
+        entry(1, CHAIN_FIXTURES.solDevnetSol.code),
+        entry(2, CHAIN_FIXTURES.solDevnetUsdc.code),
+        entry(3, CHAIN_FIXTURES.btcSignet.code),
+      ],
+    },
+    nowMs,
+  );
+}
+
+function withMockDocument(fn) {
+  const elementsById = new Map();
+  const boardRoot = new MockNode("div");
+  boardRoot.setAttribute("id", "bulletin-board-root");
+  elementsById.set("bulletin-board-root", boardRoot);
+  const toolRoot = new MockNode("div");
+  toolRoot.setAttribute("id", "invite-tool-root");
+  elementsById.set("invite-tool-root", toolRoot);
+  const body = new MockNode("body");
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  globalThis.window = { setTimeout: () => 1, clearTimeout: () => {} };
+  globalThis.document = {
+    readyState: "complete",
+    body,
+    activeElement: null,
+    createElement: (tag) => new MockNode(tag),
+    createElementNS: (ns, tag) => new MockNode(tag, ns),
+    createTextNode: (txt) => {
+      const n = new MockNode("#text");
+      n._text = String(txt);
+      return n;
+    },
+    getElementById: (id) => elementsById.get(id) || findOne(body, (n) => n.id === id),
+    querySelector: () => null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  try {
+    return fn({ boardRoot, toolRoot, body });
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin;
+  }
+}
+
+test("Solana devnet and Bitcoin signet offers render as labelled test-network cards with devnet/signet filters", () => {
+  const nowMs = Date.parse("2026-11-26T20:30:00Z");
+  withMockDocument(({ boardRoot, body }) => {
+    mountBoardWidgets({ offersSnapshot: makeChainSnapshot(nowMs), nowMs });
+    const text = boardRoot.textContent;
+
+    // Clear test-network labelling, never a mainnet badge on these cards.
+    assert.match(text, /Solana Devnet \(test network\)/);
+    assert.match(text, /Bitcoin Signet \(test network\)/);
+    assert.match(text, /Real NOID · Test SOL/);
+    assert.match(text, /Real NOID · Test USDC/);
+    assert.match(text, /Real NOID · Test BTC/);
+    assert.match(text, /Test network only/);
+    assert.match(text, /NOID \/ SOL/);
+    assert.match(text, /NOID \/ BTC/);
+    assert.match(text, /5,000 NOID \/ SOL/);
+    assert.match(text, /0\.001/);
+    assert.match(text, /Bob's Solana address/);
+    assert.match(text, /Bob's Bitcoin public key/);
+    assert.match(text, /does not pin devnet programs/);
+    assert.match(text, /Issuer risk \(Circle\): USDC is a centralized SPL token/);
+    assert.doesNotMatch(text, /not yet deployed/i);
+    assert.doesNotMatch(text, /no1d-invite/);
+    assert.equal(findOne(boardRoot, (n) => n.tagName === "A" && /no1d-invite/.test(n.getAttribute("href") || "")), null);
+
+    const networkGroup = findOne(boardRoot, (n) => n.getAttribute("aria-labelledby") === "board-network-filter-label");
+    assert.deepEqual(
+      networkGroup.children.map((b) => b.textContent),
+      ["All", "Mainnet", "Sepolia", "Solana devnet (test)", "Bitcoin signet (test)"],
+    );
+    const pairGroup = findOne(boardRoot, (n) => n.getAttribute("aria-labelledby") === "board-pair-filter-label");
+    const [pairAll, , , pairUsdc, pairSol, pairBtc] = pairGroup.children;
+
+    networkGroup.children[3].dispatch("click"); // Solana devnet
+    assert.match(boardRoot.textContent, /Solana Devnet \(test network\)/);
+    assert.doesNotMatch(boardRoot.textContent, /Bitcoin Signet \(test network\)/);
+    assert.doesNotMatch(boardRoot.textContent, /Sample listing \(Sepolia\)/);
+
+    networkGroup.children[4].dispatch("click"); // Bitcoin signet
+    assert.match(boardRoot.textContent, /Bitcoin Signet \(test network\)/);
+    assert.doesNotMatch(boardRoot.textContent, /Solana Devnet \(test network\)/);
+    networkGroup.children[0].dispatch("click");
+
+    pairSol.dispatch("click");
+    assert.match(boardRoot.textContent, /Real NOID · Test SOL/);
+    assert.doesNotMatch(boardRoot.textContent, /Real NOID · Test BTC/);
+    assert.doesNotMatch(boardRoot.textContent, /Real NOID · Test USDC/);
+    pairBtc.dispatch("click");
+    assert.match(boardRoot.textContent, /Real NOID · Test BTC/);
+    assert.doesNotMatch(boardRoot.textContent, /Real NOID · Test SOL/);
+    pairUsdc.dispatch("click");
+    assert.match(boardRoot.textContent, /Solana Devnet \(test network\)/);
+    assert.match(boardRoot.textContent, /Sepolia Testnet|Sepolia/);
+    pairAll.dispatch("click");
+
+    // Desktop handoff for a Solana card is copy-only: no link element and no no1d-invite text.
+    networkGroup.children[3].dispatch("click");
+    const openBtn = findOne(boardRoot, (n) => n.tagName === "BUTTON" && n.textContent === "Open in Desktop");
+    assert.ok(openBtn);
+    openBtn.dispatch("click");
+    assert.match(body.textContent, /Test network invitation: copy the code/);
+    assert.match(body.textContent, /no1dinv1:/);
+    assert.match(body.textContent, /copy-only handoff/);
+    assert.equal(findOne(body, (n) => n.tagName === "A"), null);
+    assert.doesNotMatch(body.textContent, /no1d-invite/);
+    assert.equal(findOne(body, (n) => n.tagName === "BUTTON" && /Launch/i.test(n.textContent)), null);
+    const copyBtn = findOne(body, (n) => n.tagName === "BUTTON" && n.textContent === "Copy no1dinv1: Code");
+    assert.ok(copyBtn);
+  });
+});
+
+test("Inspector reads Solana and Bitcoin test-network codes and refuses mainnet, secrets, and sample Bob addresses", () => {
+  const nowMs = Date.parse("2026-11-26T20:30:00Z");
+  withMockDocument(({ toolRoot }) => {
+    mountBoardWidgets({ offersSnapshot: makeChainSnapshot(nowMs), nowMs });
+    const input = findOne(toolRoot, (n) => n.id === "inspect-code-input");
+    const region = findOne(toolRoot, (n) => n.id === "inspect-result-region");
+    const inspect = (value) => {
+      input.value = value;
+      input.dispatch("input");
+      return region.textContent;
+    };
+    const hasCopy = () => findOne(region, (n) => n.tagName === "BUTTON" && n.textContent === "Copy no1dinv1:") !== null;
+    const hasLink = () => findOne(region, (n) => n.tagName === "A") !== null;
+
+    const solUsdc = inspect(CHAIN_FIXTURES.solDevnetUsdc.code);
+    assert.match(solUsdc, /Test network only/);
+    assert.match(solUsdc, /Solana Devnet \(test network\)/);
+    assert.match(solUsdc, /NOID \/ USDC/);
+    assert.match(solUsdc, /10 USDC/);
+    assert.match(solUsdc, /\(10000000 base units · 6 dec\)/);
+    assert.match(solUsdc, /12\.5 NOID/);
+    assert.match(solUsdc, new RegExp(CHAIN_FIXTURES.solDevnetUsdc.invite.program));
+    assert.match(solUsdc, /SPL mint \(USDC, pinned\)/);
+    assert.match(solUsdc, /Within Solana Devnet \(test network\) caps \(≤ 20 NOID, ≤ 25 USDC\)/);
+    assert.match(solUsdc, /freeze token accounts/);
+    assert.doesNotMatch(solUsdc, /Pinned contract/);
+    assert.equal(hasCopy(), true);
+    assert.equal(hasLink(), false);
+
+    const solSol = inspect(CHAIN_FIXTURES.solDevnetSol.code);
+    assert.match(solSol, /\(1000000 lamports · 9 dec\)/);
+    assert.match(solSol, /Within Solana Devnet \(test network\) caps \(≤ 20 NOID, ≤ 0\.5 SOL\)/);
+    assert.doesNotMatch(solSol, /Issuer risk/);
+
+    const btc = inspect(CHAIN_FIXTURES.btcSignet.code);
+    assert.match(btc, /Bitcoin Signet \(test network\)/);
+    assert.match(btc, /\(100000 sats · 8 dec\)/);
+    assert.match(btc, /Bob's Bitcoin public key/);
+    assert.match(btc, new RegExp(CHAIN_FIXTURES.btcSignet.invite.bob_btc_pubkey));
+    assert.match(btc, /Within Bitcoin Signet \(test network\) caps \(≤ 20 NOID, ≤ 0\.02 BTC\)/);
+    assert.equal(hasLink(), false);
+
+    // Local rehearsal networks are readable but labelled.
+    assert.match(inspect(CHAIN_FIXTURES.btcRegtest.code), /Bitcoin Regtest \(test network\)/);
+    assert.match(inspect(CHAIN_FIXTURES.solLocalnetSol.code), /Solana Localnet \(test network\)/);
+
+    // Raw JSON and URI forms are inspection-only.
+    const jsonText = inspect(JSON.stringify(CHAIN_FIXTURES.btcSignet.invite));
+    assert.match(jsonText, /inspection only/);
+    assert.equal(hasCopy(), false);
+    const uriText = inspect(`no1d-invite://invite?code=${encodeURIComponent(CHAIN_FIXTURES.btcSignet.code)}`);
+    assert.match(uriText, /inspection only/);
+    assert.equal(hasCopy(), false);
+
+    // Mainnet is refused fail-closed with no copy or handoff.
+    for (const obj of [
+      { ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet" },
+      { ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" },
+    ]) {
+      const refused = inspect(chainWireCode(obj));
+      assert.match(refused, /Refused — mainnet is disabled for this chain/);
+      assert.equal(hasCopy(), false);
+      assert.equal(findOne(region, (n) => n.tagName === "BUTTON" && n.textContent === "Open in Desktop"), null);
+    }
+    assert.match(
+      inspect(chainWireCode({ ...CHAIN_FIXTURES.btcSignet.invite, seed: "x" })),
+      /secret or key material/,
+    );
+
+    // A built-in sample Bob NOID address disables copy and handoff.
+    const sampleBob = decodeInvite(DEMO_OFFERS[0].code).fields.bob_noid;
+    const sampleCode = encodeChainInvite({ ...CHAIN_FIXTURES.btcSignet.invite, bob_noid: sampleBob }).canonicalCode;
+    const sampleText = inspect(sampleCode);
+    assert.match(sampleText, /Built-in sample Bob address/);
+    assert.equal(hasCopy(), false);
+    assert.equal(findOne(region, (n) => n.tagName === "BUTTON" && n.textContent === "Open in Desktop"), null);
+  });
+});
+
+test("Solana and Bitcoin UI code keeps the CSP invariants and no launch link", () => {
+  assert.doesNotMatch(src, /Open in Desktop \(no1d-invite:\)/);
+  assert.match(src, /function openChainHandoff\(decoded\)/);
+  assert.match(src, /const CHAIN_DESKTOP_NOTE =/);
+  // The copy-only chain handoff never builds a no1d-invite: URI.
+  const chainHandoff = src.slice(src.indexOf("function openChainHandoff"), src.indexOf("return { openHandoff, closeModal };"));
+  assert.doesNotMatch(chainHandoff, /buildInviteUri|URI_PREFIX|href|launchLink/);
+  const codec = readFileSync(new URL("../js/invite-codec.js", import.meta.url), "utf8");
+  for (const [name, text] of [["invite-codec.js", codec], ["board-ui.js", src]]) {
+    assert.doesNotMatch(text, /\.innerHTML\b|insertAdjacentHTML|document\.write|\beval\s*\(|new\s+Function/, name);
+    assert.doesNotMatch(text, /https?:\/\//, `${name} must carry no third-party URL`);
   }
 });
