@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- This page asks the Ethereum RPC chosen below (read-only calls, only when a button is pressed), so connect-src
+       allows https:. Everything else stays locked to this site.
+       Public hosting must also set HTTP response headers:
+       Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https: http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'
+       X-Content-Type-Options: nosniff
+       Referrer-Policy: no-referrer -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https: http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="No1d Swap Ethereum swap explorer: a read-only page that looks up a lock ID on the pinned HTLCPoseidonV2 and HTLCPoseidonERC20 contracts and checks their live runtime code. No wallet, no keys.">
+  <meta name="referrer" content="no-referrer">
+  <title>Ethereum swap explorer — No1d Swap</title>
+  <link rel="canonical" href="https://no1dswap.github.io/explorer.html">
+  <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/main.css">
+  <link rel="stylesheet" href="./styles/explorer.css">
+  <noscript><link rel="stylesheet" href="./styles/noscript.css"></noscript>
+  <script type="module" src="./js/explorer-ui.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html" aria-label="No1d Swap home">
+        <img class="brand-mark" src="./assets/logo.svg" alt="" width="28" height="28">
+        <span class="brand-name">No1d <span class="brand-dia" aria-hidden="true"></span> Swap</span>
+      </a>
+      <nav class="explorer-nav" aria-label="Explorer navigation">
+        <a class="nav-link" href="#lookup">Lock lookup</a>
+        <a class="nav-link" href="#verify">Contracts</a>
+        <a class="nav-link" href="./index.html">Home</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <section class="section explorer-intro" aria-labelledby="explorer-heading">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow">Read-only explorer</span>
+          <h1 class="section-title" id="explorer-heading">Ethereum swap explorer</h1>
+          <p class="section-lead">
+            Paste a lock ID to see what the pinned No1d Swap contracts hold for it: status, parties, asset, amount, hashlock and timelock. Everything is read straight from a public Ethereum RPC by your browser.
+          </p>
+        </div>
+
+        <div class="trust-callout" role="note" aria-label="Read-only notice">
+          <span class="trust-callout-label">100% read-only</span>
+          <p>
+            This page never asks you to connect a wallet and never asks for a private key, seed phrase, or swap secret. It cannot sign or send anything. It only makes read calls (<code>eth_call</code>, <code>eth_getCode</code>, <code>eth_getBlockByNumber</code>) to the RPC you pick below, and only when you press a button. That RPC provider can see your IP address and the lock ID you ask about.
+          </p>
+        </div>
+
+        <noscript>
+          <p class="form-error">This explorer needs JavaScript to query the chain. Nothing is sent anywhere until you press a button.</p>
+        </noscript>
+
+        <div class="explorer-controls" aria-label="Network and RPC">
+          <fieldset class="net-toggle">
+            <legend class="form-label">Network</legend>
+            <div class="net-toggle-row" role="radiogroup" aria-label="Network">
+              <label class="net-option">
+                <input type="radio" name="network" value="mainnet" id="net-mainnet" checked>
+                <span>Ethereum Mainnet</span>
+              </label>
+              <label class="net-option">
+                <input type="radio" name="network" value="sepolia" id="net-sepolia">
+                <span>Sepolia testnet</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="form-field rpc-field">
+            <label class="form-label" for="rpc-url">RPC URL (optional)</label>
+            <input class="form-input mono" id="rpc-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="2048" placeholder="https://your-node.example">
+            <p class="form-hint" id="rpc-hint">Leave empty to use the public defaults.</p>
+            <p class="form-error" id="rpc-error" role="alert" hidden></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="lookup" aria-labelledby="lookup-heading" tabindex="-1">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow">Lock ID lookup</span>
+          <h2 class="section-title" id="lookup-heading">Look up a lock</h2>
+          <p class="section-lead">The lock ID is 32 bytes: <code>0x</code> plus 64 hex characters. Both the ETH contract and the ERC-20 (USDT / USDC) contract are asked.</p>
+        </div>
+
+        <form class="lookup-form" id="lookup-form" novalidate autocomplete="off">
+          <div class="form-field">
+            <label class="form-label" for="lock-id">Lock ID</label>
+            <input class="form-input mono" id="lock-id" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="0x…" aria-describedby="lock-id-error">
+            <p class="form-error" id="lock-id-error" role="alert" hidden></p>
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit" id="lookup-button">Look up</button>
+          </div>
+        </form>
+
+        <div class="lookup-result" id="lookup-result" role="region" aria-live="polite" aria-label="Lookup result"></div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="verify" aria-labelledby="verify-heading" tabindex="-1">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow">Contract verification</span>
+          <h2 class="section-title" id="verify-heading">Are these the contracts they claim to be?</h2>
+          <p class="section-lead">
+            The page reads the live runtime code of each pinned contract and compares its <code>keccak256</code> hash with the hash pinned in the desktop program. Sourcify links show the matching source.
+          </p>
+        </div>
+
+        <div class="form-actions verify-actions">
+          <button class="btn btn-secondary" type="button" id="verify-button">Verify live on the chosen network</button>
+          <span class="form-hint" id="verify-network-hint"></span>
+        </div>
+
+        <div class="verify-banner" id="verify-banner" role="status" aria-live="polite" hidden></div>
+        <p class="form-hint verify-caveat" id="verify-caveat" hidden>
+          This is about the swap contracts only. The USDT and USDC token contracts keep their issuers' own admin controls (freeze, blacklist, pause, upgrade).
+        </p>
+
+        <div class="contracts-grid" id="verify-cards"></div>
+
+        <details class="events-box" id="events-box">
+          <summary>Recent events (optional)</summary>
+          <div class="events-body">
+            <p class="form-hint">
+              Scans a short recent window of <code>Locked</code>, <code>Claimed</code> and <code>Refunded</code> events from the two pinned contracts. It is a bounded window, not a total, and it only runs when you press the button.
+            </p>
+            <div class="form-actions">
+              <button class="btn btn-secondary" type="button" id="scan-button">Scan recent events</button>
+            </div>
+            <div class="events-result" id="events-result" role="region" aria-live="polite" aria-label="Recent events"></div>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-meta">
+        <strong>00Para/noid-swap · MIT License</strong>
+        <p>
+          Static page: no cookies, no trackers, no wallet connection, no keys. Network calls go only to the Ethereum RPC you choose, and only on a button press. Everything shown is public chain data; check anything that matters against the desktop program.
+        </p>
+      </div>
+      <nav class="footer-links" aria-label="Repository links">
+        <a href="./index.html">No1d Swap home</a>
+        <a href="https://github.com/00Para/noid-swap" target="_blank" rel="noopener noreferrer">Source Repository</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

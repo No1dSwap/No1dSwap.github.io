@@ -9,7 +9,7 @@ A standalone, zero-dependency static website for **No1d Swap** (`00Para/noid-swa
 > The website is just a bulletin board—it never touches keys, never signs anything, and can vanish mid-swap without affecting your funds. The desktop program handles the swap.
 
 - **What this site is:** plain HTML, CSS, SVG, and vanilla ES modules served statically. It explains how No1d Swap works, publishes the Ed25519 release verification commands, displays an optional same-origin reference price snapshot (`./data/market.json`) with a local rate calculator, previews Sepolia-only sample listings, and inspects/formats `no1dinv1:` invitation codes entirely inside your browser.
-- **What this site is not:** not a wallet, not a bridge, not an exchange, not a signer, and not a live market. There are zero external scripts, zero CDNs, zero third-party fonts, zero trackers, zero cookies, zero wallet connections, and zero third-party network calls (the only browser fetches are same-origin `./data/market.json`, `./data/offers.json`, and self-hosted fonts in `./assets/fonts/`).
+- **What this site is not:** not a wallet, not a bridge, not an exchange, not a signer, and not a live market. There are zero external scripts, zero CDNs, zero third-party fonts, zero trackers, zero cookies, zero wallet connections, and zero third-party network calls from `index.html` (its only browser fetches are same-origin `./data/market.json`, `./data/offers.json`, and self-hosted fonts in `./assets/fonts/`; the separate read-only `explorer.html` contacts a public Ethereum RPC only when a button is pressed, see below).
 - **Informational only — never deposit from a website:** every address and amount shown on this site is strictly informational. The desktop program reads every swap term from the invitation code and both chains itself before you approve anything.
 - **Code is the single source of truth:** every bulletin-board card and handoff modal renders amounts, network, implied rate, contract, and Bob's addresses strictly by decoding `no1dinv1:` via `decodeInvite()` and enforcing the pinned HTLC contract. Untrusted listing metadata is ignored, unpinned contracts are refused, and built-in Sepolia samples have copy and desktop handoff disabled.
 - **Sepolia-only test builder:** the browser invite formatter is restricted to Sepolia test format only and cannot create mainnet offers. For real swaps, Bob must generate his invitation inside the No1d Swap desktop program using a fresh swap key.
@@ -126,6 +126,17 @@ To discover public P2P offers over Nostr relays without ever letting visitors' b
 - **URI format:** `no1d-invite://invite?code=<encoded>` enforces the same size ceiling, pinned contract, and `no1dinv1:` rules, rejecting extra query parameters, credentials, ports, fragments, and unknown schemes.
 - **Public notes:** optional notes are sanitized local display metadata only and are never encoded into `no1dinv1:`.
 
+## Ethereum swap explorer (`explorer.html`)
+
+A read-only page that looks up a swap lock on the pinned Ethereum contracts straight from a public RPC. It is separate from `index.html`, which keeps `connect-src 'self'`.
+
+- **Lock lookup:** paste a 32-byte lock ID (`0x` plus 64 hex characters). The page calls `getLock(bytes32)` on both `HTLCPoseidonV2` (ETH) and `HTLCPoseidonERC20` (USDT / USDC) and shows status (`Locked`, `Claimed`, `Refunded`, `Not found`), sender, receiver, asset and exact amount (ETH 18 decimals, USDT / USDC 6 decimals, BigInt only), hashlock `A`, and the timelock `T_reveal` with a live refund countdown. "Not found" appears only when the contract reverts with `LockNotFound()`; any other RPC fault is shown as an error.
+- **Contract verification:** a button reads the live runtime code of each pinned contract (`eth_getCode`) and compares its `keccak256` with the pinned hash. Match, mismatch, no code and RPC failure stay distinct states. Sourcify links use `repo.sourcify.dev/<chainId>/<address>`; `exact_match` is claimed for mainnet only.
+- **Network and RPC:** a Mainnet / Sepolia toggle and an optional RPC URL. Empty means the public defaults, tried in order; a typed URL is used alone with no fallback. Only `https://` is accepted (plain `http://` for localhost). Every endpoint is checked with `eth_chainId` before its answers are trusted.
+- **Opt-in event scan:** "Recent events" is a collapsed section with a button. It reads a bounded recent window of `Locked`, `Claimed` and `Refunded` events. There is deliberately no headline "swaps settled" counter.
+- **Trust boundary:** no wallet connection, no key or secret input, no transactions, no cookies, no storage. The browser contacts the chosen RPC only when a button is pressed, and that provider sees the visitor's IP address and the lock ID. The page's own CSP therefore allows `connect-src https:` (and localhost); the response headers in the section above apply to this page too, with that one `connect-src` difference.
+- **Code:** `js/explorer-core.js` (pure, Node-testable), `js/explorer-ui.js` (DOM, `textContent` only), `styles/explorer.css`. Pins come from `js/invite-codec.js`. The Pages workflow publishes `explorer.html` next to `index.html`.
+
 ## Run the tests
 
 Requires Node.js 21 or later (zero dependencies):
@@ -134,12 +145,14 @@ Requires Node.js 21 or later (zero dependencies):
 node --test
 ```
 
-This runs `test/invite-codec.test.js`, `test/market-data.test.js`, `test/offers-data.test.js`, `test/update-market.test.js`, and `test/update-offers.test.js` (100% offline), verifying round-trip encoding/decoding, canonical code invariance, SHA-256 checksum rejection, truncation and oversize limits, strict 9-key rejection of extra/secret fields, pinned contract enforcement, display-text bidi/control/invisible-filler sanitization, mainnet and Sepolia cap enforcement, `no1d-invite:` URI validation, Sepolia sample offers, same-origin market snapshot validation, age/venue/volume thresholds, nullable price/share handling, local rate calculations, and the host updater's rate limiting, cross-checks, and atomic writes.
+This runs `test/explorer-core.test.js` and `test/explorer-static.test.js` (explorer ABI decoding, exact BigInt formatting, countdown states, code-hash checks, mock-RPC lookups and CSP/sink audits), `test/invite-codec.test.js`, `test/market-data.test.js`, `test/offers-data.test.js`, `test/update-market.test.js`, and `test/update-offers.test.js` (100% offline), verifying round-trip encoding/decoding, canonical code invariance, SHA-256 checksum rejection, truncation and oversize limits, strict 9-key rejection of extra/secret fields, pinned contract enforcement, display-text bidi/control/invisible-filler sanitization, mainnet and Sepolia cap enforcement, `no1d-invite:` URI validation, Sepolia sample offers, same-origin market snapshot validation, age/venue/volume thresholds, nullable price/share handling, local rate calculations, and the host updater's rate limiting, cross-checks, and atomic writes.
 
 ## File layout
 
 | Path | Purpose |
 |---|---|
+| `explorer.html` | Read-only Ethereum swap explorer (lock lookup, live contract verification, opt-in recent events); own CSP with `connect-src https:` for the user-chosen RPC |
+| `js/explorer-core.js`, `js/explorer-ui.js`, `styles/explorer.css` | Explorer core (validation, ABI decoding, BigInt formatting, countdown, code-hash check, JSON-RPC client), `textContent`-only page wiring, and styles |
 | `index.html` | Static landing page with strict CSP (`connect-src 'self'`), trust boundary, asset strip, swap walkthrough, limits/risks, download verification (`0.2.0`), and widget mount points |
 | `styles/tokens.css`, `styles/main.css` | Dark-first design tokens and responsive stylesheet (self-hosted `Inter` body, `Space Grotesk` display, & `JetBrains Mono` figures from `assets/fonts/`, neutral decode/diff/stale states, zero external assets) |
 | `assets/logo.svg`, `assets/protocol-diagram.svg`, `assets/fonts/` | Minimal SVG brand mark, trust-boundary / HTLC architecture diagram, and SHA-256-verified SIL OFL 1.1 variable fonts (`Inter`, `Space Grotesk`, `JetBrains Mono`) |

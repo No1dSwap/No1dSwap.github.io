@@ -1,0 +1,306 @@
+/* No1d Swap offer card viewer (offer.html). Builds on tokens.css and main.css; only what those lack. */
+
+.offer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-1);
+}
+
+.offer-intro {
+  border-top: 0;
+}
+
+/* The standing "unsigned" banner: always visible, above any card. */
+.offer-unsigned-banner {
+  max-width: 80ch;
+  margin-top: var(--s-6);
+  padding: var(--s-4) var(--s-5);
+  background: var(--due-bg);
+  border: 1px solid var(--due-rule);
+  border-left: 5px solid var(--due);
+  border-radius: 0 var(--r-panel) var(--r-panel) 0;
+  box-shadow: var(--shadow-panel);
+}
+
+.offer-banner-label {
+  display: block;
+  margin-bottom: var(--s-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--due);
+}
+
+.offer-unsigned-banner p {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+}
+
+.offer-result {
+  display: grid;
+  gap: var(--s-4);
+  margin-top: var(--s-5);
+  max-width: 80ch;
+}
+
+.offer-result:empty {
+  display: none;
+}
+
+.offer-empty {
+  margin-top: var(--s-5);
+}
+
+.offer-empty[hidden] {
+  display: none;
+}
+
+/* Mainnet / testnet badge */
+.offer-net {
+  display: block;
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--rule-2);
+  border-left-width: 5px;
+  border-radius: 0 var(--r-panel) var(--r-panel) 0;
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+}
+
+.offer-net-title {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+}
+
+.offer-net-mainnet {
+  border-color: var(--alarm-rule);
+  border-left-color: var(--alarm);
+  background: var(--alarm-bg);
+}
+
+.offer-net-mainnet .offer-net-title {
+  color: var(--alarm);
+}
+
+.offer-net-testnet {
+  border-color: var(--eth-rule);
+  border-left-color: var(--eth);
+  background: var(--eth-bg);
+}
+
+.offer-net-testnet .offer-net-title {
+  color: var(--eth);
+}
+
+/* The card itself */
+.offer-card {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-5);
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-top-color: var(--rule-2);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-panel);
+}
+
+.offer-card.is-expired {
+  border-color: var(--alarm-rule);
+  opacity: 0.82;
+}
+
+.offer-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-3);
+}
+
+.offer-eyebrow {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.offer-summary {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.offer-kv {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
+}
+
+.offer-kv-row {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: var(--s-3);
+  align-items: baseline;
+}
+
+@media (max-width: 640px) {
+  .offer-kv-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+.offer-kv dt {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.offer-kv dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+/* Remaining time */
+.offer-time {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.offer-time-open {
+  color: var(--quiet);
+}
+
+.offer-time-soon {
+  color: var(--due);
+}
+
+.offer-time-expired {
+  color: var(--alarm);
+}
+
+.offer-warnings {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.offer-warnings li {
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-ctl);
+  background: var(--bg);
+  color: var(--quiet);
+  font-size: var(--fs-sm);
+}
+
+.offer-expired-note {
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--alarm-rule);
+  border-left: 5px solid var(--alarm);
+  border-radius: 0 var(--r-panel) var(--r-panel) 0;
+  background: var(--alarm-bg);
+  color: var(--text);
+  font-size: var(--fs-base);
+}
+
+.offer-notice,
+.offer-source {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--faint);
+}
+
+.offer-error {
+  padding: var(--s-4) var(--s-5);
+  border: 1px solid var(--alarm-rule);
+  border-left: 5px solid var(--alarm);
+  border-radius: 0 var(--r-panel) var(--r-panel) 0;
+  background: var(--alarm-bg);
+  color: var(--text);
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+}
+
+.offer-error-title {
+  display: block;
+  margin-bottom: var(--s-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--alarm);
+}
+
+.offer-error p {
+  margin: 0;
+}
+
+.offer-text-box {
+  display: grid;
+  gap: 6px;
+}
+
+.offer-text-box textarea {
+  min-height: 0;
+}
+
+.offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.offer-actions .btn[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.offer-paste {
+  display: grid;
+  gap: var(--s-4);
+  max-width: 80ch;
+}
+
+.offer-next {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-3);
+  max-width: 80ch;
+  margin-top: var(--s-6);
+}
+
+@media (pointer: coarse) {
+  .offer-actions .btn {
+    min-height: var(--tap-min);
+  }
+}
