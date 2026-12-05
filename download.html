@@ -157,17 +157,27 @@
               </li>
 
               <li class="verify-step">
-                <span class="verify-step-title">Step 3 — No GitHub build provenance for this disk image</span>
-                <p class="form-hint">
-                  For <code>v0.4.0</code>, the macOS disk image was built on the maintainer's own Mac, from the same commit and with the same steps as the hosted build, so there is no GitHub build provenance for <code>gh attestation verify</code> to check. Rely on Steps 1 and 2.
-                </p>
+                <span class="verify-step-title">Step 3 (optional, hosted CI builds only) — Second check via GitHub build provenance</span>
+                <div class="code-block">
+                  <div class="code-block-head">
+                    <span>macOS Terminal · GitHub CLI</span>
+                    <button
+                      type="button"
+                      class="btn btn-copy"
+                      data-copy-cmd="macAttestation"
+                      data-copy-text="gh attestation verify No1d-Swap-0.4.0-mac-arm64.dmg --repo 00Para/noid-swap"
+                      data-copy-label="macOS attestation command"
+                    >Copy</button>
+                  </div>
+                  <pre><code data-cmd-text="macAttestation">gh attestation verify No1d-Swap-0.4.0-mac-arm64.dmg --repo 00Para/noid-swap</code></pre>
+                </div>
               </li>
             </ol>
 
             <div class="callout callout-due" role="note">
               <span class="callout-title">Unsigned macOS installer note</span>
               <p class="callout-body">
-                The disk image is not notarized or code-signed for Apple because this project has no legal name to put on a certificate. macOS will refuse to open it at first: open <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>—only after Steps 1 and 2 pass. For <code>v0.4.0</code>, the macOS disk image was built on the maintainer's own Mac, from the same commit and with the same steps as the hosted build, and it has no GitHub build provenance (verify with Steps 1 and 2). The Windows installer was built by the hosted build and carries GitHub build provenance. On first launch, write down the <strong>paper recovery code</strong> before depositing anything.
+                The disk image is not notarized or code-signed for Apple because this project has no legal name to put on a certificate. macOS will refuse to open it at first: open <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>—only after Steps 1 and 2 pass. For <code>v0.4.0</code>, the macOS disk image and the Windows installer were both built by the hosted build from commit <code>5854b8e</code> and both carry GitHub build provenance (verify with Steps 1 and 2, then optionally Step 3). On first launch, write down the <strong>paper recovery code</strong> before depositing anything.
               </p>
             </div>
           </div>
