@@ -69,7 +69,7 @@ test("F-21 & L-LOW-10: no visible no1d-invite advertising, stale miner gates, or
   assert.doesNotMatch(marketUi, /no1d-invite: links, the Inspector/);
   assert.match(marketUi, /no1dinv1: codes, the Inspector/);
 
-  const sampleOffers = readFileSync(new URL("../js/sample-offers.js", import.meta.url), "utf8");
+  const sampleOffers = readFileSync(new URL("../js/protocol-constants.js", import.meta.url), "utf8");
   assert.doesNotMatch(sampleOffers, /toolRefusalPct/);
   assert.doesNotMatch(sampleOffers, /bobApprovalCeilingPct/);
   assert.doesNotMatch(sampleOffers, /The OS handler lives in the desktop program/);
@@ -237,7 +237,7 @@ test("CSP & XSS audit: zero HTML sinks, zero inline styles, zero third-party URL
   );
 });
 
-test("v0.3.0 ERC-20 UI: zero HTML sinks/inline styles, pair filter (USDT before USDC), card details, Inspector, Handoff, and Sepolia v2 builder", async () => {
+test("v0.3.0 ERC-20 UI: mainnet-only board, pair filter (USDT before USDC), card details, Inspector and Handoff; no test network, sample or builder", async () => {
   const elementsById = new Map();
   const boardRoot = new MockNode("div");
   boardRoot.setAttribute("id", "bulletin-board-root");
@@ -307,105 +307,85 @@ test("v0.3.0 ERC-20 UI: zero HTML sinks/inline styles, pair filter (USDT before 
     assert.match(marketRoot.textContent, /100 NOID ≈ 64 USDT/);
     assert.match(marketRoot.textContent, /\$1 peg assumed/);
 
-    // Mount board + workbench with empty sample snapshot (shows built-in Sepolia ETH + USDT + USDC samples)
+    const mainEth = encodeInvite({ network: "mainnet", noidAmount: "50", ethAmount: "0.01", bobNoid: nonSampleNoid, bobEth: nonSampleEth });
+    const mainUsdtPinned = encodeInvite({
+      network: "mainnet",
+      asset: "USDT",
+      noidAmount: "100",
+      tokenAmount: "64",
+      bobNoid: nonSampleNoid,
+      bobEth: nonSampleEth,
+    });
+    const mainUsdcPinned = encodeInvite({
+      network: "mainnet",
+      asset: "USDC",
+      noidAmount: "20000",
+      tokenAmount: "2500",
+      bobNoid: nonSampleNoid,
+      bobEth: nonSampleEth,
+    });
+    assert.equal(mainEth.ok && mainUsdtPinned.ok && mainUsdcPinned.ok, true);
+    assert.equal(mainUsdtPinned.raw.contract, "0x921f6A054D99cAf681D74Ca1508476B914F98507");
+    assert.equal(mainUsdtPinned.contractPinned, true);
+    assert.equal(mainUsdcPinned.raw.contract, "0x921f6A054D99cAf681D74Ca1508476B914F98507");
+
+    // Mount the board with an empty snapshot and three real mainnet codes (no built-in samples exist)
     mountBoardWidgets({
-      offersSnapshot: {
-        ok: true,
-        isSample: true,
-        offersVisible: false,
-        offers: [],
-        relays: [],
-      },
+      offersSnapshot: { ok: true, isSample: true, offersVisible: false, offers: [], relays: [] },
+      extraOffers: [{ code: mainEth.canonicalCode }, { code: mainUsdtPinned.canonicalCode }, { code: mainUsdcPinned.canonicalCode }],
       nowMs,
     });
 
-    // 1. Pair filter buttons exist and list USDT before USDC
+    // 1. Pair filter buttons exist, list USDT before USDC, and there is no network filter and no SOL / BTC pair
     const pairGroup = findOne(
       boardRoot,
       (n) => n.getAttribute("aria-labelledby") === "board-pair-filter-label",
     );
     assert.ok(pairGroup);
-    const pairLabels = pairGroup.children.map((b) => b.textContent);
-    assert.deepEqual(pairLabels, [
-      "All",
-      "NOID / ETH",
-      "NOID / USDT",
-      "NOID / USDC",
-      "NOID / SOL",
-      "NOID / BTC",
-    ]);
+    assert.deepEqual(pairGroup.children.map((b) => b.textContent), ["All", "NOID / ETH", "NOID / USDT", "NOID / USDC", "NOID / SOL"]);
+    assert.equal(findOne(boardRoot, (n) => n.getAttribute("aria-labelledby") === "board-network-filter-label"), null);
 
-    // 2. All cards include ETH, USDT, and USDC samples with proper badges, token contract & Tether/Circle notes
+    // 2. The cards carry the Mainnet badge, token contract and Tether/Circle notes, and nothing names a test network
     const fullBoardText = boardRoot.textContent;
-    assert.match(fullBoardText, /Real NOID · Test ETH/);
-    assert.match(fullBoardText, /Real NOID · Test USDT/);
-    assert.match(fullBoardText, /Real NOID · Test USDC/);
-    assert.match(fullBoardText, new RegExp(ASSET_SPECS.sepolia.USDT.token));
-    assert.match(fullBoardText, new RegExp(ASSET_SPECS.sepolia.USDC.token));
+    assert.match(fullBoardText, /Showing 3 of 3 listings/);
+    assert.match(fullBoardText, /Mainnet/);
+    assert.match(fullBoardText, new RegExp(ASSET_SPECS.mainnet.USDT.token));
+    assert.match(fullBoardText, new RegExp(ASSET_SPECS.mainnet.USDC.token));
     assert.match(fullBoardText, /Issuer risk \(Tether\)/);
     assert.match(fullBoardText, /Issuer risk \(Circle\)/);
     assert.match(fullBoardText, /freeze addresses on-chain/);
+    assert.doesNotMatch(fullBoardText, /sepolia|devnet|signet|testnet|test network|Real NOID · Test|Sample listing/i);
+    assert.doesNotMatch(toolRoot.textContent, /sepolia|devnet|signet|testnet|test network|Load .* Sample/i);
 
     // 3. Pair filter interactively restricts rendered cards
-    const usdtFilterBtn = pairGroup.children[2];
-    usdtFilterBtn.dispatch("click");
-    assert.match(boardRoot.textContent, /Real NOID · Test USDT/);
-    assert.doesNotMatch(boardRoot.textContent, /Real NOID · Test USDC/);
-    assert.doesNotMatch(boardRoot.textContent, /Real NOID · Test ETH/);
-
-    const usdcFilterBtn = pairGroup.children[3];
-    usdcFilterBtn.dispatch("click");
-    assert.match(boardRoot.textContent, /Real NOID · Test USDC/);
-    assert.doesNotMatch(boardRoot.textContent, /Real NOID · Test USDT/);
-
-    // Reset filter to All
+    pairGroup.children[2].dispatch("click");
+    assert.match(boardRoot.textContent, /Showing 1 of 3 listings/);
+    assert.match(boardRoot.textContent, /NOID \/ USDT/);
+    assert.doesNotMatch(boardRoot.textContent, /Issuer risk \(Circle\)/);
+    pairGroup.children[3].dispatch("click");
+    assert.match(boardRoot.textContent, /Issuer risk \(Circle\)/);
+    assert.doesNotMatch(boardRoot.textContent, /Issuer risk \(Tether\)/);
     pairGroup.children[0].dispatch("click");
 
-    // 4. Create Sepolia Test Code tab supports ETH, USDT, USDC (USDT before USDC) and generates valid v: 2 code
-    const assetSelect = findOne(toolRoot, (n) => n.id === "create-asset");
-    assert.ok(assetSelect);
-    const optionValues = assetSelect.children.map((o) => o.value);
-    assert.deepEqual(optionValues, ["ETH", "USDT", "USDC"]);
+    // 4. The workbench is the Inspector only: no tabs, no builder, no sample buttons
+    assert.equal(findOne(toolRoot, (n) => n.id === "tab-create"), null);
+    assert.equal(findOne(toolRoot, (n) => n.id === "create-asset"), null);
+    assert.equal(findOne(toolRoot, (n) => n.tagName === "FORM"), null);
+    assert.deepEqual(
+      findNodes(toolRoot, (n) => n.tagName === "BUTTON").map((b) => b.textContent),
+      ["Clear"],
+    );
 
-    assetSelect.value = "USDT";
-    assetSelect.dispatch("change");
-
-    const quoteInput = findOne(toolRoot, (n) => n.id === "create-eth");
-    const noidInput = findOne(toolRoot, (n) => n.id === "create-noid");
-    const bobNoidInput = findOne(toolRoot, (n) => n.id === "create-bob-noid");
-    const bobEthInput = findOne(toolRoot, (n) => n.id === "create-bob-eth");
-    const createForm = findOne(toolRoot, (n) => n.tagName === "FORM");
-    quoteInput.value = "12.5";
-    noidInput.value = "15";
-    bobNoidInput.value = nonSampleNoid;
-    bobEthInput.value = nonSampleEth;
-    createForm.dispatch("submit");
-
-    const generatedCodeNode = findOne(toolRoot, (n) => n.className === "code-output");
-    assert.ok(generatedCodeNode);
-    const genUsdtCode = generatedCodeNode.textContent;
-    assert.ok(genUsdtCode.startsWith("no1dinv1:"));
-    assert.equal(decodeInvite(genUsdtCode).fields.asset, "USDT");
-    assert.match(toolRoot.textContent, /Requires No1d Swap v0\.3\.0\+/);
-
-    // Also verify USDC code generation in the Sepolia test builder
-    assetSelect.value = "USDC";
-    assetSelect.dispatch("change");
-    quoteInput.value = "10";
-    noidInput.value = "12";
-    createForm.dispatch("submit");
-    const genUsdcCode = findOne(toolRoot, (n) => n.className === "code-output").textContent;
-    assert.equal(decodeInvite(genUsdcCode).fields.asset, "USDC");
-    assert.equal(decodeInvite(genUsdcCode).fields.token, ASSET_SPECS.sepolia.USDC.token);
-
-    // 5. Inspect generated Sepolia USDT v: 2 code -> shows v0.3.0+ notice, token contract, Tether issuer risk, and Handoff modal
+    // 5. Inspect a pinned Mainnet v: 2 USDT code -> v0.3.0+ notice, token contract, Tether issuer risk, and Handoff modal
     const inspectTextarea = findOne(toolRoot, (n) => n.id === "inspect-code-input");
-    inspectTextarea.value = genUsdtCode;
-    inspectTextarea.dispatch("input");
     const inspectRegion = findOne(toolRoot, (n) => n.id === "inspect-result-region");
+    inspectTextarea.value = mainUsdtPinned.canonicalCode;
+    inspectTextarea.dispatch("input");
     assert.match(inspectRegion.textContent, /Requires No1d Swap v0\.3\.0\+/);
-    assert.match(inspectRegion.textContent, new RegExp(ASSET_SPECS.sepolia.USDT.token));
+    assert.match(inspectRegion.textContent, new RegExp(ASSET_SPECS.mainnet.USDT.token));
+    assert.match(inspectRegion.textContent, /0x921f6A054D99cAf681D74Ca1508476B914F98507/);
     assert.match(inspectRegion.textContent, /Issuer risk \(Tether\)/);
+    assert.ok(findOne(inspectRegion, (n) => n.tagName === "BUTTON" && n.textContent.includes("Copy")));
 
     const openDesktopBtn = findOne(
       inspectRegion,
@@ -415,56 +395,24 @@ test("v0.3.0 ERC-20 UI: zero HTML sinks/inline styles, pair filter (USDT before 
     openDesktopBtn.dispatch("click");
     // Handoff modal renders v0.3.0+ notice, token contract, Tether risk, and STILL has no launchLink
     assert.match(body.textContent, /Requires No1d Swap v0\.3\.0\+/);
-    assert.match(body.textContent, new RegExp(ASSET_SPECS.sepolia.USDT.token));
+    assert.match(body.textContent, new RegExp(ASSET_SPECS.mainnet.USDT.token));
     assert.match(body.textContent, /Issuer risk \(Tether\)/);
     assert.equal(findOne(body, (n) => n.tagName === "A" && n.textContent.includes("Launch")), null);
-
-    // 6a. Valid pinned Mainnet v: 2 USDT and USDC codes inspect & pass resolveOfferForDisplay
-    const mainUsdtPinned = encodeInvite({
-      network: "mainnet",
-      asset: "USDT",
-      noidAmount: "100",
-      tokenAmount: "64",
-      bobNoid: nonSampleNoid,
-      bobEth: nonSampleEth,
-    });
-    assert.equal(mainUsdtPinned.ok, true);
-    assert.equal(mainUsdtPinned.raw.contract, "0x921f6A054D99cAf681D74Ca1508476B914F98507");
-    assert.equal(mainUsdtPinned.contractPinned, true);
     assert.notEqual(resolveOfferForDisplay({ code: mainUsdtPinned.canonicalCode }), null);
 
-    inspectTextarea.value = mainUsdtPinned.canonicalCode;
-    inspectTextarea.dispatch("input");
-    assert.match(inspectRegion.textContent, /Requires No1d Swap v0\.3\.0\+/);
-    assert.match(inspectRegion.textContent, new RegExp(ASSET_SPECS.mainnet.USDT.token));
-    assert.match(inspectRegion.textContent, /0x921f6A054D99cAf681D74Ca1508476B914F98507/);
-    assert.match(inspectRegion.textContent, /Issuer risk \(Tether\)/);
-    assert.ok(findOne(inspectRegion, (n) => n.tagName === "BUTTON" && n.textContent.includes("Copy")));
-
-    const mainUsdcPinned = encodeInvite({
-      network: "mainnet",
-      asset: "USDC",
-      noidAmount: "20000",
-      tokenAmount: "2500",
-      bobNoid: nonSampleNoid,
-      bobEth: nonSampleEth,
-    });
-    assert.equal(mainUsdcPinned.ok, true);
-    assert.equal(mainUsdcPinned.raw.contract, "0x921f6A054D99cAf681D74Ca1508476B914F98507");
+    // 6a. Valid pinned Mainnet v: 2 USDC code inspects & passes resolveOfferForDisplay
     assert.notEqual(resolveOfferForDisplay({ code: mainUsdcPinned.canonicalCode }), null);
-
     inspectTextarea.value = mainUsdcPinned.canonicalCode;
     inspectTextarea.dispatch("input");
     assert.match(inspectRegion.textContent, /Requires No1d Swap v0\.3\.0\+/);
     assert.match(inspectRegion.textContent, new RegExp(ASSET_SPECS.mainnet.USDC.token));
-    assert.match(inspectRegion.textContent, /0x921f6A054D99cAf681D74Ca1508476B914F98507/);
     assert.match(inspectRegion.textContent, /Issuer risk \(Circle\)/);
 
     // 6b. Unpinned/wrong Mainnet v: 2 contracts STILL fail closed in Inspector and resolveOfferForDisplay
     for (const wrongContract of [
       toChecksumAddress("0x8888000000000000000000000000000000008888"),
       NETWORK_SPECS.mainnet.pinnedContract, // native ETH HTLC 0x4e364c...
-      ASSET_SPECS.sepolia.USDT.pinnedContract, // Sepolia ERC-20 HTLC 0xDD5e29...
+      "0xDD5e29b3b1e1d2D5C6C8b5A0cE3f8d5d4A1b2C3D", // some other contract
     ]) {
       const badMainPayload = Buffer.from(
         JSON.stringify({
@@ -473,7 +421,7 @@ test("v0.3.0 ERC-20 UI: zero HTML sinks/inline styles, pair filter (USDT before 
           network: "mainnet",
           asset: "USDT",
           token: ASSET_SPECS.mainnet.USDT.token,
-          contract: wrongContract,
+          contract: toChecksumAddress(wrongContract.toLowerCase()),
           contract_version: 1,
           noid_micronoid: "100000000",
           token_amount: "64000000",
@@ -495,25 +443,31 @@ test("v0.3.0 ERC-20 UI: zero HTML sinks/inline styles, pair filter (USDT before 
       );
     }
 
-    // 6c. Empty Mainnet USDT/USDC board filter shows pinned-contract empty copy (not "not yet deployed")
-    const mainnetFilterBtn = findOne(
-      boardRoot,
-      (n) => n.tagName === "BUTTON" && n.textContent === "Mainnet",
-    );
-    assert.ok(mainnetFilterBtn);
-    mainnetFilterBtn.dispatch("click");
-    usdtFilterBtn.dispatch("click");
+    // 6c. A Sepolia code is a valid code but not one this page lists or checks: no listing, no copy, a plain refusal
+    const sepolia = encodeInvite({ network: "sepolia", noidAmount: "5", ethAmount: "0.001", bobNoid: nonSampleNoid, bobEth: nonSampleEth });
+    assert.equal(sepolia.ok, true);
+    assert.equal(resolveOfferForDisplay({ code: sepolia.canonicalCode }), null);
+    inspectTextarea.value = sepolia.canonicalCode;
+    inspectTextarea.dispatch("input");
+    assert.match(inspectRegion.textContent, /Refused — not an Ethereum or Solana mainnet invitation/);
+    assert.equal(findOne(inspectRegion, (n) => n.tagName === "BUTTON"), null);
+
+    // 6d. An empty pair shows plain empty copy (not "not yet deployed")
+    boardRoot.children.length = 0;
+    mountBoardWidgets({
+      offersSnapshot: { ok: true, isSample: true, offersVisible: false, offers: [], relays: [] },
+      extraOffers: [{ code: mainEth.canonicalCode }],
+      nowMs,
+    });
+    const pair2 = findOne(boardRoot, (n) => n.getAttribute("aria-labelledby") === "board-pair-filter-label");
+    pair2.children[2].dispatch("click");
     assert.match(
       boardRoot.textContent,
-      /No active mainnet NOID \/ USDT offers are currently listed \(built-in samples are Sepolia-only\)\. Paste a mainnet code into the Inspector below to check its format\./,
+      /No active mainnet NOID \/ USDT offers are currently listed\. Paste a mainnet code into the Inspector below to check its format\./,
     );
-    assert.doesNotMatch(boardRoot.textContent, /not yet deployed/i);
-    usdcFilterBtn.dispatch("click");
-    assert.match(
-      boardRoot.textContent,
-      /No active mainnet NOID \/ USDC offers are currently listed \(built-in samples are Sepolia-only\)\. Paste a mainnet code into the Inspector below to check its format\./,
-    );
-    assert.doesNotMatch(boardRoot.textContent, /not yet deployed/i);
+    pair2.children[3].dispatch("click");
+    assert.match(boardRoot.textContent, /No active mainnet NOID \/ USDC offers are currently listed\./);
+    assert.doesNotMatch(boardRoot.textContent, /not yet deployed|sample/i);
   } finally {
     globalThis.document = prevDoc;
     globalThis.window = prevWin;
@@ -992,9 +946,8 @@ test("L-14, L-15, L-16, L-18 & M-11 CSS/HTML/README static audit fixes", () => {
     /\.form-input:disabled\s*\{\s*opacity:\s*0\.55;\s*cursor:\s*not-allowed;\s*border-color:\s*var\(--rule\);\s*\}/,
   );
 
-  // L-15: explicit ETH demo lookup rather than hardcoded DEMO_OFFERS[0]
-  assert.doesNotMatch(src, /const firstSepolia = DEMO_OFFERS\[0\] \|\| null;/);
-  assert.match(src, /const firstSepolia =\s*DEMO_OFFERS\.find\(/);
+  // L-15: the board ships no built-in sample offers and no Sepolia sample lookup
+  assert.doesNotMatch(src, /DEMO_OFFERS|firstSepolia|SAMPLE_CANONICAL_CODES/);
 
   // L-16: zero double-space or stray-space typos around v0.3.1 in index.html
   const html = allPagesHtml();
@@ -1117,19 +1070,25 @@ test("social preview metadata: self-hosted 1200x630 og-card.png, Open Graph & Tw
 });
 
 // ---------------------------------------------------------------------------
-// Solana devnet (v: 3) and Bitcoin signet (v: 4) test-network UI
+// Solana mainnet (v: 3) offers: listed, copy-only. Test networks and Bitcoin: refused.
 // ---------------------------------------------------------------------------
 
-import { encodeChainInvite } from "../js/invite-codec.js";
 import { parseOffersSnapshot } from "../js/offers-data.js";
-import { DEMO_OFFERS } from "../js/sample-offers.js";
 import { CHAIN_FIXTURES } from "./chain-fixtures.mjs";
+
+const SOL_PROGRAM = "28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW";
+const SOL_USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
 function chainWireCode(obj) {
   const payload = Buffer.from(JSON.stringify(obj), "utf8");
   const csum = Buffer.from(sha256(payload).subarray(0, 4));
   return `no1dinv1:${Buffer.concat([payload, csum]).toString("base64url")}`;
 }
+
+const solMainSolCode = () =>
+  chainWireCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet", program: SOL_PROGRAM });
+const solMainUsdcCode = () =>
+  chainWireCode({ ...CHAIN_FIXTURES.solDevnetUsdc.invite, network: "mainnet", program: SOL_PROGRAM, mint: SOL_USDC_MINT });
 
 function makeChainSnapshot(nowMs) {
   const entry = (n, code) => ({
@@ -1144,6 +1103,7 @@ function makeChainSnapshot(nowMs) {
     liveness: { status: "online", last_seen_at: "2026-11-26T20:28:00Z", has_heartbeat: true },
     relays: ["wss://relay.example.org"],
   });
+  // three Solana mainnet-pinned offers are listed; the devnet and signet ones must be dropped by the snapshot reader
   return parseOffersSnapshot(
     {
       v: 1,
@@ -1152,9 +1112,10 @@ function makeChainSnapshot(nowMs) {
       min_pow_bits: 16,
       relays: [],
       offers: [
-        entry(1, CHAIN_FIXTURES.solDevnetSol.code),
-        entry(2, CHAIN_FIXTURES.solDevnetUsdc.code),
-        entry(3, CHAIN_FIXTURES.btcSignet.code),
+        entry(1, solMainSolCode()),
+        entry(2, solMainUsdcCode()),
+        entry(3, CHAIN_FIXTURES.solDevnetSol.code),
+        entry(4, CHAIN_FIXTURES.btcSignet.code),
       ],
     },
     nowMs,
@@ -1197,78 +1158,55 @@ function withMockDocument(fn) {
   }
 }
 
-test("Solana devnet and Bitcoin signet offers render as labelled test-network cards with devnet/signet filters", () => {
+test("Solana mainnet offers render as copy-only cards with a chain filter; devnet and Bitcoin signet offers never appear", () => {
   const nowMs = Date.parse("2026-11-26T20:30:00Z");
   withMockDocument(({ boardRoot, body }) => {
     mountBoardWidgets({ offersSnapshot: makeChainSnapshot(nowMs), nowMs });
     const text = boardRoot.textContent;
 
-    // Clear test-network labelling, never a mainnet badge on these cards.
-    assert.match(text, /Solana Devnet \(test network\)/);
-    assert.match(text, /Bitcoin Signet \(test network\)/);
-    assert.match(text, /Real NOID · Test SOL/);
-    assert.match(text, /Real NOID · Test USDC/);
-    assert.match(text, /Real NOID · Test BTC/);
-    assert.match(text, /Test network only/);
+    assert.match(text, /Showing 2 of 2 listings/);
+    assert.match(text, /Solana Mainnet/);
     assert.match(text, /NOID \/ SOL/);
-    assert.match(text, /NOID \/ BTC/);
-    assert.match(text, /5,000 NOID \/ SOL/);
-    assert.match(text, /0\.001/);
+    assert.match(text, /NOID \/ USDC/);
+    assert.match(text, /Copy-only/);
     assert.match(text, /Bob's Solana address/);
-    assert.match(text, /Bob's Bitcoin public key/);
-    assert.match(text, /does not pin devnet programs/);
+    assert.match(text, /Solana HTLC program \(mainnet, pinned\)/);
+    assert.match(text, new RegExp(SOL_PROGRAM));
     assert.match(text, /Issuer risk \(Circle\): USDC is a centralized SPL token/);
-    assert.doesNotMatch(text, /not yet deployed/i);
+    assert.doesNotMatch(text, /devnet|signet|bitcoin|test network|Real NOID · Test|sepolia/i);
     assert.doesNotMatch(text, /no1d-invite/);
     assert.equal(findOne(boardRoot, (n) => n.tagName === "A" && /no1d-invite/.test(n.getAttribute("href") || "")), null);
 
-    const networkGroup = findOne(boardRoot, (n) => n.getAttribute("aria-labelledby") === "board-network-filter-label");
-    assert.deepEqual(
-      networkGroup.children.map((b) => b.textContent),
-      ["All", "Mainnet", "Sepolia", "Solana devnet (test)", "Bitcoin signet (test)"],
-    );
+    const chainGroup = findOne(boardRoot, (n) => n.getAttribute("aria-labelledby") === "board-chain-filter-label");
+    assert.deepEqual(chainGroup.children.map((b) => b.textContent), ["All", "Ethereum", "Solana"]);
     const pairGroup = findOne(boardRoot, (n) => n.getAttribute("aria-labelledby") === "board-pair-filter-label");
-    const [pairAll, , , pairUsdc, pairSol, pairBtc] = pairGroup.children;
+    assert.deepEqual(pairGroup.children.map((b) => b.textContent), ["All", "NOID / ETH", "NOID / USDT", "NOID / USDC", "NOID / SOL"]);
 
-    networkGroup.children[3].dispatch("click"); // Solana devnet
-    assert.match(boardRoot.textContent, /Solana Devnet \(test network\)/);
-    assert.doesNotMatch(boardRoot.textContent, /Bitcoin Signet \(test network\)/);
-    assert.doesNotMatch(boardRoot.textContent, /Sample listing \(Sepolia\)/);
+    chainGroup.children[1].dispatch("click"); // Ethereum: nothing listed
+    assert.match(boardRoot.textContent, /Showing 0 of 2 listings/);
+    chainGroup.children[2].dispatch("click"); // Solana
+    assert.match(boardRoot.textContent, /Showing 2 of 2 listings/);
+    pairGroup.children[4].dispatch("click"); // SOL
+    assert.match(boardRoot.textContent, /Showing 1 of 2 listings/);
+    assert.doesNotMatch(boardRoot.textContent, /Issuer risk \(Circle\)/);
+    pairGroup.children[0].dispatch("click");
+    chainGroup.children[0].dispatch("click");
 
-    networkGroup.children[4].dispatch("click"); // Bitcoin signet
-    assert.match(boardRoot.textContent, /Bitcoin Signet \(test network\)/);
-    assert.doesNotMatch(boardRoot.textContent, /Solana Devnet \(test network\)/);
-    networkGroup.children[0].dispatch("click");
-
-    pairSol.dispatch("click");
-    assert.match(boardRoot.textContent, /Real NOID · Test SOL/);
-    assert.doesNotMatch(boardRoot.textContent, /Real NOID · Test BTC/);
-    assert.doesNotMatch(boardRoot.textContent, /Real NOID · Test USDC/);
-    pairBtc.dispatch("click");
-    assert.match(boardRoot.textContent, /Real NOID · Test BTC/);
-    assert.doesNotMatch(boardRoot.textContent, /Real NOID · Test SOL/);
-    pairUsdc.dispatch("click");
-    assert.match(boardRoot.textContent, /Solana Devnet \(test network\)/);
-    assert.match(boardRoot.textContent, /Sepolia Testnet|Sepolia/);
-    pairAll.dispatch("click");
-
-    // Desktop handoff for a Solana card is copy-only: no link element and no no1d-invite text.
-    networkGroup.children[3].dispatch("click");
-    const openBtn = findOne(boardRoot, (n) => n.tagName === "BUTTON" && n.textContent === "Open in Desktop");
+    // The handoff for a Solana card is copy-only: no link element and no no1d-invite text.
+    const openBtn = findOne(boardRoot, (n) => n.tagName === "BUTTON" && n.textContent === "How to take this");
     assert.ok(openBtn);
     openBtn.dispatch("click");
-    assert.match(body.textContent, /Test network invitation: copy the code/);
+    assert.match(body.textContent, /Solana offer: copy the code/);
     assert.match(body.textContent, /no1dinv1:/);
-    assert.match(body.textContent, /copy-only handoff/);
+    assert.match(body.textContent, /copy-only/);
     assert.equal(findOne(body, (n) => n.tagName === "A"), null);
     assert.doesNotMatch(body.textContent, /no1d-invite/);
     assert.equal(findOne(body, (n) => n.tagName === "BUTTON" && /Launch/i.test(n.textContent)), null);
-    const copyBtn = findOne(body, (n) => n.tagName === "BUTTON" && n.textContent === "Copy no1dinv1: Code");
-    assert.ok(copyBtn);
+    assert.ok(findOne(body, (n) => n.tagName === "BUTTON" && n.textContent === "Copy no1dinv1: Code"));
   });
 });
 
-test("Inspector reads Solana and Bitcoin test-network codes and refuses mainnet, secrets, and sample Bob addresses", () => {
+test("Inspector reads Solana mainnet codes and refuses Bitcoin, test networks, unpinned programs and secrets", () => {
   const nowMs = Date.parse("2026-11-26T20:30:00Z");
   withMockDocument(({ toolRoot }) => {
     mountBoardWidgets({ offersSnapshot: makeChainSnapshot(nowMs), nowMs });
@@ -1281,83 +1219,61 @@ test("Inspector reads Solana and Bitcoin test-network codes and refuses mainnet,
     };
     const hasCopy = () => findOne(region, (n) => n.tagName === "BUTTON" && n.textContent === "Copy no1dinv1:") !== null;
     const hasLink = () => findOne(region, (n) => n.tagName === "A") !== null;
+    const hasHandoff = () => findOne(region, (n) => n.tagName === "BUTTON" && /How to take this|Open in Desktop/.test(n.textContent)) !== null;
 
-    const solUsdc = inspect(CHAIN_FIXTURES.solDevnetUsdc.code);
-    assert.match(solUsdc, /Test network only/);
-    assert.match(solUsdc, /Solana Devnet \(test network\)/);
+    const solUsdc = inspect(solMainUsdcCode());
+    assert.match(solUsdc, /Solana offer:/);
+    assert.match(solUsdc, /Solana Mainnet/);
     assert.match(solUsdc, /NOID \/ USDC/);
-    assert.match(solUsdc, /10 USDC/);
     assert.match(solUsdc, /\(10000000 base units · 6 dec\)/);
-    assert.match(solUsdc, /12\.5 NOID/);
-    assert.match(solUsdc, new RegExp(CHAIN_FIXTURES.solDevnetUsdc.invite.program));
+    assert.match(solUsdc, new RegExp(SOL_PROGRAM));
     assert.match(solUsdc, /SPL mint \(USDC, pinned\)/);
-    assert.match(solUsdc, /Within Solana Devnet \(test network\) caps \(≤ 20 NOID, ≤ 25 USDC\)/);
+    assert.match(solUsdc, /Within Solana Mainnet caps \(≤ 500 NOID, ≤ 2,500 USDC\)/);
     assert.match(solUsdc, /freeze token accounts/);
     assert.doesNotMatch(solUsdc, /Pinned contract/);
     assert.equal(hasCopy(), true);
     assert.equal(hasLink(), false);
 
-    const solSol = inspect(CHAIN_FIXTURES.solDevnetSol.code);
+    const solSol = inspect(solMainSolCode());
     assert.match(solSol, /\(1000000 lamports · 9 dec\)/);
-    assert.match(solSol, /Within Solana Devnet \(test network\) caps \(≤ 20 NOID, ≤ 0\.5 SOL\)/);
+    assert.match(solSol, /Within Solana Mainnet caps \(≤ 500 NOID, ≤ 25 SOL\)/);
     assert.doesNotMatch(solSol, /Issuer risk/);
-
-    const btc = inspect(CHAIN_FIXTURES.btcSignet.code);
-    assert.match(btc, /Bitcoin Signet \(test network\)/);
-    assert.match(btc, /\(100000 sats · 8 dec\)/);
-    assert.match(btc, /Bob's Bitcoin public key/);
-    assert.match(btc, new RegExp(CHAIN_FIXTURES.btcSignet.invite.bob_btc_pubkey));
-    assert.match(btc, /Within Bitcoin Signet \(test network\) caps \(≤ 20 NOID, ≤ 0\.02 BTC\)/);
-    assert.equal(hasLink(), false);
-
-    // Local rehearsal networks are readable but labelled.
-    assert.match(inspect(CHAIN_FIXTURES.btcRegtest.code), /Bitcoin Regtest \(test network\)/);
-    assert.match(inspect(CHAIN_FIXTURES.solLocalnetSol.code), /Solana Localnet \(test network\)/);
+    assert.equal(hasHandoff(), true);
 
     // Raw JSON and URI forms are inspection-only.
-    const jsonText = inspect(JSON.stringify(CHAIN_FIXTURES.btcSignet.invite));
+    const jsonText = inspect(JSON.stringify({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet", program: SOL_PROGRAM }));
     assert.match(jsonText, /inspection only/);
     assert.equal(hasCopy(), false);
-    const uriText = inspect(`no1d-invite://invite?code=${encodeURIComponent(CHAIN_FIXTURES.btcSignet.code)}`);
-    assert.match(uriText, /inspection only/);
-    assert.equal(hasCopy(), false);
 
-    // Bitcoin mainnet is refused fail-closed; Solana mainnet with wrong program is refused with no copy or handoff.
-    const btcRefused = inspect(chainWireCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" }));
-    assert.match(btcRefused, /Refused — mainnet is disabled for this chain/);
-    assert.equal(hasCopy(), false);
-    assert.equal(findOne(region, (n) => n.tagName === "BUTTON" && n.textContent === "Open in Desktop"), null);
+    // Everything else is refused with no copy and no handoff.
+    for (const code of [
+      CHAIN_FIXTURES.solDevnetSol.code,
+      CHAIN_FIXTURES.solDevnetUsdc.code,
+      CHAIN_FIXTURES.solLocalnetSol.code,
+      CHAIN_FIXTURES.btcSignet.code,
+      CHAIN_FIXTURES.btcRegtest.code,
+      chainWireCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" }),
+    ]) {
+      const t = inspect(code);
+      assert.match(t, /Refused/);
+      assert.equal(hasCopy(), false);
+      assert.equal(hasHandoff(), false);
+      assert.doesNotMatch(t, /Copy no1dinv1/);
+    }
 
     const solWrongProg = inspect(chainWireCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet" }));
     assert.match(solWrongProg, /does not match the pinned mainnet program ID/);
     assert.equal(hasCopy(), false);
-    assert.equal(findOne(region, (n) => n.tagName === "BUTTON" && n.textContent === "Open in Desktop"), null);
+    assert.equal(hasHandoff(), false);
 
-    const solMainOk = inspect(
-      chainWireCode({
-        ...CHAIN_FIXTURES.solDevnetSol.invite,
-        network: "mainnet",
-        program: "28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW",
-      }),
-    );
-    assert.match(solMainOk, /Solana HTLC program \(mainnet, pinned\)/);
-    assert.ok(findOne(region, (n) => n.tagName === "BUTTON" && n.textContent === "Open in Desktop"));
     assert.match(
-      inspect(chainWireCode({ ...CHAIN_FIXTURES.btcSignet.invite, seed: "x" })),
+      inspect(chainWireCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet", program: SOL_PROGRAM, seed: "x" })),
       /secret or key material/,
     );
-
-    // A built-in sample Bob NOID address disables copy and handoff.
-    const sampleBob = decodeInvite(DEMO_OFFERS[0].code).fields.bob_noid;
-    const sampleCode = encodeChainInvite({ ...CHAIN_FIXTURES.btcSignet.invite, bob_noid: sampleBob }).canonicalCode;
-    const sampleText = inspect(sampleCode);
-    assert.match(sampleText, /Built-in sample Bob address/);
-    assert.equal(hasCopy(), false);
-    assert.equal(findOne(region, (n) => n.tagName === "BUTTON" && n.textContent === "Open in Desktop"), null);
   });
 });
 
-test("Solana and Bitcoin UI code keeps the CSP invariants and no launch link", () => {
+test("Solana UI code keeps the CSP invariants and no launch link", () => {
   assert.doesNotMatch(src, /Open in Desktop \(no1d-invite:\)/);
   assert.match(src, /function openChainHandoff\(decoded\)/);
   assert.match(src, /const CHAIN_DESKTOP_NOTE =/);

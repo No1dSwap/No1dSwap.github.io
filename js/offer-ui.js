@@ -124,11 +124,10 @@ export function mountOfferViewer(env) {
   function cardView(r, built) {
     const review = r.review;
     const netLine = review.lines.find((line) => line.k === "Network");
-    const mainnet = !review.testnet;
 
-    const netBanner = el("div", { className: `offer-net ${mainnet ? "offer-net-mainnet" : "offer-net-testnet"}`, attrs: { role: "note" } }, [
-      el("span", { className: "offer-net-title", text: mainnet ? "Mainnet — real funds" : "Testnet — no real funds" }),
-      el("span", { text: mainnet ? "Real funds are at stake on this network." : "Test coins only: nothing of value is at stake." }),
+    const netBanner = el("div", { className: "offer-net offer-net-mainnet", attrs: { role: "note" } }, [
+      el("span", { className: "offer-net-title", text: "Mainnet — real funds" }),
+      el("span", { text: "Real funds are at stake on this network." }),
     ]);
 
     const time = el("span", { className: "offer-time", attrs: { "aria-live": "off" } });
@@ -193,6 +192,11 @@ export function mountOfferViewer(env) {
     const now = env.nowS();
     const r = parseOfferCard(text, { now });
     if (!r.ok) return { r };
+    // This site shows mainnet offers only. The shared reader still understands test-network cards (it is a
+    // copy of the desktop program's), so they are turned away here, with one fixed sentence.
+    if (r.review.testnet || r.offer.chain === "btc") {
+      return { r: Object.freeze({ ok: false, code: "not-listed", reason: "This website shows mainnet offers only. A test-network or Bitcoin card cannot be shown here." }) };
+    }
     // Rebuild the card from the parsed terms, and refuse to go on if the two writers ever disagree.
     const built = formatOfferCard(r.offer, { now });
     if (!built.ok || built.url !== r.url || built.payload !== r.payload || !built.url.startsWith(OFFER_URL_PREFIX)) {

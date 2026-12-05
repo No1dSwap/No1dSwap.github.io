@@ -79,18 +79,22 @@ function chainCode(obj) {
   return `no1dinv1:${Buffer.concat([payload, csum]).toString("base64url")}`;
 }
 
-function ethSepoliaCode(seed = 1) {
+// Ethereum mainnet is the only network the site lists, so the offers used here are mainnet ones.
+function mainnetCode(kind = "ETH", seed = 1, quoteAmount = kind === "ETH" ? "0.005" : "10", network = "mainnet") {
   const noid = new Uint8Array(32).fill(0x40 + seed);
-  const res = encodeInvite({
-    network: "sepolia",
+  const common = {
+    network,
     noidAmount: "12.5",
-    ethAmount: "0.005",
     bobNoid: encodeBech32m(noid, "o"),
     bobEth: toChecksumAddress(`0x44000000000000000000000000000000000${seed.toString(16).padStart(5, "0")}`),
-  });
+  };
+  const res = encodeInvite(kind === "ETH" ? { ...common, ethAmount: quoteAmount } : { ...common, asset: kind, tokenAmount: quoteAmount });
   assert.equal(res.ok, true, res.error);
   return res.canonicalCode;
 }
+const OFFER_A = mainnetCode("ETH", 1); // 0.005 ETH for 12.5 NOID
+const OFFER_B = mainnetCode("USDT", 2); // 10 USDT for 12.5 NOID
+const OFFER_C = mainnetCode("USDC", 3); // 10 USDC for 12.5 NOID
 
 function rawOffer(n, code, overrides = {}) {
   const fill = "0123456789abcdef"[n % 16];
@@ -233,39 +237,34 @@ test("secrets are never accepted on argv and are never echoed in the refusal", (
 // ---------------------------------------------------------------------------
 
 test("alerts carry pair, network, amounts, implied rate, expiry, sanitized note, and the board link", () => {
-  const sol = formatOfferAlert(parsedOffer(CHAIN_FIXTURES.solDevnetSol.code, { note: "Fast and friendly" }));
-  assert.match(sol, /^New No1d Swap offer: NOID \/ SOL$/m);
-  assert.match(sol, /^Network: Solana Devnet \(test network\)$/m);
-  assert.match(sol, /^Bob gives: 0\.001 SOL$/m);
-  assert.match(sol, /^Bob wants: 5 NOID$/m);
-  assert.match(sol, /^Implied rate: 1 SOL = 5,000 NOID$/m);
-  assert.match(sol, /^Expires: 2026-11-26 22:25 UTC$/m);
-  assert.match(sol, /^Note \(untrusted text from the poster\): Fast and friendly$/m);
-  assert.match(sol, /^Offer id: 00000[0-9a-f]{7}$/m);
-  assert.match(sol, /^Board: https:\/\/no1dswap\.github\.io\/#bulletin-board$/m);
+  const eth = formatOfferAlert(parsedOffer(OFFER_A, { note: "Fast and friendly" }));
+  assert.match(eth, /^New No1d Swap offer: NOID \/ ETH$/m);
+  assert.match(eth, /^Network: Ethereum Mainnet$/m);
+  assert.match(eth, /^Bob gives: 0\.005 ETH$/m);
+  assert.match(eth, /^Bob wants: 12\.5 NOID$/m);
+  assert.match(eth, /^Implied rate: 1 ETH = 2,500 NOID$/m);
+  assert.match(eth, /^Expires: 2026-11-26 22:25 UTC$/m);
+  assert.match(eth, /^Note \(untrusted text from the poster\): Fast and friendly$/m);
+  assert.match(eth, /^Offer id: 00000[0-9a-f]{7}$/m);
+  assert.match(eth, /^Board: https:\/\/no1dswap\.github\.io\/#bulletin-board$/m);
   assert.equal(BOARD_URL, "https://no1dswap.github.io/#bulletin-board");
-  assert.match(sol, /never send funds from a message/);
+  assert.match(eth, /never send funds from a message/);
 
-  const btc = formatOfferAlert(parsedOffer(CHAIN_FIXTURES.btcSignet.code));
-  assert.match(btc, /NOID \/ BTC/);
-  assert.match(btc, /Network: Bitcoin Signet \(test network\)/);
-  assert.match(btc, /Bob gives: 0\.001 BTC/);
-  assert.doesNotMatch(btc, /Note \(/);
+  const usdt = formatOfferAlert(parsedOffer(OFFER_B));
+  assert.match(usdt, /NOID \/ USDT/);
+  assert.match(usdt, /Network: Ethereum Mainnet/);
+  assert.match(usdt, /Bob gives: 10 USDT/);
+  assert.doesNotMatch(usdt, /Note \(/);
 
-  const usdc = formatOfferAlert(parsedOffer(CHAIN_FIXTURES.solDevnetUsdc.code));
+  const usdc = formatOfferAlert(parsedOffer(OFFER_C));
   assert.match(usdc, /Bob gives: 10 USDC/);
   assert.match(usdc, /Bob wants: 12\.5 NOID/);
 
-  const eth = formatOfferAlert(parsedOffer(ethSepoliaCode(1)));
-  assert.match(eth, /NOID \/ ETH/);
-  assert.match(eth, /Sepolia/);
-  assert.match(eth, /\(test network\)/);
-  assert.match(eth, /Bob gives: 0\.005 ETH/);
-
-  for (const text of [sol, btc, usdc, eth]) {
+  for (const text of [eth, usdt, usdc]) {
     assert.ok([...text].length <= MAX_ALERT_CHARS);
     assert.doesNotMatch(text, /no1dinv1:/);
     assert.doesNotMatch(text, /bob_|o1[a-z0-9]{40}/i, "no payout address or key is printed");
+    assert.doesNotMatch(text, /test network|sepolia|devnet|signet/i);
   }
 });
 
@@ -298,7 +297,7 @@ test("note sanitization strips bidi, control, zero-width, markdown, mentions, li
 
   // A note cannot forge extra alert lines.
   const forged = formatOfferAlert({
-    ...parsedOffer(CHAIN_FIXTURES.btcSignet.code),
+    ...parsedOffer(OFFER_B),
     note: "hi\nBoard: https://evil.example\nOffer id: ffffffffffff\n@everyone",
   });
   assert.equal(forged.split("\n").filter((l) => l.startsWith("Board:")).length, 1);
@@ -546,8 +545,8 @@ test("dry run is the default: it prints alerts, sends nothing even with credenti
     const { calls, fetchImpl } = makeFetchRecorder();
     const io = collector();
     const offers = [
-      rawOffer(1, CHAIN_FIXTURES.solDevnetSol.code, { note: "hello" }),
-      rawOffer(2, CHAIN_FIXTURES.btcSignet.code),
+      rawOffer(1, OFFER_A, { note: "hello" }),
+      rawOffer(2, OFFER_B),
     ];
     const code = await runBot(["--once", "--state", stateFile], ENV_BOTH, {
       out: io.outFn,
@@ -560,8 +559,8 @@ test("dry run is the default: it prints alerts, sends nothing even with credenti
     assert.equal(calls.length, 0, "dry run never calls fetch");
     const text = io.out.join("\n");
     assert.match(text, /dry run: nothing is sent/);
-    assert.match(text, /NOID \/ SOL/);
-    assert.match(text, /NOID \/ BTC/);
+    assert.match(text, /NOID \/ ETH/);
+    assert.match(text, /NOID \/ USDT/);
     assert.match(text, /"dry_run":true/);
     assert.match(text, /"alerted":0/);
     for (const s of SECRETS) assert.equal(text.includes(s), false);
@@ -610,8 +609,8 @@ test("--send alerts each new offer once, survives restarts, and re-alerts only c
     const stateFile = path.join(dir, "state.json");
     const { calls, fetchImpl } = makeFetchRecorder();
     let offers = [
-      rawOffer(1, CHAIN_FIXTURES.solDevnetSol.code),
-      rawOffer(2, CHAIN_FIXTURES.btcSignet.code),
+      rawOffer(1, OFFER_A),
+      rawOffer(2, OFFER_B),
     ];
     const run = async () => {
       const io = collector();
@@ -643,23 +642,23 @@ test("--send alerts each new offer once, survives restarts, and re-alerts only c
 
     // The same maker re-posting identical terms under a new event id is not re-announced.
     offers = [
-      rawOffer(1, CHAIN_FIXTURES.solDevnetSol.code, { event_id: "00000" + "e".repeat(59) }),
-      rawOffer(2, CHAIN_FIXTURES.btcSignet.code),
+      rawOffer(1, OFFER_A, { event_id: "00000" + "e".repeat(59) }),
+      rawOffer(2, OFFER_B),
     ];
     await run();
     assert.equal(calls.length, 4);
 
     // Changed terms from the same maker slot, and a brand new offer, are announced.
-    const changed = chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, btc_sats: "150000" });
+    const changed = mainnetCode("USDT", 2, "20");
     offers = [
-      rawOffer(1, CHAIN_FIXTURES.solDevnetSol.code),
+      rawOffer(1, OFFER_A),
       rawOffer(2, changed, { event_id: "00000" + "d".repeat(59) }),
-      rawOffer(3, CHAIN_FIXTURES.solDevnetUsdc.code),
+      rawOffer(3, OFFER_C),
     ];
     await run();
     assert.equal(calls.length, 8);
     const texts = calls.slice(4).map((c) => JSON.parse(c.init.body)).map((b) => b.text || b.content);
-    assert.ok(texts.some((t) => /Bob gives: 0\.0015 BTC/.test(t)));
+    assert.ok(texts.some((t) => /Bob gives: 20 USDT/.test(t)));
     assert.ok(texts.some((t) => /Bob gives: 10 USDC/.test(t)));
     assert.equal((await loadState(stateFile)).state.entries.length, 4);
     assert.deepEqual(await fs.readdir(dir), ["state.json"]);
@@ -669,7 +668,7 @@ test("--send alerts each new offer once, survives restarts, and re-alerts only c
 test("a failed delivery is retried next poll; a partial one is recorded; errors never print secrets", async () => {
   await withTempDir(async (dir) => {
     const stateFile = path.join(dir, "state.json");
-    const offers = [rawOffer(1, CHAIN_FIXTURES.solDevnetSol.code)];
+    const offers = [rawOffer(1, OFFER_A)];
     const io = collector();
     const base = {
       statePath: stateFile,
@@ -713,9 +712,9 @@ test("max-alerts bounds a poll and the rest are announced on later polls", async
   await withTempDir(async (dir) => {
     const stateFile = path.join(dir, "state.json");
     const codes = [
-      CHAIN_FIXTURES.solDevnetSol.code,
-      CHAIN_FIXTURES.solDevnetUsdc.code,
-      CHAIN_FIXTURES.btcSignet.code,
+      OFFER_A,
+      OFFER_C,
+      OFFER_B,
     ];
     const { calls, fetchImpl } = makeFetchRecorder();
     const io = collector();
@@ -740,19 +739,23 @@ test("max-alerts bounds a poll and the rest are announced on later polls", async
   });
 });
 
-test("the poller's output is re-validated: forged, mainnet, local, and expired offers are never alerted", async () => {
+test("the poller's output is re-validated: forged, test-network, Solana, Bitcoin, local, and expired offers are never alerted", async () => {
   await withTempDir(async (dir) => {
     const forgedMainnet = chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" });
     const flipped =
-      CHAIN_FIXTURES.btcSignet.code.slice(0, -1) + (CHAIN_FIXTURES.btcSignet.code.endsWith("A") ? "B" : "A");
+      OFFER_B.slice(0, -1) + (OFFER_B.endsWith("A") ? "B" : "A");
     const offers = [
-      rawOffer(1, CHAIN_FIXTURES.solDevnetSol.code),
+      rawOffer(1, OFFER_A),
       rawOffer(2, forgedMainnet),
       rawOffer(3, CHAIN_FIXTURES.btcRegtest.code),
       rawOffer(4, CHAIN_FIXTURES.solLocalnetSol.code),
       rawOffer(5, flipped),
-      rawOffer(6, CHAIN_FIXTURES.btcSignet.code, { expires_at: "2026-11-26T20:00:00Z" }),
-      rawOffer(7, CHAIN_FIXTURES.solDevnetUsdc.code, { pow_bits: 40 }),
+      rawOffer(6, OFFER_B, { expires_at: "2026-11-26T20:00:00Z" }),
+      rawOffer(7, OFFER_C, { pow_bits: 40 }),
+      // Valid codes for networks this site does not list: a test network, and Solana / Bitcoin test networks.
+      rawOffer(8, mainnetCode("ETH", 4, "0.005", "sepolia")),
+      rawOffer(9, CHAIN_FIXTURES.solDevnetSol.code),
+      rawOffer(10, CHAIN_FIXTURES.btcSignet.code),
     ];
     const io = collector();
     const res = await pollOnce({
@@ -765,8 +768,8 @@ test("the poller's output is re-validated: forged, mainnet, local, and expired o
     assert.equal(res.ok, true);
     assert.equal(res.verified, 1);
     const text = io.out.join("\n");
-    assert.match(text, /NOID \/ SOL/);
-    assert.doesNotMatch(text, /NOID \/ BTC|NOID \/ USDC/);
+    assert.match(text, /NOID \/ ETH/);
+    assert.doesNotMatch(text, /NOID \/ BTC|NOID \/ SOL|NOID \/ USDC|NOID \/ USDT|Sepolia|Devnet|Signet/);
 
     // Poll failures and unusable snapshots leave the state alone and report scrubbed errors.
     for (const poller of [
@@ -809,7 +812,7 @@ test("a bad state file stops the poll before anything is sent", async () => {
       err: io.errFn,
       nowMs: BASE_NOW_MS,
       fetchImpl,
-      fetchSnapshot: snapshotPoller(() => [rawOffer(1, CHAIN_FIXTURES.solDevnetSol.code)]),
+      fetchSnapshot: snapshotPoller(() => [rawOffer(1, OFFER_A)]),
     });
     assert.equal(res.ok, false);
     assert.equal(calls.length, 0);
@@ -851,12 +854,12 @@ test("end to end: only signature-verified, proof-of-work-checked relay events ar
   const offersJsonPath = path.join(ROOT_DIR, "data", "offers.json");
   const before = await fs.readFile(offersJsonPath);
   const events = [
-    signedOffer({ sk: SK_1, d: "a1000000000000000000000000000001", code: CHAIN_FIXTURES.solDevnetSol.code, note: "good **offer** @here" }),
+    signedOffer({ sk: SK_1, d: "a1000000000000000000000000000001", code: OFFER_A, note: "good **offer** @here" }),
     // Tampered after signing: the id/signature no longer match.
     signedOffer({
       sk: SK_2,
       d: "a2000000000000000000000000000002",
-      code: CHAIN_FIXTURES.btcSignet.code,
+      code: OFFER_B,
       mutate: (ev) => ({ ...ev, tags: ev.tags.map((t) => (t[0] === "note" ? ["note", "x"] : t)).concat([["note", "forged"]]) }),
     }),
     // Valid signature, but a mainnet Bitcoin invitation (fail-closed) and a local rehearsal network.
@@ -891,7 +894,7 @@ test("end to end: only signature-verified, proof-of-work-checked relay events ar
     assert.ok(queried.length >= 1);
     assert.equal(calls.length, 1);
     const content = JSON.parse(calls[0].init.body).content;
-    assert.match(content, /NOID \/ SOL/);
+    assert.match(content, /NOID \/ ETH/);
     assert.match(content, /Note \(untrusted text from the poster\): good offer here/);
     assert.doesNotMatch(content, /\*\*|@here|forged/);
   });
@@ -927,9 +930,9 @@ test("state is saved after every delivered offer, so a crash mid-batch cannot re
       nowMs: BASE_NOW_MS,
       fetchImpl,
       fetchSnapshot: snapshotPoller(() => [
-        rawOffer(1, CHAIN_FIXTURES.solDevnetSol.code),
-        rawOffer(2, CHAIN_FIXTURES.btcSignet.code),
-        rawOffer(3, CHAIN_FIXTURES.solDevnetUsdc.code),
+        rawOffer(1, OFFER_A),
+        rawOffer(2, OFFER_B),
+        rawOffer(3, OFFER_C),
       ]),
     });
     assert.equal(res.sent, 3);
@@ -958,7 +961,7 @@ test("a maker renewing identical terms keeps the offer from being announced agai
           ok: true,
           snapshot: {
             ...rawSnapshot([
-              rawOffer(1, CHAIN_FIXTURES.solDevnetSol.code, {
+              rawOffer(1, OFFER_A, {
                 event_id: "00000" + eventFill.repeat(59),
                 expires_at: expiresAt,
               }),
@@ -987,7 +990,7 @@ test("an empty or all-invalid relay answer is a normal quiet poll through the re
       "no events": [],
       "only invalid events": [
         { id: "x", kind: OFFER_KIND },
-        { ...signedOffer({ sk: SK_1, d: "b1000000000000000000000000000001", code: CHAIN_FIXTURES.btcSignet.code }), sig: "0".repeat(128) },
+        { ...signedOffer({ sk: SK_1, d: "b1000000000000000000000000000001", code: OFFER_B }), sig: "0".repeat(128) },
         signedOffer({ sk: SK_2, d: "b2000000000000000000000000000002", code: chainCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet" }) }),
       ],
     };
@@ -1090,10 +1093,10 @@ test("source audit: standalone, zero-dependency, secrets only from the environme
 });
 
 test("termsKey is stable per (poster, slot, canonical terms) and sensitive to each", () => {
-  const a = parsedOffer(CHAIN_FIXTURES.solDevnetSol.code);
-  assert.equal(termsKey(a), termsKey(parsedOffer(CHAIN_FIXTURES.solDevnetSol.code, { event_id: "00000" + "f".repeat(59) })));
-  assert.notEqual(termsKey(a), termsKey(parsedOffer(CHAIN_FIXTURES.btcSignet.code)));
-  assert.notEqual(termsKey(a), termsKey(parsedOffer(CHAIN_FIXTURES.solDevnetSol.code, { pubkey: "9".repeat(64) })));
-  assert.notEqual(termsKey(a), termsKey(parsedOffer(CHAIN_FIXTURES.solDevnetSol.code, { d: "7".repeat(32) })));
+  const a = parsedOffer(OFFER_A);
+  assert.equal(termsKey(a), termsKey(parsedOffer(OFFER_A, { event_id: "00000" + "f".repeat(59) })));
+  assert.notEqual(termsKey(a), termsKey(parsedOffer(OFFER_B)));
+  assert.notEqual(termsKey(a), termsKey(parsedOffer(OFFER_A, { pubkey: "9".repeat(64) })));
+  assert.notEqual(termsKey(a), termsKey(parsedOffer(OFFER_A, { d: "7".repeat(32) })));
   assert.match(termsKey(a), /^[0-9a-f]{32}$/);
 });

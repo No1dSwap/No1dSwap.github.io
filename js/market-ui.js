@@ -25,7 +25,7 @@ import {
   loadSameOriginSnapshot,
   setCurrentSnapshot,
 } from "./market-data.js";
-import { PROTOCOL_CONSTANTS } from "./sample-offers.js";
+import { PROTOCOL_CONSTANTS } from "./protocol-constants.js";
 
 const DISCLAIMER_TEXT =
   "Reference only — No1d Swap does not set a price; agree on terms with your counterparty.";
@@ -574,8 +574,6 @@ export async function mountMarketStrip(options = {}) {
     calcCapNote.textContent = est.capLabel;
     if (est.capStatus === "exceeds_mainnet") {
       calcCapNote.classList.add("is-over");
-    } else if (est.capStatus === "mainnet_only") {
-      calcCapNote.classList.add("is-warn");
     }
   }
 

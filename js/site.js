@@ -10,7 +10,7 @@
  *  - Zero external network requests, zero cookies, zero wallet probes.
  */
 
-import { PROTOCOL_CONSTANTS } from "./sample-offers.js";
+import { PROTOCOL_CONSTANTS } from "./protocol-constants.js";
 
 /* Frame guard. GitHub Pages cannot send frame-ancestors, so the page refuses to
  * run inside another page: the CSS keeps the body hidden until this check has

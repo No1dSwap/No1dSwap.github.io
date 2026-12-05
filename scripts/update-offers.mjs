@@ -13,11 +13,10 @@
  *   secp256k1, NIP-13 proof-of-work commitment, NIP-40 expiration, <= 5 min
  *   future clock skew, and `no1dinv1:` invitation decoding via `decodeInvite()`.
  * - Refuses any offer whose HTLC contract is not pinned, exceeds network caps
- *   (1 ETH / 20,000 NOID mainnet; 0.01 ETH / 20 NOID Sepolia), or uses a
- *   disallowed contract version.
- * - Also lists Solana devnet (v: 3) and Bitcoin signet (v: 4) offers as test-network previews;
- *   Solana mainnet and Bitcoin mainnet never decode (fail-closed, MAINNET_DISABLED) and local
- *   rehearsal networks (localnet, regtest) are never listed.
+ *   (1 ETH / 20,000 NOID mainnet), or uses a disallowed contract version.
+ * - Lists mainnet offers only: Ethereum (v: 1 and 2) and Solana (v: 3, pinned program).
+ *   Test networks (Sepolia, devnet, signet, localnet, regtest) are refused, and Bitcoin
+ *   (v: 4) is refused entirely (Bitcoin mainnet fails closed with MAINNET_DISABLED).
  * - Tracks signed maker liveness heartbeats (kind 32872) and flags duplicate /
  *   copied `canonicalCode` payloads across pubkeys plus repeated Bob addresses.
  * - Enforces a 10-minute rate limit based on existing `offers.json`'s
@@ -73,10 +72,9 @@ export const DELETION_KIND = NOSTR_KINDS.DELETION; // 5 (NIP-09)
 
 export const OFFER_STATUSES = Object.freeze(["open", "taken", "closed"]);
 export const HEARTBEAT_STATUSES = Object.freeze(["online", "paused", "offline"]);
-// Ethereum mainnet and Sepolia, plus the Solana devnet (v3) and Bitcoin signet (v4) test networks.
-// Solana mainnet and Bitcoin mainnet never decode (fail-closed in the codec), so listing "mainnet"
-// here only ever admits Ethereum mainnet.
-export const ALLOWED_NETWORKS = Object.freeze(["mainnet", "sepolia", "devnet", "signet"]);
+// Mainnet only. A Solana code says "mainnet" too, and the Solana program must be the pinned one
+// (checked below with isBoardEligible); Bitcoin mainnet never decodes (fail-closed in the codec).
+export const ALLOWED_NETWORKS = Object.freeze(["mainnet"]);
 
 export const RATE_LIMIT_MS = 10 * 60 * 1000; // 10 minutes
 export const RELAY_TIMEOUT_MS = 10_000; // 10 seconds per relay
@@ -967,6 +965,10 @@ export function validateOfferEvent(
   const f = decoded.fields;
   if (!allowedNetworks.includes(f.network)) {
     return reject(`network ${f.network} not allowed`);
+  }
+  // Defense in depth: even a widened allowedNetworks never lists a test network.
+  if (f.network !== "mainnet") {
+    return reject(`network ${f.network} is a test network and is not listed`);
   }
   if (chainOfFields(f) !== "ethereum") {
     // Solana devnet (v3) / Bitcoin signet (v4) test networks: never launchable, listed as test offers.

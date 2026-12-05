@@ -556,17 +556,18 @@ test("computeSwapEstimate, format helpers, and shared snapshot pub/sub", () => {
   assert.equal(small.noidAmount, 10);
   assert.ok(Math.abs(small.ethAmount - 0.002) < 1e-12);
   assert.ok(Math.abs(small.usdValue - 6.4) < 1e-12);
-  assert.equal(small.withinSepoliaCaps, true);
+  assert.equal(small.capStatus, "within_mainnet");
   assert.equal(small.withinMainnetCaps, true);
 
   const mid = computeSwapEstimate({ amount: "0.25", side: "eth", ethUsd: 3200, noidUsd: 0.64 });
   assert.equal(mid.ok, true);
-  assert.equal(mid.withinSepoliaCaps, false);
+  assert.equal(mid.capStatus, "within_mainnet");
   assert.equal(mid.withinMainnetCaps, true);
 
   const over = computeSwapEstimate({ amount: "1.1", side: "eth", ethUsd: 3200, noidUsd: 0.64 });
   assert.equal(over.ok, true);
   assert.equal(over.withinMainnetCaps, false);
+  assert.equal(over.capStatus, "exceeds_mainnet");
 
   assert.equal(computeSwapEstimate({ amount: "-1", side: "noid", ethUsd: 3200, noidUsd: 0.64 }).ok, false);
   assert.equal(formatUsd(3200), "$3,200.00");
@@ -679,17 +680,16 @@ test("USDT/USDC direct NOID/USD reference diff works even when eth_usd === null 
   assert.equal(formatReferenceDiff(3200, 6400, "ETH"), "50% below reference");
 
   // Local rate calculator works for USDT & USDC without ethUsd and enforces 25 / 2,500 caps
-  const sepOk = computeSwapEstimate({ amount: "10", side: "noid", noidUsd: 0.64, asset: "USDT" });
-  assert.equal(sepOk.ok, true);
-  assert.equal(sepOk.asset, "USDT");
-  assert.equal(sepOk.pegAssumed, true);
-  assert.ok(Math.abs(sepOk.quoteAmount - 6.4) < 1e-12);
-  assert.equal(sepOk.withinSepoliaCaps, true);
-  assert.equal(sepOk.withinMainnetCaps, true);
+  const smallErc20 = computeSwapEstimate({ amount: "10", side: "noid", noidUsd: 0.64, asset: "USDT" });
+  assert.equal(smallErc20.ok, true);
+  assert.equal(smallErc20.asset, "USDT");
+  assert.equal(smallErc20.pegAssumed, true);
+  assert.ok(Math.abs(smallErc20.quoteAmount - 6.4) < 1e-12);
+  assert.equal(smallErc20.withinMainnetCaps, true);
 
   const mainOnly = computeSwapEstimate({ amount: "100", side: "usdc", noidUsd: 0.64, asset: "USDC" });
   assert.equal(mainOnly.ok, true);
-  assert.equal(mainOnly.withinSepoliaCaps, false);
+  assert.equal(mainOnly.capStatus, "within_mainnet");
   assert.equal(mainOnly.withinMainnetCaps, true);
 
   const overMain = computeSwapEstimate({ amount: "2600", side: "usdt", noidUsd: 0.64, asset: "USDT" });

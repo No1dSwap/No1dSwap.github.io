@@ -31,10 +31,7 @@ const MIN_VALID_EPOCH_S = Math.floor(Date.UTC(2020, 0, 1) / 1000);
 
 const MAINNET_MAX_NOID = Number(NETWORK_SPECS.mainnet.maxNoid); // 20000
 const MAINNET_MAX_ETH = Number(NETWORK_SPECS.mainnet.maxEth); // 1
-const SEPOLIA_MAX_NOID = Number(NETWORK_SPECS.sepolia.maxNoid); // 20
-const SEPOLIA_MAX_ETH = Number(NETWORK_SPECS.sepolia.maxEth); // 0.01
 const MAINNET_MAX_ERC20 = Number(ASSET_SPECS.mainnet.USDT.maxAmount); // 2500
-const SEPOLIA_MAX_ERC20 = Number(ASSET_SPECS.sepolia.USDT.maxAmount); // 25
 
 const SAFE_SAME_ORIGIN_RE = /^(?:\.\/|\/(?!\/))[A-Za-z0-9._/-]+$/;
 const UTC_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
@@ -764,7 +761,7 @@ export async function loadSameOriginSnapshot(
 
 /**
  * Returns `true` ONLY when an offer-vs-reference diff may be displayed:
- * mainnet offers only (never Sepolia, where Bob gives test ETH / test tokens),
+ * mainnet offers only (never a test network, where Bob would give test coins),
  * with a fresh, non-expired, unmuted snapshot.
  * - For `ETH`: requires both ETH and NOID quotes (`snap.hasPrices`).
  * - For `USDT` / `USDC`: requires ONLY fresh unmuted `snap.noidUsd` (`snap.hasNoidPrice`),
@@ -885,7 +882,7 @@ function parsePositiveNumber(val, minVal, maxVal) {
  * Pure local swap estimator from user-entered amount and reference USD quotes.
  * Supports `asset = "ETH"` (default, 100% backwards-compatible), `"USDT"`, and `"USDC"`.
  * For `USDT` / `USDC`, only `noidUsd` is required (`$1 peg assumed`) and caps are checked
- * against 20,000 NOID / 2,500 USDT·USDC (mainnet) and 20 NOID / 25 USDT·USDC (Sepolia).
+ * against 20,000 NOID / 2,500 USDT·USDC (mainnet).
  * @param {{amount:number|string, side:string, ethUsd?:number|string, noidUsd:number|string, asset?:string}} params
  */
 export function computeSwapEstimate({ amount, side, ethUsd, noidUsd, asset = "ETH" } = {}) {
@@ -921,18 +918,11 @@ export function computeSwapEstimate({ amount, side, ethUsd, noidUsd, asset = "ET
     const withinMainnetQuoteCap = quoteAmount <= MAINNET_MAX_ERC20;
     const withinMainnetCaps = withinMainnetNoidCap && withinMainnetQuoteCap;
 
-    const withinSepoliaNoidCap = noidAmount <= SEPOLIA_MAX_NOID;
-    const withinSepoliaQuoteCap = quoteAmount <= SEPOLIA_MAX_ERC20;
-    const withinSepoliaCaps = withinSepoliaNoidCap && withinSepoliaQuoteCap;
-
     let capStatus = "exceeds_mainnet";
     let capLabel = `Exceeds mainnet per-swap cap (20,000 NOID / 2,500 ${normAsset})`;
-    if (withinSepoliaCaps) {
-      capStatus = "sepolia_and_mainnet";
-      capLabel = `Within Sepolia (20 NOID / 25 ${normAsset}) and mainnet (20,000 NOID / 2,500 ${normAsset}) caps`;
-    } else if (withinMainnetCaps) {
-      capStatus = "mainnet_only";
-      capLabel = `Within mainnet cap (20,000 NOID / 2,500 ${normAsset}); above Sepolia cap`;
+    if (withinMainnetCaps) {
+      capStatus = "within_mainnet";
+      capLabel = `Within the mainnet per-swap cap (20,000 NOID / 2,500 ${normAsset})`;
     }
 
     return {
@@ -948,9 +938,6 @@ export function computeSwapEstimate({ amount, side, ethUsd, noidUsd, asset = "ET
       withinMainnetNoidCap,
       withinMainnetQuoteCap,
       withinMainnetCaps,
-      withinSepoliaNoidCap,
-      withinSepoliaQuoteCap,
-      withinSepoliaCaps,
       capStatus,
       capLabel,
     };
@@ -984,18 +971,11 @@ export function computeSwapEstimate({ amount, side, ethUsd, noidUsd, asset = "ET
   const withinMainnetEthCap = ethAmount <= MAINNET_MAX_ETH;
   const withinMainnetCaps = withinMainnetNoidCap && withinMainnetEthCap;
 
-  const withinSepoliaNoidCap = noidAmount <= SEPOLIA_MAX_NOID;
-  const withinSepoliaEthCap = ethAmount <= SEPOLIA_MAX_ETH;
-  const withinSepoliaCaps = withinSepoliaNoidCap && withinSepoliaEthCap;
-
   let capStatus = "exceeds_mainnet";
   let capLabel = "Exceeds mainnet per-swap cap (20,000 NOID / 1 ETH)";
-  if (withinSepoliaCaps) {
-    capStatus = "sepolia_and_mainnet";
-    capLabel = "Within Sepolia (20 NOID / 0.01 ETH) and mainnet (20,000 NOID / 1 ETH) caps";
-  } else if (withinMainnetCaps) {
-    capStatus = "mainnet_only";
-    capLabel = "Within mainnet cap (20,000 NOID / 1 ETH); above Sepolia cap";
+  if (withinMainnetCaps) {
+    capStatus = "within_mainnet";
+    capLabel = "Within the mainnet per-swap cap (20,000 NOID / 1 ETH)";
   }
 
   return {
@@ -1013,10 +993,6 @@ export function computeSwapEstimate({ amount, side, ethUsd, noidUsd, asset = "ET
     withinMainnetEthCap,
     withinMainnetQuoteCap: withinMainnetEthCap,
     withinMainnetCaps,
-    withinSepoliaNoidCap,
-    withinSepoliaEthCap,
-    withinSepoliaQuoteCap: withinSepoliaEthCap,
-    withinSepoliaCaps,
     capStatus,
     capLabel,
   };

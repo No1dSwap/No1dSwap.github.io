@@ -189,7 +189,7 @@ function start() {
         el("div", { className: "contract-row" }, [
           chip(`${contract.name} · ${contract.role}`, "safe"),
           el("span", {
-            className: `badge ${net.key === "mainnet" ? "badge-mainnet" : "badge-sepolia"}`,
+            className: "badge badge-mainnet",
             text: net.sourcifyExactMatch ? `${net.label} · Sourcify exact match` : net.label,
           }),
         ]),
@@ -285,7 +285,7 @@ function start() {
     return el("article", { className: "contract-box lock-card", attrs: { "aria-label": `Lock found on ${contract.name}` } }, [
       el("div", { className: "contract-row" }, [
         chip(status, statusTone(status)),
-        el("span", { className: `badge ${net.key === "mainnet" ? "badge-mainnet" : "badge-sepolia"}`, text: `${contract.name} · ${net.label}` }),
+        el("span", { className: "badge badge-mainnet", text: `${contract.name} · ${net.label}` }),
       ]),
       el("dl", { className: "kv" }, [
         row("Sender", mono(lock.sender)),

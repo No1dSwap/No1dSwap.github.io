@@ -143,14 +143,12 @@ export function formatOfferAlert(offer) {
   // exact decimals), not by the relay: strip only control and bidi characters, keep the wording.
   const asset = sanitizeDisplayText(f.asset || "ETH", 8) || "?";
   const label = sanitizeDisplayText(f.network_label || f.network || "unknown network", 60);
-  const isTest = f.network === "sepolia" || f.testnetOnly === true || offer.decoded.testnetOnly === true;
-  const networkLine = isTest && !/test network/i.test(label) ? `${label} (test network)` : label;
   const rate = offer.decoded.rate;
   const rateText =
     rate && rate.quoteInNoidLabel ? sanitizeDisplayText(rate.quoteInNoidLabel, 80) : "n/a";
   const lines = [
     `New No1d Swap offer: NOID / ${asset}`,
-    `Network: ${networkLine}`,
+    `Network: ${label}`,
     `Bob gives: ${groupedDecimal(f.quote_amount || f.eth_amount || "?")} ${asset}`,
     `Bob wants: ${groupedDecimal(f.noid_amount)} NOID`,
     `Implied rate: ${rateText}`,

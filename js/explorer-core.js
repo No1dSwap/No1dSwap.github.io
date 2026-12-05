@@ -29,7 +29,7 @@ import {
 // ---------------------------------------------------------------------------
 
 /** keccak256 of the HTLCPoseidonV2 runtime code. The contract has no constructor arguments and
- * no immutables, so the same runtime code sits on mainnet and Sepolia (read live from both). */
+ * no immutables, so the same runtime code can be checked live on mainnet. */
 export const ETH_HTLC_CODE_HASH = ASSET_SPECS.mainnet.ETH.codeHash;
 export { ERC20_HTLC_CODE_HASH };
 
@@ -39,10 +39,6 @@ export const RPC_DEFAULTS = Object.freeze({
   mainnet: Object.freeze([
     "https://ethereum-rpc.publicnode.com",
     "https://mainnet.gateway.tenderly.co",
-  ]),
-  sepolia: Object.freeze([
-    "https://ethereum-sepolia-rpc.publicnode.com",
-    "https://sepolia.gateway.tenderly.co",
   ]),
 });
 
@@ -80,7 +76,7 @@ function buildNetwork(key) {
     key,
     label: spec.label,
     chainId: spec.chainId,
-    // README: both mainnet contracts are Sourcify exact_match. Sepolia status is not claimed.
+    // README: both mainnet contracts are Sourcify exact_match.
     sourcifyExactMatch: key === "mainnet",
     rpcDefaults: RPC_DEFAULTS[key],
     contracts,
@@ -90,7 +86,6 @@ function buildNetwork(key) {
 
 export const EXPLORER_NETWORKS = Object.freeze({
   mainnet: buildNetwork("mainnet"),
-  sepolia: buildNetwork("sepolia"),
 });
 
 export function getNetwork(key) {

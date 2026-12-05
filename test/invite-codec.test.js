@@ -39,7 +39,9 @@ import {
   toDecimal,
 } from "../js/invite-codec.js";
 
-import { DEMO_OFFERS, PROTOCOL_CONSTANTS } from "../js/sample-offers.js";
+import * as protocolConstantsModule from "../js/protocol-constants.js";
+
+const { PROTOCOL_CONSTANTS } = protocolConstantsModule;
 
 const SAMPLE_NOID = encodeBech32m(new Uint8Array(32).fill(0x42), "o");
 const SAMPLE_ETH = toChecksumAddress("0x111122223333444455556666777788889999aaaa");
@@ -557,7 +559,7 @@ test("implied rate calculation and grouping", () => {
   assert.equal(formatGroupedDecimal("2500.25"), "2,500.25");
 });
 
-test("PROTOCOL_CONSTANTS and Sepolia-only DEMO_OFFERS satisfy all security & accuracy invariants", () => {
+test("PROTOCOL_CONSTANTS satisfy all security & accuracy invariants and the site ships no sample offers", () => {
   assert.equal(PROTOCOL_CONSTANTS.version, "0.3.1");
   assert.equal(PROTOCOL_CONSTANTS.releaseStatus, "released");
   assert.equal(PROTOCOL_CONSTANTS.releaseKey.publicKeyB64, "Thg9nhwwvqoKG4yOqiZM/PBeqT5LcrFFa7cKAHuqYxk=");
@@ -568,8 +570,6 @@ test("PROTOCOL_CONSTANTS and Sepolia-only DEMO_OFFERS satisfy all security & acc
   );
   assert.equal(PROTOCOL_CONSTANTS.mainnet.maxNoid, "20000");
   assert.equal(PROTOCOL_CONSTANTS.mainnet.maxEth, "1");
-  assert.equal(PROTOCOL_CONSTANTS.sepolia.maxNoid, "20");
-  assert.equal(PROTOCOL_CONSTANTS.sepolia.maxEth, "0.01");
   assert.equal(PROTOCOL_CONSTANTS.parano1d.finalityBlocks, 18);
   assert.equal(PROTOCOL_CONSTANTS.inviteFormat.uriScheme, URI_SCHEME);
   assert.equal(PROTOCOL_CONSTANTS.inviteFormat.uriPrefix, URI_PREFIX);
@@ -600,57 +600,13 @@ test("PROTOCOL_CONSTANTS and Sepolia-only DEMO_OFFERS satisfy all security & acc
   assert.equal(PROTOCOL_CONSTANTS.erc20.mainnet.deployedBlock, 26537894);
   assert.equal(PROTOCOL_CONSTANTS.erc20.mainnet.maxUsdt, "2500");
   assert.equal(PROTOCOL_CONSTANTS.erc20.mainnet.maxUsdc, "2500");
-  assert.equal(PROTOCOL_CONSTANTS.erc20.sepolia.maxUsdt, "25");
-  assert.equal(PROTOCOL_CONSTANTS.erc20.sepolia.maxUsdc, "25");
+  // no test-network facts are published on the site
+  assert.equal(PROTOCOL_CONSTANTS.sepolia, undefined);
+  assert.equal(PROTOCOL_CONSTANTS.erc20.sepolia, undefined);
 
-  // DEMO_OFFERS: Sepolia-only (zero mainnet codes anywhere), every code decodes & matches pinned contract
-  assert.ok(DEMO_OFFERS.length >= 5);
-  const demoAssets = new Set();
-  for (const offer of DEMO_OFFERS) {
-    assert.equal(offer.demo, true);
-    assert.ok(offer.postedAtUtc.endsWith("Z"), `${offer.id} timestamp must be UTC`);
-    assert.equal(offer.uri, undefined, `${offer.id} must not store pre-built URI metadata`);
-
-    const decoded = decodeInvite(offer.code);
-    assert.equal(decoded.ok, true, `${offer.id} code failed decode: ${decoded.error}`);
-    assert.equal(decoded.fields.network, "sepolia", `${offer.id} must be Sepolia-only`);
-    assert.equal(decoded.fields.profile, "sepolia");
-    assert.equal(decoded.canonicalCode, offer.code);
-    assert.equal(decoded.contractPinned, true);
-    assert.equal(decoded.checks.checksumValid, true);
-    assert.equal(decoded.checks.withinCaps, true);
-    demoAssets.add(decoded.fields.asset);
-
-    if (decoded.fields.asset === "ETH") {
-      assert.deepEqual(Object.keys(decoded.raw), [...KEYS]);
-      const built = buildInvitationJson({
-        network: decoded.fields.network,
-        noidAmount: decoded.fields.noid_amount,
-        ethAmount: decoded.fields.eth_amount,
-        bobNoid: decoded.fields.bob_noid,
-        bobEth: decoded.fields.bob_eth,
-      });
-      assert.equal(built.ok, true);
-      assert.equal(Object.keys(built.payload).length, 9);
-    } else {
-      assert.deepEqual(Object.keys(decoded.raw), [...KEYS_V2]);
-      assert.equal("eth_wei" in decoded.raw, false);
-      const built = buildInvitationJson({
-        network: decoded.fields.network,
-        asset: decoded.fields.asset,
-        noidAmount: decoded.fields.noid_amount,
-        tokenAmount: decoded.fields.quote_amount,
-        bobNoid: decoded.fields.bob_noid,
-        bobEth: decoded.fields.bob_eth,
-      });
-      assert.equal(built.ok, true);
-      assert.equal(Object.keys(built.payload).length, 11);
-      assert.equal("eth_wei" in built.payload, false);
-    }
-  }
-  assert.equal(demoAssets.has("ETH"), true);
-  assert.equal(demoAssets.has("USDT"), true);
-  assert.equal(demoAssets.has("USDC"), true);
+  // The site ships no built-in sample offers at all: nothing on the board can be a made-up listing.
+  assert.equal(protocolConstantsModule.DEMO_OFFERS, undefined);
+  assert.deepEqual(Object.keys(protocolConstantsModule).sort(), ["PROTOCOL_CONSTANTS"]);
 });
 
 test("F-32: parseInvitationJson and buildInvitationJson reject zero bob_eth and bob_eth === contract", () => {

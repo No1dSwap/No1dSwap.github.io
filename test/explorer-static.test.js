@@ -49,7 +49,7 @@ test("explorer.html: read-only notice, both pinned contracts reachable, no settl
   assert.match(html, /100% read-only/);
   assert.match(html, /never asks you to connect a wallet/);
   assert.match(html, /private key, seed phrase, or swap secret/);
-  for (const id of ["net-mainnet", "net-sepolia", "rpc-url", "lock-id", "lookup-form", "lookup-result", "verify-button", "verify-cards", "scan-button", "events-result"]) {
+  for (const id of ["net-mainnet", "rpc-url", "lock-id", "lookup-form", "lookup-result", "verify-button", "verify-cards", "scan-button", "events-result"]) {
     assert.ok(html.includes(`id="${id}"`), `#${id}`);
   }
   assert.match(html, /<details class="events-box"/, "event scan stays behind an opt-in disclosure");

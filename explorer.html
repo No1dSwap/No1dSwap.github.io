@@ -65,19 +65,10 @@
         </noscript>
 
         <div class="explorer-controls" aria-label="Network and RPC">
-          <fieldset class="net-toggle">
-            <legend class="form-label">Network</legend>
-            <div class="net-toggle-row" role="radiogroup" aria-label="Network">
-              <label class="net-option">
-                <input type="radio" name="network" value="mainnet" id="net-mainnet" checked>
-                <span>Ethereum Mainnet</span>
-              </label>
-              <label class="net-option">
-                <input type="radio" name="network" value="sepolia" id="net-sepolia">
-                <span>Sepolia testnet</span>
-              </label>
-            </div>
-          </fieldset>
+          <div class="form-field">
+            <span class="form-label">Network</span>
+            <p class="net-fixed" id="net-mainnet">Ethereum Mainnet</p>
+          </div>
 
           <div class="form-field rpc-field">
             <label class="form-label" for="rpc-url">RPC URL (optional)</label>

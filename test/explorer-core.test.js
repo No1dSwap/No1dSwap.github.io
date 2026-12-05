@@ -66,25 +66,22 @@ function encodeErc20Lock({ token = USDT, amount = 2_500_000_000n, ...rest } = {}
 
 test("pinned addresses, token allowlist and runtime code hashes match the README values", () => {
   const main = EXPLORER_NETWORKS.mainnet;
-  const sep = EXPLORER_NETWORKS.sepolia;
+  assert.deepEqual(Object.keys(EXPLORER_NETWORKS), ["mainnet"], "the explorer reads Ethereum mainnet only");
   assert.equal(main.chainId, 1);
-  assert.equal(sep.chainId, 11155111);
   assert.deepEqual(main.contracts.map((c) => c.address), [MAINNET_ETH, MAINNET_ERC20]);
-  assert.deepEqual(sep.contracts.map((c) => c.address), [SEPOLIA_ETH, SEPOLIA_ERC20]);
   assert.deepEqual(main.contracts.map((c) => c.expectedCodeHash), [ETH_HASH, ERC20_HASH]);
-  assert.deepEqual(sep.contracts.map((c) => c.expectedCodeHash), [ETH_HASH, ERC20_HASH]);
   assert.equal(ETH_HTLC_CODE_HASH, ETH_HASH);
   assert.equal(ERC20_HTLC_CODE_HASH, ERC20_HASH);
   assert.deepEqual(main.tokens.map((t) => [t.symbol, t.address, t.decimals]), [["USDT", USDT, 6], ["USDC", USDC, 6]]);
   assert.equal(main.contracts[1].sourcifyUrl, `https://repo.sourcify.dev/1/${MAINNET_ERC20}`);
   assert.equal(main.contracts[0].sourcifyUrl, `https://repo.sourcify.dev/1/${MAINNET_ETH}`);
   assert.equal(main.sourcifyExactMatch, true);
-  assert.equal(sep.sourcifyExactMatch, false);
   assert.throws(() => EXPLORER_NETWORKS.mainnet.contracts.push({}), TypeError);
 });
 
 test("default RPC lists are https and per network", () => {
-  for (const key of ["mainnet", "sepolia"]) {
+  assert.deepEqual(Object.keys(RPC_DEFAULTS), ["mainnet"]);
+  for (const key of ["mainnet"]) {
     assert.ok(RPC_DEFAULTS[key].length >= 2);
     for (const url of RPC_DEFAULTS[key]) assert.equal(validateRpcUrl(url).ok, true, url);
   }
@@ -217,10 +214,8 @@ test("groupDecimal and formatLockAmount; unknown tokens are never given assumed 
   const unknown = describeAsset("mainnet", "erc20", "0x3333333333333333333333333333333333333333");
   assert.equal(unknown.known, false);
   assert.equal(formatLockAmount(123_456n, unknown), "123456 base units");
-  // The Sepolia tokens are not allowlisted on mainnet and vice versa.
+  // A test-network token is not allowlisted on mainnet.
   assert.equal(describeAsset("mainnet", "erc20", "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238").known, false);
-  assert.equal(describeAsset("sepolia", "erc20", "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238").symbol, "USDC");
-  assert.equal(describeAsset("sepolia", "erc20", "0x1adE36a1905c705CE492c4889c0509D4F2e64467").symbol, "USDT");
 });
 
 // --- Countdown -------------------------------------------------------------------------------
@@ -407,8 +402,10 @@ test("lookupLock decodes an ERC-20 lock and a fully absent lock is Not found on 
   assert.equal(erc.results[1].status, STATUS.REFUNDED);
   assert.equal(formatLockAmount(erc.results[1].lock.amount, erc.results[1].asset), "42 USDC");
 
-  const none = await lookupLock({ networkKey: "sepolia", lockId: LOCK_ID, rpcUrls: ["https://rpc.example"], fetchImpl: mockFetch(chainHandler({ chainId: "0xaa36a7" })) });
+  const none = await lookupLock({ networkKey: "mainnet", lockId: LOCK_ID, rpcUrls: ["https://rpc.example"], fetchImpl: mockFetch(chainHandler()) });
   assert.deepEqual(none.results.map((r) => r.status), [STATUS.NOT_FOUND, STATUS.NOT_FOUND]);
+  // a network that is not Ethereum mainnet is refused outright
+  await assert.rejects(lookupLock({ networkKey: "sepolia", lockId: LOCK_ID, rpcUrls: ["https://rpc.example"], fetchImpl: mockFetch(chainHandler()) }), (e) => e.code === "all-failed" && /Unknown network/.test(e.attempts[0].message));
 });
 
 test("lookupLock falls back past a dead endpoint and a wrong-chain endpoint, and never reports Not found on RPC errors", async () => {
@@ -451,7 +448,7 @@ test("verifyContracts reports each state and only allMatch when every hash match
   assert.equal(out.allMatch, false);
   assert.equal(out.results[0].actual, keccakHex(Uint8Array.from([0x60, 0x00])));
   await assert.rejects(
-    verifyContracts({ networkKey: "sepolia", rpcUrls: ["https://a.example"], fetchImpl: mockFetch(chainHandler({ chainId: "0x1" })) }),
+    verifyContracts({ networkKey: "mainnet", rpcUrls: ["https://a.example"], fetchImpl: mockFetch(chainHandler({ chainId: "0xaa36a7" })) }),
     (e) => e.code === "all-failed",
   );
 });

@@ -498,8 +498,22 @@ test("validateOfferEvent refuses unpinned contracts, over-cap offers, invalid co
     useContentCarrier: true,
   });
   const sepRes = validateOfferEvent(goodSepolia, ctx);
-  assert.equal(sepRes.ok, true);
-  assert.equal(sepRes.offer.note, "Sepolia test note\u0301\u0302");
+  // Sepolia is a test network: the board lists Ethereum mainnet only, so it is refused
+  assert.equal(sepRes.ok, false);
+  assert.match(sepRes.reason, /network sepolia not allowed/);
+  // the same note text on a mainnet offer is cleaned the same way
+  const mainNoted = validateOfferEvent(
+    makeSignedOfferEvent({
+      d: "aabbccddeeff00112233445566778899",
+      code: makeInviteCode({ network: "mainnet", noidAmount: "20", ethAmount: "0.01", seed: 2 }),
+      note: "Sepolia \u202E\u200Btest\u3164 note\u0301\u0302\u0303\u0304",
+      powBits: 8,
+      useContentCarrier: true,
+    }),
+    ctx,
+  );
+  assert.equal(mainNoted.ok, true);
+  assert.equal(mainNoted.offer.note, "Sepolia test note\u0301\u0302");
 
   // External event with raw ASCII control char (\u0007) signed directly -> sanitized cleanly
   const extPub = schnorrGetPublicKey(SK_MAKER_1);
@@ -512,7 +526,7 @@ test("validateOfferEvent refuses unpinned contracts, over-cap offers, invalid co
         ["t", PUBLIC_WEB_BOARD_TAG],
         ["expiration", String(BASE_NOW_SEC + 3600)],
         ["status", "open"],
-        ["invite", makeInviteCode({ network: "sepolia", noidAmount: "5", ethAmount: "0.001", seed: 21 })],
+        ["invite", makeInviteCode({ network: "mainnet", noidAmount: "5", ethAmount: "0.001", seed: 21 })],
         ["note", "Bell\u0007 stripped"],
       ],
       content: "",
@@ -2531,7 +2545,7 @@ test("Real loopback WebSocket path: exercises queryRelay + runUpdateOffers over 
   }
 });
 
-test("ERC-20 v: 2 (USDT + USDC): accepts pinned Mainnet & Sepolia offers, refuses unpinned/wrong contracts, over-cap, non-allowlisted token, and eth_wei", async () => {
+test("ERC-20 v: 2 (USDT + USDC): accepts pinned Mainnet offers, refuses Sepolia and unpinned/wrong contracts, over-cap, non-allowlisted token, and eth_wei", async () => {
   const ctx = { nowSec: BASE_NOW_SEC, minPowBits: 6 };
   const PINNED_MAINNET_ERC20 = "0x921f6A054D99cAf681D74Ca1508476B914F98507";
   assert.equal(ASSET_SPECS.mainnet.USDT.pinnedContract, PINNED_MAINNET_ERC20);
@@ -2617,8 +2631,10 @@ test("ERC-20 v: 2 (USDT + USDC): accepts pinned Mainnet & Sepolia offers, refuse
 
   assert.equal(validateOfferEvent(goodMainUsdtEv, ctx).ok, true);
   assert.equal(validateOfferEvent(goodMainUsdcEv, ctx).ok, true);
-  assert.equal(validateOfferEvent(goodSepUsdtEv, ctx).ok, true);
-  assert.equal(validateOfferEvent(goodSepUsdcEv, ctx).ok, true);
+  // valid Sepolia ERC-20 offers are refused too: mainnet only
+  assert.equal(validateOfferEvent(goodSepUsdtEv, ctx).ok, false);
+  assert.equal(validateOfferEvent(goodSepUsdcEv, ctx).ok, false);
+  assert.match(validateOfferEvent(goodSepUsdtEv, ctx).reason, /network sepolia not allowed/);
   assert.equal(validateOfferEvent(goodMainEthEv, ctx).ok, true);
 
   // Mainnet ERC-20 v: 2 with unpinned/wrong contract MUST fail closed
@@ -2702,7 +2718,7 @@ test("ERC-20 v: 2 (USDT + USDC): accepts pinned Mainnet & Sepolia offers, refuse
     assert.equal(validateOfferEvent(ev, ctx).ok, false, `hostile v2 case ${idx} must be rejected`);
   }
 
-  // End-to-end runUpdateOffers writes offers.json (v: 1 schema untouched) and parseOffersSnapshot validates all 5
+  // End-to-end runUpdateOffers writes offers.json (v: 1 schema untouched) and parseOffersSnapshot validates the 3 mainnet ones
   const { FakeWebSocket } = makeMockWebSocketClass({
     "wss://relay.primal.net": {
       onCreate: (ws) => ws.onopen?.(),
@@ -2737,12 +2753,12 @@ test("ERC-20 v: 2 (USDT + USDC): accepts pinned Mainnet & Sepolia offers, refuse
     });
     assert.equal(runRes.ok, true);
     assert.equal(runRes.payload.v, 1); // offers.json schema untouched
-    assert.equal(runRes.payload.offers.length, 5);
+    assert.equal(runRes.payload.offers.length, 3); // the two Sepolia offers are dropped
 
     const diskJson = await fs.readFile(outPath, "utf8");
     const browserSnap = parseOffersSnapshot(diskJson, BASE_NOW_MS);
     assert.equal(browserSnap.ok, true);
-    assert.equal(browserSnap.offers.length, 5);
+    assert.equal(browserSnap.offers.length, 3);
     const pairNets = browserSnap.offers
       .map((o) => `${o.decoded.fields.network}:${o.decoded.fields.asset}`)
       .sort();
@@ -2750,8 +2766,6 @@ test("ERC-20 v: 2 (USDT + USDC): accepts pinned Mainnet & Sepolia offers, refuse
       "mainnet:ETH",
       "mainnet:USDC",
       "mainnet:USDT",
-      "sepolia:USDC",
-      "sepolia:USDT",
     ]);
     for (const o of browserSnap.offers.filter(
       (x) => x.decoded.fields.network === "mainnet" && x.decoded.fields.asset !== "ETH",
@@ -2770,99 +2784,82 @@ import { CHAIN_FIXTURES } from "./chain-fixtures.mjs";
 
 const CHAIN_NOW_CTX = { nowSec: BASE_NOW_SEC, minPowBits: 8 };
 
-test("ALLOWED_NETWORKS adds only the devnet and signet test networks to mainnet and sepolia", () => {
-  assert.deepEqual([...ALLOWED_NETWORKS], ["mainnet", "sepolia", "devnet", "signet"]);
+test("ALLOWED_NETWORKS is mainnet only: no test network, no Bitcoin", () => {
+  assert.deepEqual([...ALLOWED_NETWORKS], ["mainnet"]);
   assert.equal(Object.isFrozen(ALLOWED_NETWORKS), true);
 });
 
-test("validateOfferEvent accepts Solana devnet and Bitcoin signet offers as test-network listings", () => {
-  for (const [name, d] of [
-    ["solDevnetSol", "aa00112233445566778899aabbccddee"],
-    ["solDevnetUsdc", "bb00112233445566778899aabbccddee"],
-    ["btcSignet", "cc00112233445566778899aabbccddee"],
-  ]) {
-    const ev = makeSignedOfferEvent({ code: CHAIN_FIXTURES[name].code, d, note: "devnet preview" });
-    const res = validateOfferEvent(ev, CHAIN_NOW_CTX);
-    assert.equal(res.ok, true, `${name}: ${res.reason}`);
-    assert.equal(res.offer.decoded.canonicalCode, CHAIN_FIXTURES[name].code);
-    assert.equal(res.offer.decoded.testnetOnly, true);
-    assert.equal(res.offer.note, "devnet preview");
-  }
-  // content-carrier form works for these chains as well
-  const carrier = makeSignedOfferEvent({
-    code: CHAIN_FIXTURES.btcSignet.code,
-    useContentCarrier: true,
-    note: "signet only",
+const SOL_PINNED_PROGRAM = "28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW";
+const SOL_MAINNET_USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+
+test("validateOfferEvent accepts Solana mainnet offers only with the pinned program and mint", () => {
+  const solMain = chainCode({
+    ...CHAIN_FIXTURES.solDevnetSol.invite,
+    network: "mainnet",
+    program: SOL_PINNED_PROGRAM,
   });
-  assert.equal(validateOfferEvent(carrier, CHAIN_NOW_CTX).ok, true);
+  const usdcMain = chainCode({
+    ...CHAIN_FIXTURES.solDevnetUsdc.invite,
+    network: "mainnet",
+    program: SOL_PINNED_PROGRAM,
+    mint: SOL_MAINNET_USDC_MINT,
+  });
+  for (const [i, code] of [solMain, usdcMain].entries()) {
+    for (const useContentCarrier of [false, true]) {
+      const res = validateOfferEvent(
+        makeSignedOfferEvent({ code, d: `a${i}00112233445566778899aabbccddee`.slice(0, 32), useContentCarrier }),
+        CHAIN_NOW_CTX,
+      );
+      assert.equal(res.ok, true, res.reason);
+      assert.equal(res.offer.decoded.fields.network, "mainnet");
+    }
+  }
+  // an unpinned Solana mainnet program is refused
+  const unpinned = chainCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet" });
+  const res = validateOfferEvent(makeSignedOfferEvent({ code: unpinned }), CHAIN_NOW_CTX);
+  assert.equal(res.ok, false);
+  assert.match(res.reason, /PROGRAM_PIN_MISMATCH|not listed|unpinned/i);
 });
 
-test("validateOfferEvent enforces Solana mainnet pin and refuses Bitcoin mainnet fail-closed with MAINNET_DISABLED", () => {
-  // Unpinned Solana mainnet programs are strictly refused with PROGRAM_PIN_MISMATCH.
-  const unpinnedSolCodes = [
-    chainCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet" }),
-    chainCode({
-      ...CHAIN_FIXTURES.solDevnetUsdc.invite,
-      network: "mainnet",
-      mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-    }),
-  ];
-  for (const code of unpinnedSolCodes) {
-    const res = validateOfferEvent(makeSignedOfferEvent({ code }), CHAIN_NOW_CTX);
-    assert.equal(res.ok, false);
-    assert.match(res.reason, /PROGRAM_PIN_MISMATCH/);
+test("validateOfferEvent refuses every test-network offer and every Bitcoin offer", () => {
+  const codes = {
+    solDevnetSol: CHAIN_FIXTURES.solDevnetSol.code,
+    solDevnetUsdc: CHAIN_FIXTURES.solDevnetUsdc.code,
+    btcSignet: CHAIN_FIXTURES.btcSignet.code,
+    solLocalnet: CHAIN_FIXTURES.solLocalnetSol.code,
+    btcRegtest: CHAIN_FIXTURES.btcRegtest.code,
+    btcMainnet: chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" }),
+    btcMainnetAlias: chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "btc-mainnet" }),
+    sepolia: makeInviteCode({ network: "sepolia", noidAmount: "10", ethAmount: "0.005", seed: 5 }),
+  };
+  for (const [name, code] of Object.entries(codes)) {
+    for (const useContentCarrier of [false, true]) {
+      const res = validateOfferEvent(makeSignedOfferEvent({ code, useContentCarrier }), CHAIN_NOW_CTX);
+      assert.equal(res.ok, false, name);
+      assert.ok(res.reason && !/undefined/.test(res.reason), name);
+    }
   }
-  // Pinned immutable Solana mainnet offers are accepted cleanly.
-  const pinnedSolCodes = [
-    chainCode({
-      ...CHAIN_FIXTURES.solDevnetSol.invite,
-      network: "mainnet",
-      program: "28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW",
-    }),
-    chainCode({
-      ...CHAIN_FIXTURES.solDevnetUsdc.invite,
-      network: "mainnet",
-      program: "28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW",
-      mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-    }),
-  ];
-  for (const code of pinnedSolCodes) {
-    const res = validateOfferEvent(makeSignedOfferEvent({ code }), CHAIN_NOW_CTX);
-    assert.equal(res.ok, true, res.reason);
-  }
-  // Bitcoin mainnet remains unconditionally refused with MAINNET_DISABLED.
-  const btcMainnetCodes = [
+  assert.match(
+    validateOfferEvent(makeSignedOfferEvent({ code: codes.solDevnetSol }), CHAIN_NOW_CTX).reason,
+    /network devnet not allowed/,
+  );
+  assert.match(
+    validateOfferEvent(makeSignedOfferEvent({ code: codes.btcSignet }), CHAIN_NOW_CTX).reason,
+    /network signet not allowed/,
+  );
+  assert.match(validateOfferEvent(makeSignedOfferEvent({ code: codes.btcMainnet }), CHAIN_NOW_CTX).reason, /MAINNET_DISABLED/);
+});
+
+test("widening allowedNetworks cannot make the board list a test-network or Bitcoin offer", () => {
+  const wide = { ...CHAIN_NOW_CTX, allowedNetworks: ["mainnet", "sepolia", "devnet", "signet", "localnet", "regtest"] };
+  for (const code of [
+    CHAIN_FIXTURES.btcSignet.code,
+    CHAIN_FIXTURES.solLocalnetSol.code,
+    CHAIN_FIXTURES.btcRegtest.code,
     chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" }),
-    chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "btc-mainnet" }),
-  ];
-  for (const code of btcMainnetCodes) {
-    const res = validateOfferEvent(makeSignedOfferEvent({ code }), CHAIN_NOW_CTX);
-    assert.equal(res.ok, false);
-    assert.match(res.reason, /MAINNET_DISABLED/);
-    const wide = validateOfferEvent(makeSignedOfferEvent({ code }), {
-      ...CHAIN_NOW_CTX,
-      allowedNetworks: ["mainnet", "sepolia", "devnet", "signet", "localnet", "regtest"],
-    });
-    assert.equal(wide.ok, false);
-    assert.match(wide.reason, /MAINNET_DISABLED/);
+  ]) {
+    assert.equal(validateOfferEvent(makeSignedOfferEvent({ code }), wide).ok, false);
   }
-});
-
-test("validateOfferEvent refuses localnet and regtest offers and honours a narrower allowedNetworks", () => {
-  const local = makeSignedOfferEvent({ code: CHAIN_FIXTURES.solLocalnetSol.code });
-  const regtest = makeSignedOfferEvent({ code: CHAIN_FIXTURES.btcRegtest.code });
-  assert.match(validateOfferEvent(local, CHAIN_NOW_CTX).reason, /network localnet not allowed/);
-  assert.match(validateOfferEvent(regtest, CHAIN_NOW_CTX).reason, /network regtest not allowed/);
-  // Even if a caller allow-lists the local networks, the board eligibility gate still refuses them.
-  const widened = { ...CHAIN_NOW_CTX, allowedNetworks: ["localnet", "regtest"] };
-  assert.match(validateOfferEvent(local, widened).reason, /not listed on the board/);
-  assert.match(validateOfferEvent(regtest, widened).reason, /not listed on the board/);
-
-  const sol = makeSignedOfferEvent({ code: CHAIN_FIXTURES.solDevnetSol.code });
-  const btc = makeSignedOfferEvent({ code: CHAIN_FIXTURES.btcSignet.code });
-  const ethOnly = { ...CHAIN_NOW_CTX, allowedNetworks: ["mainnet", "sepolia"] };
-  assert.match(validateOfferEvent(sol, ethOnly).reason, /network devnet not allowed/);
-  assert.match(validateOfferEvent(btc, ethOnly).reason, /network signet not allowed/);
 });
 
 test("validateOfferEvent refuses tampered Solana/Bitcoin invites, secrets, over-cap amounts, and codes in notes", () => {
@@ -2888,7 +2885,7 @@ test("validateOfferEvent refuses tampered Solana/Bitcoin invites, secrets, over-
   assert.equal(validateOfferEvent(noted, CHAIN_NOW_CTX).ok, false);
 });
 
-test("runUpdateOffers publishes Solana devnet and Bitcoin signet offers and still refuses mainnet and local ones", async () => {
+test("runUpdateOffers publishes mainnet Ethereum and Solana offers and drops Bitcoin, test-network and local ones", async () => {
   const events = [
     makeSignedOfferEvent({ secretKey: SK_MAKER_1, d: "11000000000000000000000000000001", code: CHAIN_FIXTURES.solDevnetSol.code }),
     makeSignedOfferEvent({ secretKey: SK_MAKER_2, d: "22000000000000000000000000000002", code: CHAIN_FIXTURES.btcSignet.code }),
@@ -2901,6 +2898,21 @@ test("runUpdateOffers publishes Solana devnet and Bitcoin signet offers and stil
       secretKey: SK_MAKER_3,
       d: "44000000000000000000000000000004",
       code: CHAIN_FIXTURES.solLocalnetSol.code,
+    }),
+    makeSignedOfferEvent({
+      secretKey: SK_MAKER_1,
+      d: "55000000000000000000000000000005",
+      code: makeInviteCode({ network: "sepolia", noidAmount: "10", ethAmount: "0.005", seed: 5 }),
+    }),
+    makeSignedOfferEvent({
+      secretKey: SK_MAKER_2,
+      d: "66000000000000000000000000000006",
+      code: makeInviteCode({ network: "mainnet", noidAmount: "100", ethAmount: "0.02", seed: 6 }),
+    }),
+    makeSignedOfferEvent({
+      secretKey: SK_MAKER_3,
+      d: "77000000000000000000000000000007",
+      code: chainCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet", program: SOL_PINNED_PROGRAM }),
     }),
   ];
   await withTempDir(async (dir) => {
@@ -2925,12 +2937,10 @@ test("runUpdateOffers publishes Solana devnet and Bitcoin signet offers and stil
     const parsed = parseOffersSnapshot(await fs.readFile(outPath, "utf8"), BASE_NOW_MS);
     assert.equal(parsed.ok, true);
     assert.equal(parsed.offers.length, 2);
-    const assets = parsed.offers.map((o) => o.decoded.fields.asset).sort();
-    assert.deepEqual(assets, ["BTC", "SOL"]);
-    for (const o of parsed.offers) {
-      assert.equal(o.decoded.testnetOnly, true);
-      assert.equal(o.decoded.uri, null);
-    }
+    assert.deepEqual(
+      parsed.offers.map((o) => `${o.decoded.fields.chain || "ethereum"}:${o.decoded.fields.network}:${o.decoded.fields.asset}`).sort(),
+      ["ethereum:mainnet:ETH", "solana:mainnet:SOL"],
+    );
   });
 });
 

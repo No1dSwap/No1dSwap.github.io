@@ -710,12 +710,6 @@ section[tabindex="-1"]:focus {
   color: var(--text);
 }
 
-.badge-sepolia {
-  border-color: var(--eth-rule);
-  background: var(--eth-bg);
-  color: var(--eth);
-}
-
 .badge-pair-eth {
   border-color: var(--eth-rule);
   background: var(--eth-bg);
@@ -738,18 +732,6 @@ section[tabindex="-1"]:focus {
   border-color: var(--sol-rule);
   background: var(--sol-bg);
   color: var(--sol);
-}
-
-.badge-pair-btc {
-  border-color: var(--btc-rule);
-  background: var(--btc-bg);
-  color: var(--btc);
-}
-
-.badge-demo {
-  border-color: var(--rule-2);
-  background: var(--bg);
-  color: var(--faint);
 }
 
 .badge-local {
@@ -2717,21 +2699,11 @@ section[tabindex="-1"]:focus {
   box-shadow: var(--shadow-panel-hover), 0 0 22px rgba(62, 230, 184, 0.08);
 }
 
-.offer-card-sepolia {
-  border-left-color: var(--eth);
-}
-
-.offer-card-sepolia:hover {
-  border-color: var(--eth-rule);
-  border-left-color: var(--eth);
-  box-shadow: var(--shadow-panel-hover), 0 0 22px rgba(147, 168, 255, 0.09);
-}
-
-.offer-card-testchain {
+.offer-card-solana {
   border-left-color: var(--sol);
 }
 
-.offer-card-testchain:hover {
+.offer-card-solana:hover {
   border-color: var(--sol-rule);
   border-left-color: var(--sol);
   box-shadow: var(--shadow-panel-hover), 0 0 22px rgba(195, 162, 255, 0.09);

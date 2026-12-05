@@ -753,34 +753,21 @@ test("DOM-free security audit: zero HTML-string sinks in JS, resolveOfferForDisp
     assert.equal(badBobSnap.offers.length, 0);
     assert.equal(badBobSnap.droppedCount, 2);
 
-    // 5. Expired snapshot under Mainnet filter shows expired/unavailable message instead of generic empty text
+    // 5. An expired snapshot shows the expired/unavailable message instead of generic empty text.
+    //    The board lists Ethereum mainnet only, so there is no network filter to click.
     const expiredSnap = parseOffersSnapshot(
       makeRawSnapshot({ generated_at: "2026-11-26T12:00:00Z" }),
       BASE_NOW_MS,
     );
     assert.equal(expiredSnap.isExpired, true);
     mountBoardWidgets({ offersSnapshot: expiredSnap, nowMs: BASE_NOW_MS });
-    const findNode = (node, pred) => {
-      if (pred(node)) return node;
-      for (const ch of node.children) {
-        const hit = findNode(ch, pred);
-        if (hit) return hit;
-      }
-      return null;
-    };
-    const mainnetBtn = findNode(
-      boardRoot,
-      (n) => n.tagName === "BUTTON" && n.textContent === "Mainnet",
-    );
-    assert.ok(mainnetBtn);
-    for (const fn of mainnetBtn.listeners.get("click") || []) fn();
     assert.match(boardRoot.textContent, /older than 6 h \(expired\)/i);
   } finally {
     globalThis.document = prevDoc;
   }
 });
 
-test("parseOffersSnapshot defense-in-depth for ERC-20 v: 2: keeps pinned Mainnet & Sepolia USDT/USDC and drops unpinned/wrong-contract/hostile v: 2 entries", () => {
+test("parseOffersSnapshot defense-in-depth for ERC-20 v: 2: keeps pinned Mainnet USDT/USDC, drops Sepolia and unpinned/wrong-contract/hostile v: 2 entries", () => {
   const encodeRaw = (obj) => {
     const payload = Buffer.from(JSON.stringify(obj), "utf8");
     const csum = Buffer.from(sha256(payload).subarray(0, 4));
@@ -951,11 +938,11 @@ test("parseOffersSnapshot defense-in-depth for ERC-20 v: 2: keeps pinned Mainnet
   );
 
   assert.equal(snap.ok, true);
-  assert.equal(snap.offers.length, 4);
-  assert.equal(snap.droppedCount, 8);
+  assert.equal(snap.offers.length, 2);
+  assert.equal(snap.droppedCount, 10); // the two valid Sepolia offers are dropped too: the board lists mainnet only
   const pairNets = snap.offers.map((o) => `${o.decoded.fields.network}:${o.decoded.fields.asset}`).sort();
-  assert.deepEqual(pairNets, ["mainnet:USDC", "mainnet:USDT", "sepolia:USDC", "sepolia:USDT"]);
-  for (const o of snap.offers.filter((x) => x.decoded.fields.network === "mainnet")) {
+  assert.deepEqual(pairNets, ["mainnet:USDC", "mainnet:USDT"]);
+  for (const o of snap.offers) {
     assert.equal(o.decoded.fields.contract, PINNED_MAINNET_ERC20);
   }
 });
@@ -984,7 +971,11 @@ function chainRawOffer(n, code, overrides = {}) {
   });
 }
 
-test("offers snapshot lists Solana devnet and Bitcoin signet offers, with exact decoded amounts", () => {
+const SOL_PINNED = "28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW";
+const solMainnetCode = () => chainEnvelopeCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet", program: SOL_PINNED });
+
+test("offers snapshot lists mainnet Ethereum and Solana offers; Bitcoin and every test-network offer is dropped", () => {
+  const sepoliaCode = makeValidInviteCode({ network: "sepolia", noidAmount: "10", ethAmount: "0.005", seed: 5 });
   const snap = parseOffersSnapshot(
     makeRawSnapshot({
       offers: [
@@ -992,29 +983,30 @@ test("offers snapshot lists Solana devnet and Bitcoin signet offers, with exact 
         chainRawOffer(2, CHAIN_FIXTURES.solDevnetUsdc.code),
         chainRawOffer(3, CHAIN_FIXTURES.btcSignet.code),
         chainRawOffer(4, makeValidInviteCode({ network: "mainnet", seed: 4 })),
+        chainRawOffer(5, sepoliaCode),
+        chainRawOffer(6, solMainnetCode()),
       ],
     }),
     BASE_NOW_MS,
   );
   assert.equal(snap.ok, true);
   assert.equal(snap.offersVisible, true);
-  assert.equal(snap.offers.length, 4);
-  assert.equal(snap.droppedCount, 0);
-  const byChain = Object.fromEntries(
-    snap.offers.map((o) => [`${o.decoded.fields.chain || "ethereum"}:${o.decoded.fields.asset}`, o]),
-  );
-  assert.equal(byChain["solana:SOL"].decoded.fields.quote_amount, "0.001");
-  assert.equal(byChain["solana:USDC"].decoded.fields.quote_amount, "10");
-  assert.equal(byChain["bitcoin:BTC"].decoded.fields.quote_amount, "0.001");
-  assert.equal(byChain["ethereum:ETH"].decoded.fields.network, "mainnet");
-  for (const key of ["solana:SOL", "solana:USDC", "bitcoin:BTC"]) {
-    const o = byChain[key];
-    assert.equal(o.decoded.testnetOnly, true);
-    assert.equal(o.decoded.uri, null);
-    assert.equal(o.flags.duplicatePayload, false);
-    assert.equal(o.flags.repeatedBobAddress, false);
-    assert.equal(o.code, o.decoded.canonicalCode);
-  }
+  assert.equal(snap.offers.length, 2);
+  assert.equal(snap.droppedCount, 4);
+  const byKey = Object.fromEntries(snap.offers.map((o) => [`${o.decoded.fields.chain || "ethereum"}:${o.decoded.fields.asset}`, o]));
+  assert.deepEqual(Object.keys(byKey).sort(), ["ethereum:ETH", "solana:SOL"]);
+  assert.equal(byKey["ethereum:ETH"].decoded.fields.network, "mainnet");
+  assert.equal(byKey["solana:SOL"].decoded.fields.network, "mainnet");
+  assert.equal(byKey["solana:SOL"].decoded.fields.program, SOL_PINNED);
+  assert.equal(byKey["solana:SOL"].decoded.uri, null); // a Solana offer never gets a launch link
+  for (const o of snap.offers) assert.equal(o.code, o.decoded.canonicalCode);
+});
+
+test("a Solana mainnet offer with an unpinned program is dropped", () => {
+  const unpinned = chainEnvelopeCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet" });
+  const snap = parseOffersSnapshot(makeRawSnapshot({ offers: [chainRawOffer(1, unpinned)] }), BASE_NOW_MS);
+  assert.equal(snap.offers.length, 0);
+  assert.equal(snap.droppedCount, 1);
 });
 
 test("offers snapshot drops Solana/Bitcoin localnet, regtest, mainnet, tampered, and cross-chain offers", () => {
@@ -1044,65 +1036,74 @@ test("offers snapshot drops Solana/Bitcoin localnet, regtest, mainnet, tampered,
   assert.equal(snap.droppedCount, codes.length);
 });
 
-test("offers snapshot ignores forged metadata on Solana/Bitcoin entries and derives every field from the code", () => {
-  const forged = chainRawOffer(1, CHAIN_FIXTURES.btcSignet.code, {
-    network: "mainnet",
-    btc_sats: "99999999999",
-    bob_btc_pubkey: "02" + "11".repeat(32),
+test("offers snapshot ignores forged metadata and derives every field from the code", () => {
+  const code = makeValidInviteCode({ network: "mainnet", seed: 7 });
+  const forged = chainRawOffer(1, code, {
+    network: "sepolia",
+    eth_amount: "99999999999",
     uri: "no1d-invite://invite?code=x",
-    chain: "ethereum",
+    chain: "bitcoin",
   });
   const snap = parseOffersSnapshot(makeRawSnapshot({ offers: [forged] }), BASE_NOW_MS);
   assert.equal(snap.offers.length, 1);
   const f = snap.offers[0].decoded.fields;
-  assert.equal(f.network, "signet");
-  assert.equal(f.btc_sats, "100000");
-  assert.equal(f.bob_btc_pubkey, CHAIN_FIXTURES.btcSignet.invite.bob_btc_pubkey);
-  assert.equal(snap.offers[0].decoded.uri, null);
+  assert.equal(f.network, "mainnet");
+  assert.equal(f.eth_amount, "0.02");
+  assert.ok(snap.offers[0].decoded.uri.includes(encodeURIComponent(code)));
+  assert.ok(!snap.offers[0].decoded.uri.includes("code=x"));
 });
 
-test("offers snapshot flags repeated Bob keys and duplicate payloads across Solana and Bitcoin offers", () => {
-  const sameBob = encodeChainInvite({
-    ...CHAIN_FIXTURES.solDevnetSol.invite,
-    sol_amount_units: "2000000",
-  }).canonicalCode;
+test("a forged Bitcoin-signet entry with mainnet-looking metadata is still dropped", () => {
+  const forged = chainRawOffer(1, CHAIN_FIXTURES.btcSignet.code, {
+    network: "mainnet",
+    chain: "ethereum",
+  });
+  const snap = parseOffersSnapshot(makeRawSnapshot({ offers: [forged] }), BASE_NOW_MS);
+  assert.equal(snap.offers.length, 0);
+  assert.equal(snap.droppedCount, 1);
+});
+
+test("offers snapshot still flags repeated Bob addresses and duplicate payloads on mainnet offers", () => {
+  const a = makeValidInviteCode({ network: "mainnet", seed: 3, noidAmount: "100" });
+  const b = makeValidInviteCode({ network: "mainnet", seed: 3, noidAmount: "200" });
   const snap = parseOffersSnapshot(
     makeRawSnapshot({
       offers: [
-        chainRawOffer(1, CHAIN_FIXTURES.solDevnetSol.code),
-        chainRawOffer(2, sameBob),
-        chainRawOffer(3, CHAIN_FIXTURES.btcSignet.code),
-        chainRawOffer(4, CHAIN_FIXTURES.btcSignet.code),
-        chainRawOffer(5, CHAIN_FIXTURES.solDevnetUsdc.code),
+        chainRawOffer(1, a),
+        chainRawOffer(2, b),
+        chainRawOffer(3, makeValidInviteCode({ network: "mainnet", seed: 9 })),
+        chainRawOffer(4, makeValidInviteCode({ network: "mainnet", seed: 9 })),
       ],
     }),
     BASE_NOW_MS,
   );
-  assert.equal(snap.offers.length, 5);
-  const sol = snap.offers.filter((o) => o.decoded.fields.asset === "SOL");
-  assert.equal(sol.length, 2);
-  for (const o of sol) assert.equal(o.flags.repeatedBobAddress, true);
-  const btc = snap.offers.filter((o) => o.decoded.fields.asset === "BTC");
-  for (const o of btc) {
-    assert.equal(o.flags.duplicatePayload, true);
+  assert.equal(snap.offers.length, 4);
+  const sameBob = snap.offers.filter((o) => o.decoded.fields.noid_amount !== "100" || o.flags.repeatedBobAddress);
+  assert.ok(sameBob.some((o) => o.flags.repeatedBobAddress === true));
+  const dup = snap.offers.filter((o) => o.flags.duplicatePayload);
+  assert.equal(dup.length, 2);
+  for (const o of dup) {
     assert.equal(o.flags.duplicateCount, 2);
     assert.equal(o.flags.distinctPubkeys, 2);
   }
-  const usdc = snap.offers.find((o) => o.decoded.fields.asset === "USDC");
-  assert.equal(usdc.flags.repeatedBobAddress, false);
-  assert.equal(usdc.flags.duplicatePayload, false);
 });
 
-test("resolveOfferForDisplay accepts Solana devnet and Bitcoin signet codes and refuses local, mainnet, and invalid ones", () => {
-  for (const name of ["solDevnetSol", "solDevnetUsdc", "btcSignet"]) {
-    const entry = resolveOfferForDisplay({ code: CHAIN_FIXTURES[name].code, live: true });
-    assert.ok(entry, name);
-    assert.equal(entry.decoded.canonicalCode, CHAIN_FIXTURES[name].code);
-  }
+test("resolveOfferForDisplay accepts Ethereum and pinned Solana mainnet codes and refuses Bitcoin, test-network, local and invalid ones", () => {
+  const good = makeValidInviteCode({ network: "mainnet", seed: 11 });
+  const entry = resolveOfferForDisplay({ code: good, live: true });
+  assert.ok(entry);
+  assert.equal(entry.decoded.canonicalCode, good);
+  const sol = resolveOfferForDisplay({ code: solMainnetCode(), live: true });
+  assert.ok(sol);
+  assert.equal(sol.decoded.fields.chain, "solana");
   for (const code of [
+    CHAIN_FIXTURES.solDevnetSol.code,
+    CHAIN_FIXTURES.solDevnetUsdc.code,
+    chainEnvelopeCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet" }), // unpinned program
+    CHAIN_FIXTURES.btcSignet.code,
     CHAIN_FIXTURES.solLocalnetSol.code,
     CHAIN_FIXTURES.btcRegtest.code,
-    chainEnvelopeCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet" }),
+    makeValidInviteCode({ network: "sepolia", noidAmount: "10", ethAmount: "0.005", seed: 12 }),
     "no1dinv1:AAAA",
   ]) {
     assert.equal(resolveOfferForDisplay({ code }), null);

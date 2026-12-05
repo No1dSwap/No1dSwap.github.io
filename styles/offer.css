@@ -93,16 +93,6 @@
   color: var(--alarm);
 }
 
-.offer-net-testnet {
-  border-color: var(--eth-rule);
-  border-left-color: var(--eth);
-  background: var(--eth-bg);
-}
-
-.offer-net-testnet .offer-net-title {
-  color: var(--eth);
-}
-
 /* The card itself */
 .offer-card {
   display: grid;

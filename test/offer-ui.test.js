@@ -228,7 +228,7 @@ class Doc {
 
 const NOW = 1_800_000_000;
 const D = "0123456789abcdef0123456789abcdef";
-const BASE = { side: "buy-noid", chain: "eth", network: "sepolia", asset: "ETH", noid_micro: "5000000", quote_units: "1000000000000000", expiration: NOW + 3600, d: D };
+const BASE = { side: "buy-noid", chain: "eth", network: "mainnet", asset: "ETH", noid_micro: "5000000", quote_units: "1000000000000000", expiration: NOW + 3600, d: D };
 const makeCard = (o) => {
   const r = formatOfferCard({ ...BASE, ...o }, { now: NOW });
   assert.ok(r.ok, JSON.stringify(r));
@@ -309,27 +309,49 @@ test("viewer: with no #hash it shows the empty note and the paste box, and start
   assert.equal(hashOnly.result.children.length, 0);
 });
 
-test("viewer: a card in the #fragment is read on load and shown as testnet / no real funds with a live countdown", () => {
+test("viewer: a card in the #fragment is read on load and shown as mainnet / real funds with a live countdown", () => {
   const c = makeCard({ id: "ab".repeat(32) });
   const h = harness({ hash: `#${c.payload}` });
   const t = h.text();
-  assert.match(t, /Testnet — no real funds/);
-  assert.doesNotMatch(t, /Mainnet — real funds/);
-  assert.match(t, /Buy 5 NOID for 0\.001 ETH on Ethereum Sepolia \(testnet\)/);
+  assert.match(t, /Mainnet — real funds/);
+  assert.doesNotMatch(t, /Testnet|no real funds/);
+  assert.match(t, /Buy 5 NOID for 0\.001 ETH on Ethereum Mainnet/);
   assert.match(t, /Offer card \(unverified, read-only\)/);
   assert.match(t, /This card is not signed: anyone can write one/);
   assert.match(t, /Nothing was started, signed, locked or sent/);
   assert.match(t, /Read from the part of a link after the #\./);
   assert.match(t, /Offer hash/);
   assert.equal(h.empty.hidden, true);
-  const net = h.result.find((n) => n.className.includes("offer-net-testnet"));
-  assert.equal(net.length, 1);
-  assert.equal(h.result.find((n) => n.className.includes("offer-net-mainnet")).length, 0);
+  assert.equal(h.result.find((n) => n.className.includes("offer-net-mainnet")).length, 1);
+  assert.equal(h.result.find((n) => n.className.includes("offer-net-testnet")).length, 0);
   assert.equal(h.time().textContent, "Expires in 1 h 00 min 00 s");
   assert.equal(h.time().className, "offer-time offer-time-open");
   assert.equal(h.env.intervals.size, 1);
   const rows = h.result.find((n) => n.className === "offer-kv-row").map((r) => r.children.map((c) => c.textContent));
   assert.deepEqual(rows.slice(0, 3), [["Side", "Buy NOID"], ["Asset", "ETH"], ["NOID amount", "5 NOID"]]);
+});
+
+test("viewer: a test-network or Bitcoin card is turned away with one plain sentence and no terms", () => {
+  const REASON = /This website shows mainnet offers only/;
+  const cards = [
+    makeCard({ network: "sepolia", noid_micro: "5000000", quote_units: "1000000000000000" }),
+    makeCard({ chain: "sol", network: "devnet", asset: "SOL", noid_micro: "5000000", quote_units: "100000000" }),
+    makeCard({ chain: "sol", network: "localnet", asset: "SOL", noid_micro: "5000000", quote_units: "100000000" }),
+    makeCard({ chain: "btc", network: "signet", asset: "BTC", noid_micro: "5000000", quote_units: "100000" }),
+    makeCard({ chain: "btc", network: "regtest", asset: "BTC", noid_micro: "5000000", quote_units: "100000" }),
+  ];
+  for (const c of cards) {
+    const fragment = harness({ hash: `#${c.payload}` });
+    assert.match(fragment.text(), REASON, `${c.payload.slice(0, 12)} from the address`);
+    assert.doesNotMatch(fragment.text(), /Testnet|Sepolia|Devnet|Signet|Copy offer card/i);
+    assert.equal(fragment.env.intervals.size, 0);
+    const pasted = harness();
+    pasted.paste.value = c.text;
+    pasted.review.click();
+    assert.match(pasted.pasteError.textContent, REASON);
+    assert.equal(pasted.pasteError.hidden, false);
+    assert.equal(pasted.env.intervals.size, 0);
+  }
 });
 
 test("viewer: a mainnet card gets the loud real-funds badge", () => {
@@ -498,7 +520,7 @@ test("viewer: the paste box reviews a pasted card, a link and a bare payload off
   for (const input of [c.text, c.url, `#${c.payload}`, c.payload, `\n  ${c.url}  \n`]) {
     h.paste.value = input;
     await h.review.click();
-    assert.match(h.text(), /Buy 5 NOID for 5 USDT on Ethereum Sepolia \(testnet\)/, input.slice(0, 30));
+    assert.match(h.text(), /Buy 5 NOID for 5 USDT on Ethereum Mainnet/, input.slice(0, 30));
     assert.equal(h.pasteError.hidden, true);
     assert.equal(h.env.intervals.size, 1);
   }

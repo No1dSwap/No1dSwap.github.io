@@ -10,8 +10,9 @@
  * - Fails closed on >1 MB payload, UTF-8 BOM, invalid JSON, wrong schema version,
  *   malformed or >5 min future `generated_at`, or >6 h expired `generated_at`.
  * - Re-validates EVERY offer entry independently via `decodeInvite()` and
- *   `isBoardEligible()` (pinned Ethereum contract, or Solana devnet / Bitcoin signet test networks) (ignoring any untrusted numeric, network, contract,
- *   URI, or Bob-address metadata in `offers.json`).
+ *   `isBoardEligible()` and keeps only mainnet offers on Ethereum (pinned contract) and Solana
+ *   (pinned program); test networks and Bitcoin codes are dropped (ignoring any untrusted
+ *   numeric, network, contract, URI, or Bob-address metadata in `offers.json`).
  * - Independently drops expired offers, recomputes maker liveness buckets against
  *   local `nowMs`, and recomputes duplicate/copied payload and repeated Bob address
  *   warnings across all valid entries.
@@ -218,6 +219,8 @@ function validateOfferEntry(entry, nowMs, minPowBits) {
   const decoded = decodeInvite(trimmedCode);
   if (!decoded.ok) return null;
   if (!isBoardEligible(decoded)) return null;
+  // Mainnet only: Sepolia, Solana devnet and Bitcoin signet codes decode but are never listed.
+  if (decoded.fields.network !== "mainnet") return null;
 
   // Explicit defense-in-depth cap, token allowlist, pinned contract & version verification
   const f = decoded.fields;
