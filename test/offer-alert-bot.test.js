@@ -429,10 +429,19 @@ test("send failures, HTTP errors, and timeouts are reported without leaking toke
     new Promise((resolve, reject) => {
       init.signal.addEventListener("abort", () => reject(init.signal.reason), { once: true });
     });
-  const timed = await sendTelegram({ token: TG_TOKEN, chatId: TG_CHAT, text: "x", fetchImpl: hang, timeoutMs: 25 });
+  // AbortSignal.timeout() uses an unref'd timer and this mock fetch holds no handle, so on Node 22 the event loop
+  // would empty before the timeout fires. A real fetch keeps the loop alive; the test holds it with a ref'd timer.
+  const keepAlive = setInterval(() => {}, 1000);
+  let timed;
+  let timedDiscord;
+  try {
+    timed = await sendTelegram({ token: TG_TOKEN, chatId: TG_CHAT, text: "x", fetchImpl: hang, timeoutMs: 25 });
+    timedDiscord = await sendDiscord({ webhookUrl: DISCORD_URL, text: "x", fetchImpl: hang, timeoutMs: 25 });
+  } finally {
+    clearInterval(keepAlive);
+  }
   assert.equal(timed.ok, false);
   assert.equal(timed.error, "timed out");
-  const timedDiscord = await sendDiscord({ webhookUrl: DISCORD_URL, text: "x", fetchImpl: hang, timeoutMs: 25 });
   assert.equal(timedDiscord.error, "timed out");
 
   // The generic scrubber removes every secret shape from arbitrary text.
