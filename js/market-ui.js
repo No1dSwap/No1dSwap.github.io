@@ -551,8 +551,8 @@ export async function mountMarketStrip(options = {}) {
       calcPrimary.textContent = "—";
       calcSecondary.textContent = est.error;
       calcCapNote.textContent = isStable
-        ? `Caps: 20,000 NOID / 2,500 ${asset} mainnet · 20 NOID / 25 ${asset} Sepolia`
-        : "Caps: 20,000 NOID / 1 ETH mainnet · 20 NOID / 0.01 ETH Sepolia";
+        ? `Caps: 20,000 NOID / 2,500 ${asset} mainnet`
+        : "Caps: 20,000 NOID / 1 ETH mainnet";
       return;
     }
 

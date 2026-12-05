@@ -1022,23 +1022,17 @@ test("v0.3.0 ERC-20 launch copy: caps, Tether/Circle issuer risks, #contracts Ma
   assert.match(html, /NOID ↔ ETH, USDT &amp; USDC/);
   assert.match(html, /v0\.3\.1.*NOID.*USDT.*NOID.*USDC/s);
 
-  // Per-swap caps: Mainnet (20,000 NOID / 1 ETH / 2,500 USDT / 2,500 USDC) & Sepolia (20 NOID / 0.01 ETH / 25 USDT / 25 USDC)
+  // Per-swap caps: Mainnet only (20,000 NOID / 1 ETH / 2,500 USDT / 2,500 USDC); the page names no test network
   assert.match(html, /20,000 NOID/);
   assert.match(html, /1 ETH/);
   assert.match(html, /2,500 USDT/);
   assert.match(html, /2,500 USDC/);
-  assert.match(html, /20 NOID/);
-  assert.match(html, /0\.01 ETH/);
-  assert.match(html, /25 USDT/);
-  assert.match(html, /25 USDC/);
   assert.ok(
     html.indexOf("2,500 USDT") < html.indexOf("2,500 USDC"),
     "Mainnet caps must list USDT before USDC",
   );
-  assert.ok(
-    html.indexOf("25 USDT") < html.indexOf("25 USDC"),
-    "Sepolia caps must list USDT before USDC",
-  );
+  assert.doesNotMatch(html, /sepolia|testnet|test network|rehearsal/i, "index.html is mainnet only: no test network is named");
+  assert.doesNotMatch(html, /0\.01 ETH|\b25 USDT|\b25 USDC/, "no test-network caps are listed");
 
   // #limits honest stablecoin issuer & gas risk disclosures
   const limitsStart = html.indexOf('id="limits"');

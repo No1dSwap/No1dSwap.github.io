@@ -458,7 +458,7 @@
           <li>Open No1d Swap and start a new swap as <strong>Bob</strong> (you have ETH—or USDT / USDC in <strong>v0.3.0+</strong>—and want NOID). Fill in the asset, amounts, and addresses so your invitation is made.</li>
           <li>On Bob's swap card, press <strong>Post to the offers board</strong>.</li>
           <li>Read the preview. It shows exactly what is published: the public invitation fields, an optional note of at most 140 characters, and a 24-hour expiry, sent to three relays (nos.lol, relay.primal.net, relay.snort.social). No secret is sent, and each offer uses a fresh posting key.</li>
-          <li>Confirm. The offer appears in the list below at the next refresh of the offers snapshot (every 10 minutes). Sepolia offers are allowed and labelled test network.</li>
+          <li>Confirm. The offer appears in the list below at the next refresh of the offers snapshot (every 10 minutes).</li>
           <li>It is marked taken by itself once Alice's funding is seen (tick box, on by default). Press <strong>Withdraw offer</strong> to close it earlier.</li>
         </ol>
         <p class="post-alice"><strong>Have NOID and want ETH, USDT, or USDC (Alice)?</strong> You do not post. Copy an offer's <code>no1dinv1:</code> code from the list below and paste it into the New swap form of the app.</p>
@@ -476,7 +476,7 @@
           <h2 class="section-title" id="board-heading">Public Bulletin Board &amp; Invite Code Workbench</h2>
           <p class="board-post-link"><a class="btn btn-primary btn-sm" href="#post-an-offer">Post an offer</a></p>
           <p class="section-lead">
-            Browse same-origin Nostr offer snapshots from <code>./data/offers.json</code> (with Sepolia-only built-in samples for ETH, USDT, and USDC) and inspect or format public <code>no1dinv1:</code> invitation codes—v1 native ETH codes and v2 ERC-20 USDT / USDC codes for No1d Swap <span data-release-version>v0.3.1</span>. Everything displayed here is informational only—never deposit to any address shown on a web page. The desktop program reads every term from the code and both chains itself.
+            Browse same-origin Nostr offer snapshots from <code>./data/offers.json</code> and inspect or format public <code>no1dinv1:</code> invitation codes—v1 native ETH codes and v2 ERC-20 USDT / USDC codes for No1d Swap <span data-release-version>v0.3.1</span>. Everything displayed here is informational only—never deposit to any address shown on a web page. The desktop program reads every term from the code and both chains itself.
           </p>
         </div>
 
@@ -563,26 +563,11 @@
                       </td>
                       <td class="num">Ethereum ~2 h 20 m<br>NOID ~6 h 45 m</td>
                     </tr>
-                    <tr>
-                      <td>
-                        <span class="badge badge-sepolia">Sepolia</span>
-                        <div class="dim">Chain 11155111</div>
-                      </td>
-                      <td class="num c-noid">20 NOID*</td>
-                      <td class="num">
-                        <div class="cap-stack">
-                          <span class="c-eth">0.01 ETH</span>
-                          <span class="c-usdt">25 USDT <span class="dim">(v0.3.0+)</span></span>
-                          <span class="c-usdc">25 USDC <span class="dim">(v0.3.0+)</span></span>
-                        </div>
-                      </td>
-                      <td class="num">Ethereum ~1 h 30 m<br>NOID ~3 h 5 m</td>
-                    </tr>
                   </tbody>
                 </table>
               </div>
               <p class="form-hint">
-                *Parano1d has no test network: the NOID is real money in every swap, including on Sepolia. Usual happy-path time is about <strong>50 minutes</strong> (most of it waiting for finality). Bob's post-reveal claim window is ≥ 75 min on mainnet (≥ 5 min on Sepolia).
+                The NOID is real money in every swap. Usual happy-path time is about <strong>50 minutes</strong> (most of it waiting for finality). Bob's post-reveal claim window is ≥ 75 min.
               </p>
               <p class="form-hint">
                 †Mainnet <code>HTLCPoseidonERC20</code> is deployed and pinned on Ethereum Mainnet (up to <strong>2,500 USDT</strong> or <strong>2,500 USDC</strong> per swap in desktop <strong>v0.3.0+</strong>).
@@ -728,14 +713,6 @@
             <h3>Runs 15–20 against misbehavior</h3>
             <p>
               Tested live on real nodes: Alice never funds (L1), Alice under-funds 4 instead of 5 NOID (L2), Bob locks with a too-short 28-minute reveal window (L3), a third party closes after reveal and still pays Bob (L4), and a second-node outage plus Parano1d epoch rotation before claim (L5–L6). Every case aborted or settled as designed.
-            </p>
-          </article>
-
-          <article class="track-card reveal reveal-d2">
-            <span class="badge badge-sepolia">Desktop · Rehearsals 4.10–4.12</span>
-            <h3>Two-machine autopilot on Sepolia</h3>
-            <p>
-              Three full swaps between a Windows x64 installer (Alice) and a macOS Apple Silicon build (Bob) for 5 NOID ↔ 0.001 Sepolia ETH, with one approval each. All three settled end-to-end on autopilot; rehearsal 4.12 verified short-deposit flagging (13 s after block) and automatic lock after top-up (49 min total).
             </p>
           </article>
         </div>
