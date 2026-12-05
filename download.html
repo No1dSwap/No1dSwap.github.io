@@ -55,10 +55,10 @@
     <section class="section section-alt" id="download" aria-labelledby="download-heading">
       <div class="container">
         <div class="section-head reveal">
-          <span class="section-eyebrow">Desktop program · <span data-release-version>v0.3.1</span></span>
+          <span class="section-eyebrow">Desktop program · <span data-release-version>v0.4.0</span></span>
           <h1 class="section-title" id="download-heading">Download and check before you open</h1>
           <p class="section-lead">
-            The release page, and the account that hosts it, are not the proof. The proof is the signature on the file <code>release.json</code>, made offline with the project's release key. If the signature or the SHA-256 check does not pass, do not install. Release <span data-release-version>v0.3.1</span> is the current signed release for <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span>, <span class="c-noid">NOID</span> ↔ <span class="c-usdt">USDT</span>, and <span class="c-noid">NOID</span> ↔ <span class="c-usdc">USDC</span> swaps, and for swaps with SOL and USDC on Solana.
+            The release page, and the account that hosts it, are not the proof. The proof is the signature on the file <code>release.json</code>, made offline with the project's release key. If the signature or the SHA-256 check does not pass, do not install. Release <span data-release-version>v0.4.0</span> is the current signed release for <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span>, <span class="c-noid">NOID</span> ↔ <span class="c-usdt">USDT</span>, and <span class="c-noid">NOID</span> ↔ <span class="c-usdc">USDC</span> swaps, and for swaps with SOL and USDC on Solana.
           </p>
         </div>
 
@@ -90,19 +90,19 @@
           <div class="download-body" role="tabpanel" id="panel-macos" aria-labelledby="tab-macos">
             <div class="download-cta-row">
               <div>
-                <h3>No1d Swap <span data-release-version>v0.3.1</span> for macOS (Apple Silicon)</h3>
+                <h3>No1d Swap <span data-release-version>v0.4.0</span> for macOS (Apple Silicon)</h3>
                 <p class="muted">
-                  Disk image: <code data-installer-mac>No1d-Swap-0.3.1-mac-arm64.dmg</code> · Also download <code>release.json</code> and <code>release.json.sig</code> from the same release and check the filename inside <code>release.json</code>.
+                  Disk image: <code data-installer-mac>No1d-Swap-0.4.0-mac-arm64.dmg</code> · Also download <code>release.json</code> and <code>release.json.sig</code> from the same release and check the filename inside <code>release.json</code>.
                 </p>
               </div>
               <a
                 class="btn btn-primary"
                 data-release-link
                 data-release-cta
-                href="https://github.com/00Para/noid-swap/releases/tag/v0.3.1"
+                href="https://github.com/00Para/noid-swap/releases/tag/v0.4.0"
                 target="_blank"
                 rel="noopener noreferrer"
-              >Open the v0.3.1 release</a>
+              >Open the v0.4.0 release</a>
             </div>
 
             <div class="pubkey-box">
@@ -148,36 +148,26 @@
                       type="button"
                       class="btn btn-copy"
                       data-copy-cmd="macSha256"
-                      data-copy-text="shasum -a 256 No1d-Swap-0.3.1-mac-arm64.dmg"
+                      data-copy-text="shasum -a 256 No1d-Swap-0.4.0-mac-arm64.dmg"
                       data-copy-label="macOS SHA-256 command"
                     >Copy</button>
                   </div>
-                  <pre><code data-cmd-text="macSha256">shasum -a 256 No1d-Swap-0.3.1-mac-arm64.dmg</code></pre>
+                  <pre><code data-cmd-text="macSha256">shasum -a 256 No1d-Swap-0.4.0-mac-arm64.dmg</code></pre>
                 </div>
               </li>
 
               <li class="verify-step">
-                <span class="verify-step-title">Step 3 (optional, hosted CI builds only) — Second check via GitHub build provenance</span>
-                <div class="code-block">
-                  <div class="code-block-head">
-                    <span>macOS Terminal · GitHub CLI</span>
-                    <button
-                      type="button"
-                      class="btn btn-copy"
-                      data-copy-cmd="macAttestation"
-                      data-copy-text="gh attestation verify No1d-Swap-0.3.1-mac-arm64.dmg --repo 00Para/noid-swap"
-                      data-copy-label="macOS attestation command"
-                    >Copy</button>
-                  </div>
-                  <pre><code data-cmd-text="macAttestation">gh attestation verify No1d-Swap-0.3.1-mac-arm64.dmg --repo 00Para/noid-swap</code></pre>
-                </div>
+                <span class="verify-step-title">Step 3 — No GitHub build provenance for this disk image</span>
+                <p class="form-hint">
+                  For <code>v0.4.0</code>, the macOS disk image was built on the maintainer's own Mac, from the same commit and with the same steps as the hosted build, so there is no GitHub build provenance for <code>gh attestation verify</code> to check. Rely on Steps 1 and 2.
+                </p>
               </li>
             </ol>
 
             <div class="callout callout-due" role="note">
               <span class="callout-title">Unsigned macOS installer note</span>
               <p class="callout-body">
-                The disk image is not notarized or code-signed for Apple because this project has no legal name to put on a certificate. macOS will refuse to open it at first: open <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>—only after Steps 1 and 2 pass. For <code>v0.3.1</code>, the macOS disk image was packaged from the hosted CI <code>swap-cli</code> binary and contract artifacts (verify with Steps 1 and 2; Windows x64 also carries GitHub build provenance). On first launch, write down the <strong>paper recovery code</strong> before depositing anything.
+                The disk image is not notarized or code-signed for Apple because this project has no legal name to put on a certificate. macOS will refuse to open it at first: open <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>—only after Steps 1 and 2 pass. For <code>v0.4.0</code>, the macOS disk image was built on the maintainer's own Mac, from the same commit and with the same steps as the hosted build, and it has no GitHub build provenance (verify with Steps 1 and 2). The Windows installer was built by the hosted build and carries GitHub build provenance. On first launch, write down the <strong>paper recovery code</strong> before depositing anything.
               </p>
             </div>
           </div>
@@ -186,19 +176,19 @@
           <div class="download-body" role="tabpanel" id="panel-windows" aria-labelledby="tab-windows" hidden>
             <div class="download-cta-row">
               <div>
-                <h3>No1d Swap <span data-release-version>v0.3.1</span> for Windows (x64)</h3>
+                <h3>No1d Swap <span data-release-version>v0.4.0</span> for Windows (x64)</h3>
                 <p class="muted">
-                  Installer: <code data-installer-win>No1d-Swap-0.3.1-win-x64.exe</code> · Also download <code>release.json</code> and <code>release.json.sig</code> from the same release and check the filename inside <code>release.json</code>.
+                  Installer: <code data-installer-win>No1d-Swap-0.4.0-win-x64.exe</code> · Also download <code>release.json</code> and <code>release.json.sig</code> from the same release and check the filename inside <code>release.json</code>.
                 </p>
               </div>
               <a
                 class="btn btn-primary"
                 data-release-link
                 data-release-cta
-                href="https://github.com/00Para/noid-swap/releases/tag/v0.3.1"
+                href="https://github.com/00Para/noid-swap/releases/tag/v0.4.0"
                 target="_blank"
                 rel="noopener noreferrer"
-              >Open the v0.3.1 release</a>
+              >Open the v0.4.0 release</a>
             </div>
 
             <div class="pubkey-box">
@@ -244,11 +234,11 @@
                       type="button"
                       class="btn btn-copy"
                       data-copy-cmd="winSha256"
-                      data-copy-text="Get-FileHash No1d-Swap-0.3.1-win-x64.exe"
+                      data-copy-text="Get-FileHash No1d-Swap-0.4.0-win-x64.exe"
                       data-copy-label="Windows SHA-256 command"
                     >Copy</button>
                   </div>
-                  <pre><code data-cmd-text="winSha256">Get-FileHash No1d-Swap-0.3.1-win-x64.exe</code></pre>
+                  <pre><code data-cmd-text="winSha256">Get-FileHash No1d-Swap-0.4.0-win-x64.exe</code></pre>
                 </div>
               </li>
 
@@ -261,11 +251,11 @@
                       type="button"
                       class="btn btn-copy"
                       data-copy-cmd="winAttestation"
-                      data-copy-text="gh attestation verify No1d-Swap-0.3.1-win-x64.exe --repo 00Para/noid-swap"
+                      data-copy-text="gh attestation verify No1d-Swap-0.4.0-win-x64.exe --repo 00Para/noid-swap"
                       data-copy-label="Windows attestation command"
                     >Copy</button>
                   </div>
-                  <pre><code data-cmd-text="winAttestation">gh attestation verify No1d-Swap-0.3.1-win-x64.exe --repo 00Para/noid-swap</code></pre>
+                  <pre><code data-cmd-text="winAttestation">gh attestation verify No1d-Swap-0.4.0-win-x64.exe --repo 00Para/noid-swap</code></pre>
                 </div>
               </li>
             </ol>
@@ -305,7 +295,7 @@
       </nav>
 
       <nav class="footer-links" aria-label="Repository links">
-        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.3.1" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.4.0" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
         <a href="https://github.com/00Para/noid-swap/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>
         <a href="https://github.com/00Para/noid-swap" target="_blank" rel="noopener noreferrer">Source Repository</a>
       </nav>

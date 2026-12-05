@@ -560,7 +560,7 @@ test("implied rate calculation and grouping", () => {
 });
 
 test("PROTOCOL_CONSTANTS satisfy all security & accuracy invariants and the site ships no sample offers", () => {
-  assert.equal(PROTOCOL_CONSTANTS.version, "0.3.1");
+  assert.equal(PROTOCOL_CONSTANTS.version, "0.4.0");
   assert.equal(PROTOCOL_CONSTANTS.releaseStatus, "released");
   assert.equal(PROTOCOL_CONSTANTS.releaseKey.publicKeyB64, "Thg9nhwwvqoKG4yOqiZM/PBeqT5LcrFFa7cKAHuqYxk=");
   assert.equal(PROTOCOL_CONSTANTS.mainnet.contract, "0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70");
