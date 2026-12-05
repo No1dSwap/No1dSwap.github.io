@@ -1083,7 +1083,7 @@ test("source audit: standalone, zero-dependency, secrets only from the environme
 
   // The Pages workflow publishes only index.html, assets, js and styles (never scripts/).
   const workflow = readFileSync(path.join(ROOT_DIR, ".github", "workflows", "pages.yml"), "utf8");
-  assert.match(workflow, /cp index\.html _site\//);
+  assert.match(workflow, /cp index\.html( explorer\.html)?( offer\.html)? _site\//);
   assert.match(workflow, /cp -R assets js styles _site\//);
   assert.doesNotMatch(workflow, /offer-alert-bot/);
   assert.doesNotMatch(workflow, /cp[^\n]*scripts[^\n]*_site/);
