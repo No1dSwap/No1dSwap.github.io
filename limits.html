@@ -68,13 +68,13 @@
               <h3>Three ways to lose coins</h3>
               <ol class="risk-list">
                 <li class="risk-item">
-                  <strong>1. Offline after the reveal (Ethereum seller / Bob):</strong> After Alice claims the ETH, USDT, or USDC and reveals <code>s</code>, Bob's program has at least about <strong>75 minutes</strong> on mainnet to claim the NOID (and get it final 18 blocks before the deadline). If Bob's computer is off or disconnected past that window, Alice can recover the NOID and Bob loses the Ethereum-side funds.
+                  <strong>1. Your computer is off at the wrong moment (the ETH, USDT or USDC seller, Bob):</strong> When Alice claims the ETH, USDT or USDC, she makes the swap's secret public. From then on Bob's program has at least about <strong>75 minutes</strong> on mainnet to claim the NOID (and get it final 18 blocks before the deadline). If Bob's computer is off or disconnected past that window, Alice can take the NOID back and Bob loses the ETH, USDT or USDC he locked.
                 </li>
                 <li class="risk-item">
-                  <strong>2. Parano1d miner concentration (Ethereum seller / Bob):</strong> One producer has made about <strong>82%</strong> of recent Parano1d blocks (measured 2026-11-27 UTC; earlier 20-day range <strong>45% to 63%</strong>, <strong>52.7%</strong> on 2026-11-08 UTC). Above half of the hashrate, no longer timeout protects Bob if Alice is also the majority miner. <strong>Swap only with someone you have a reason to trust.</strong> Since 0.2.0 the program warns Bob before he locks on mainnet (above <strong>35%</strong>, loudly above <strong>50%</strong>, "unknown" when it cannot read the share) and does not refuse. The risk stays: above half of the blocks, a miner who is Alice can take Bob's ETH, USDT, or USDC. That is a warning, not a defence against a miner split across addresses or a share that grows later.
+                  <strong>2. One miner makes most Parano1d blocks (the ETH, USDT or USDC seller, Bob):</strong> One producer has made about <strong>82%</strong> of recent Parano1d blocks (measured 2026-11-27 UTC; earlier 20-day range <strong>45% to 63%</strong>, <strong>52.7%</strong> on 2026-11-08 UTC). Above half of the mining power, no timeout, however long, protects Bob if Alice is also the majority miner. <strong>Swap only with someone you have a reason to trust.</strong> Since 0.2.0 the program warns Bob before he locks on mainnet (above <strong>35%</strong>, loudly above <strong>50%</strong>, "unknown" when it cannot read the share) and does not refuse. The risk stays: above half of the blocks, a miner who is Alice can take Bob's ETH, USDT, or USDC. That is a warning, not a defence against a miner split across addresses or a share that grows later.
                 </li>
                 <li class="risk-item">
-                  <strong>3. No independent outside audit yet:</strong> Every review so far was internal to the project. Neither the code (including <code>HTLCPoseidonV2</code> and <code>HTLCPoseidonERC20</code>) nor the preimage resistance of Parano1d's <code>Addr</code> hash (Poseidon2b) for this use has been audited by outside experts. Keep amounts small.
+                  <strong>3. No independent outside audit yet:</strong> Every review so far was internal to the project. Neither the code (including <code>HTLCPoseidonV2</code> and <code>HTLCPoseidonERC20</code>) nor the strength of the hash Parano1d uses for addresses (Poseidon2b) for this purpose has been checked by outside experts. Keep amounts small.
                 </li>
               </ol>
             </div>
@@ -85,17 +85,17 @@
                 <table class="data-table">
                   <thead>
                     <tr>
-                      <th scope="col">Network</th>
+                      <th scope="col">Chain</th>
                       <th scope="col">Max NOID</th>
-                      <th scope="col">Max ETH / ERC-20</th>
+                      <th scope="col">Max on the other side</th>
                       <th scope="col">Refund deadlines</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr>
                       <td>
-                        <span class="badge badge-mainnet">Mainnet</span>
-                        <div class="dim">Chain 1 · contract v1</div>
+                        <span class="badge badge-mainnet">Ethereum</span>
+                        <div class="dim">Mainnet</div>
                       </td>
                       <td class="num c-noid">20,000 NOID</td>
                       <td class="num">
@@ -107,20 +107,35 @@
                       </td>
                       <td class="num">Ethereum ~2 h 20 m<br>NOID ~6 h 45 m</td>
                     </tr>
+                    <tr>
+                      <td>
+                        <span class="badge badge-mainnet">Solana</span>
+                        <div class="dim">Mainnet</div>
+                      </td>
+                      <td class="num c-noid">500 NOID</td>
+                      <td class="num">
+                        <div class="cap-stack">
+                          <span>25 SOL</span>
+                          <span class="c-usdt">2,500 USDT</span>
+                          <span class="c-usdc">2,500 USDC</span>
+                        </div>
+                      </td>
+                      <td class="num">Shown in the program before you start</td>
+                    </tr>
                   </tbody>
                 </table>
               </div>
               <p class="form-hint">
-                The NOID is real money in every swap. Usual happy-path time is about <strong>50 minutes</strong> (most of it waiting for finality). Bob's post-reveal claim window is ≥ 75 min.
+                The NOID is real money in every swap. A swap that goes smoothly takes about <strong>50 minutes</strong> (most of it waiting for the blocks to become final). After Alice claims, Bob has at least 75 minutes to claim the NOID.
               </p>
               <p class="form-hint">
-                †Mainnet <code>HTLCPoseidonERC20</code> is deployed and pinned on Ethereum Mainnet (up to <strong>2,500 USDT</strong> or <strong>2,500 USDC</strong> per swap in desktop <strong>v0.3.0+</strong>).
+                †Up to <strong>2,500 USDT</strong> or <strong>2,500 USDC</strong> per swap, through the pinned <code>HTLCPoseidonERC20</code> contract. On Solana the limits are lower, and every swap uses one fixed, unchangeable program (see <a href="#contracts">pinned contracts</a>).
               </p>
             </div>
           </div>
 
           <div class="limits-sub" aria-labelledby="stablecoin-risks-heading">
-            <h3 id="stablecoin-risks-heading">Stablecoin issuer &amp; gas risks (<span class="c-usdt">USDT</span> &amp; <span class="c-usdc">USDC</span>, v0.3.0+)</h3>
+            <h3 id="stablecoin-risks-heading">Stablecoin issuer &amp; gas risks (<span class="c-usdt">USDT</span> &amp; <span class="c-usdc">USDC</span>)</h3>
             <ol class="risk-list limits-sub-grid">
               <li class="risk-item">
                 <strong>Immutable HTLC vs. centralized issuers:</strong> <code>HTLCPoseidonERC20</code> itself is immutable and admin-free (no owner, no pause, no upgrade, 0% fee). That does <strong>not</strong> make the underlying stablecoins trustless—<strong>Tether (USDT)</strong> and <strong>Circle (USDC)</strong> retain centralized administrative control over their token contracts.
@@ -140,9 +155,9 @@
 
         <div class="contracts-section" id="contracts" aria-labelledby="contracts-heading">
           <div class="contracts-head">
-            <h3 id="contracts-heading">Pinned Ethereum contracts</h3>
+            <h3 id="contracts-heading">Pinned contracts and program</h3>
             <p class="form-hint">
-              Informational reference only—never send ETH, USDT, or USDC directly to any contract address outside the desktop app. Both contracts are immutable, 0%-fee, and verified by pinned address and exact runtime <code>keccak256</code> code hash.
+              For reference only. Never send ETH, USDT or USDC directly to any of these addresses outside the desktop app. The two Ethereum contracts are immutable and charge no fee, and the program checks each one by its address and its exact <code>keccak256</code> code hash. The Solana program is the one fixed program shown last.
             </p>
           </div>
 
@@ -240,6 +255,28 @@
                 <strong>Runtime code hash check:</strong> both the desktop program (<code>swap-cli/src/params.rs</code>) and this website (<code>js/invite-codec.js</code>, <code>ERC20_HTLC_CODE_HASH</code>) verify <code>HTLCPoseidonERC20</code> by its exact pinned runtime <code>keccak256</code> code hash—never by address alone.
               </p>
             </article>
+
+            <article class="contract-box" aria-label="Pinned Solana mainnet swap program">
+              <div class="contract-row">
+                <span class="chip chip-safe">Solana swap program · SOL, USDT &amp; USDC</span>
+                <span class="badge badge-mainnet">Mainnet</span>
+              </div>
+
+              <div class="contract-row">
+                <span class="dim">Program address</span>
+                <button
+                  type="button"
+                  class="btn btn-copy"
+                  data-copy-text="28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW"
+                  data-copy-label="Solana swap program address"
+                >Copy address</button>
+              </div>
+              <code class="contract-val">28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW</code>
+
+              <p class="form-hint">
+                Final: its upgrade key has been permanently removed, so nobody can change it. The desktop program and this website accept only this one program for Solana swaps and refuse any other.
+              </p>
+            </article>
           </div>
         </div>
 
@@ -269,10 +306,10 @@
       <div class="footer-meta">
         <strong>00Para/noid-swap · MIT License</strong>
         <p>
-          Pure static site (local HTML, CSS, and JavaScript). Zero cookies, zero trackers, zero third-party requests, zero wallet connections, and zero private keys.
+          A plain static website: no cookies, no trackers, no requests to other sites, no wallet connections and no private keys.
         </p>
         <p>
-          For Linux or self-builds, compile from source using the instructions in the repository. Parano1d snapshot reference data: Powered by <a href="https://noidium.com" target="_blank" rel="noopener noreferrer">Noidium</a> (fetched server-side into <code>./data/market.json</code>; Noidium never holds funds or signs swaps).
+          On Linux, or to build it yourself, follow the instructions in the repository. Parano1d rate data: powered by <a href="https://noidium.com" target="_blank" rel="noopener noreferrer">Noidium</a>, which never holds funds or signs swaps.
         </p>
       </div>
 

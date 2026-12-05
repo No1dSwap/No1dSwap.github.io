@@ -55,10 +55,10 @@
     <section class="section" id="how-it-works" aria-labelledby="how-heading">
       <div class="container">
         <div class="section-head reveal">
-          <span class="section-eyebrow">Protocol</span>
+          <span class="section-eyebrow">Step by step</span>
           <h1 class="section-title" id="how-heading">How a swap works</h1>
           <p class="section-lead">
-            <strong>Alice</strong> sells <span class="c-noid">NOID</span> for <span class="c-eth">ETH</span>, <span class="c-usdt">USDT</span>, or <span class="c-usdc">USDC</span>. <strong>Bob</strong> sells <span class="c-eth">ETH</span> (or <span class="c-usdt">USDT</span> / <span class="c-usdc">USDC</span> in <strong>v0.3.0+</strong>) for <span class="c-noid">NOID</span>. Each person runs the desktop program on their own computer. This site only passes public invitation text; every check, lock, reveal, and refund runs locally in the app.
+            <strong>Alice</strong> sells <span class="c-noid">NOID</span> for <span class="c-eth">ETH</span>, <span class="c-usdt">USDT</span>, or <span class="c-usdc">USDC</span>. <strong>Bob</strong> sells <span class="c-eth">ETH</span>, <span class="c-usdt">USDT</span> or <span class="c-usdc">USDC</span> for <span class="c-noid">NOID</span>. The same steps work on Solana, with SOL, USDT or USDC. Each person runs the desktop program on their own computer. This site only passes along public invitation text; every check, lock, reveal and refund runs on your own computer, in the app.
           </p>
         </div>
 
@@ -66,12 +66,12 @@
           <img
             class="diagram-img"
             src="./assets/protocol-diagram.svg"
-            alt="Trust boundary diagram: static web bulletin board (public offers and no1dinv1 codes, zero keys) hands off via a copied no1dinv1 code to the local desktop app (sealed OS keystore, native Rust ZK prover, multi-hour watcher), which settles across the Parano1d HTLC (1-instruction Pruv, NOID locked first) and Ethereum HTLC (Poseidon2b hashlock, reveal on Ethereum)."
+            alt="Diagram of who does what. This website lists public offers and codes and holds no keys. A copied code is pasted into the desktop app, which keeps your keys sealed, makes the proofs on your own computer and watches both chains for hours. The swap settles on Parano1d, where the NOID is locked first, and on Ethereum, where the secret is revealed."
             width="1080"
             height="432"
           >
           <figcaption class="diagram-caption">
-            Trust boundary: this website handles public <code>no1dinv1:</code> invitation codes only. A code pasted into the desktop app's New Swap form only fills it in—nothing is approved, deposited, or broadcast from the browser.
+            Who does what: this website handles public invitation codes only. A code pasted into the desktop app's New swap form only fills it in. Nothing is approved, deposited or sent from the browser.
           </figcaption>
         </figure>
 
@@ -132,31 +132,31 @@
         <div class="explainer-box reveal" aria-labelledby="explainer-heading">
           <div>
             <span class="section-eyebrow">In plain words</span>
-            <h3 id="explainer-heading">Why Parano1d makes the hashlock free—and why NOID always locks first</h3>
+            <h3 id="explainer-heading">Why NOID always locks first</h3>
             <p class="muted">
-              Three terms first. A <strong>hashlock</strong> is a lock that opens for whoever shows a secret <code>s</code> whose hash <code>H</code> is written on the lock. A <strong>timelock</strong> is a deadline after which locked coins return automatically to whoever put them in. The <strong>reveal</strong> is the moment <code>s</code> becomes public on-chain: one person takes the other's coins by showing <code>s</code>, and the other reuses <code>s</code> to claim theirs.
+              Three terms first. A <strong>hashlock</strong> is a lock that opens for whoever shows the right secret. A <strong>timelock</strong> is a deadline after which locked coins return automatically to whoever put them in. The <strong>reveal</strong> is the moment the secret becomes public on a blockchain: one person takes the other's coins by showing it, and the other uses the same secret to claim theirs.
             </p>
           </div>
 
           <div class="explainer-grid">
             <div class="explainer-item explainer-item-noid">
-              <h4>1. Free hashlock on Parano1d</h4>
+              <h4>1. The lock on Parano1d comes for free</h4>
               <p>
-                Parano1d has no signatures. A wallet spends by giving a zero-knowledge proof that it knows a 256-bit secret <code>s</code> whose Poseidon2b hash is its address (<code>A = Addr(s)</code>). Setting a contract's claim authority to <code>Addr(s)</code> makes it a hashlock already—<code>htlc.pruv</code> compiles to <strong>1 of 16 instructions</strong> with no extra hash opcode.
+                Parano1d has no signatures. A wallet spends by giving a zero-knowledge proof that it knows a secret whose hash is the wallet's address. So a contract that pays only whoever knows that secret is already a hashlock: the whole swap contract on Parano1d is <strong>1 of 16 instructions</strong>, with nothing extra added.
               </p>
             </div>
 
             <div class="explainer-item">
               <h4>2. NOID must lock first</h4>
               <p>
-                Because a Parano1d claim is a zero-knowledge proof, it never exposes <code>s</code> on-chain. That means Parano1d can never be the reveal leg. Alice (holding NOID) creates <code>s</code> and locks first with the longer deadline (~6 h 45 m); Bob (holding ETH, USDT, or USDC) locks second with the shorter deadline (~2 h 20 m).
+                Because a Parano1d claim is a zero-knowledge proof, it never shows the secret on-chain. So Parano1d can never be the chain where the secret is revealed. Alice (holding NOID) creates the secret and locks first, with the longer deadline (~6 h 45 m). Bob (holding ETH, USDT or USDC) locks second, with the shorter deadline (~2 h 20 m).
               </p>
             </div>
 
             <div class="explainer-item explainer-item-eth">
-              <h4>3. Reveal happens on Ethereum</h4>
+              <h4>3. The secret is revealed on Ethereum</h4>
               <p>
-                In the desktop app's <code>poseidon</code> lock, the Ethereum contract (<code>HTLCPoseidonV2</code> for ETH, or <code>HTLCPoseidonERC20</code> for USDT and USDC in <strong>v0.3.0+</strong>) checks <code>Addr(s)</code> itself—no off-chain equivalence proof is needed. When Alice takes Bob's ETH or ERC-20 tokens, she reveals <code>s</code> on Ethereum; Bob's app reads <code>s</code> from that transaction and proves his NOID claim before the deadline.
+                The Ethereum contract (<code>HTLCPoseidonV2</code> for ETH, <code>HTLCPoseidonERC20</code> for USDT and USDC) checks the secret itself, with no extra proof needed. When Alice takes Bob's ETH or tokens, the secret becomes public on Ethereum. Bob's app reads it from that transaction and claims his NOID before the deadline. On Solana, the Solana program does the same job.
               </p>
             </div>
           </div>
@@ -167,10 +167,10 @@
     <section class="section section-alt" id="why-desktop" aria-labelledby="why-desktop-heading">
       <div class="container">
         <div class="section-head reveal">
-          <span class="section-eyebrow">Architecture</span>
+          <span class="section-eyebrow">Why an app</span>
           <h2 class="section-title" id="why-desktop-heading">Why a desktop program, not a web app</h2>
           <p class="section-lead">
-            Atomic swaps need verified code, sealed secrets, and a watcher that stays awake for hours. A browser tab is the wrong place for all three.
+            A swap needs code that has been checked, secrets that stay sealed, and a watcher that stays awake for hours. A browser tab is the wrong place for all three.
           </p>
         </div>
 
@@ -179,7 +179,7 @@
             <span class="feature-num">01</span>
             <h3 class="feature-title">No silent code changes on refresh</h3>
             <p class="feature-body">
-              A web app can serve different JavaScript on every page load. No1d Swap ships as offline releases signed by one Ed25519 release key; the app checks that signature before announcing an update and never installs silently.
+              A web app can serve different JavaScript on every page load. No1d Swap ships as releases signed offline with one release key; the app checks that signature before announcing an update and never installs silently.
             </p>
           </li>
 
@@ -187,7 +187,7 @@
             <span class="feature-num">02</span>
             <h3 class="feature-title">Keys stay sealed in your OS keystore</h3>
             <p class="feature-body">
-              Swap secrets and fresh per-swap keys never enter a browser. They stay sealed in your operating system's key store, backed by atomic crash-safe swap files and a paper recovery code shown before any deposit.
+              Swap secrets and fresh per-swap keys never enter a browser. They stay sealed in your operating system's key store, backed by swap files that survive a crash and a paper recovery code shown before any deposit.
             </p>
           </li>
 
@@ -201,9 +201,9 @@
 
           <li class="feature-card reveal">
             <span class="feature-num">04</span>
-            <h3 class="feature-title">Direct localhost node access &amp; native Rust ZK proving</h3>
+            <h3 class="feature-title">Your own node, and proofs made on your computer</h3>
             <p class="feature-body">
-              Parano1d spends require zero-knowledge proofs (<code>noid_gkr</code>) and direct reads against your local node (<code>127.0.0.1</code> or <code>[::1]</code>) plus a second-node cross-check—work a browser sandbox cannot do reliably.
+              Parano1d spends need zero-knowledge proofs, and the app reads your own Parano1d node directly, with a second node as a cross-check. A browser cannot do either reliably.
             </p>
           </li>
 
@@ -211,7 +211,7 @@
             <span class="feature-num">05</span>
             <h3 class="feature-title">No central server to censor or take offline</h3>
             <p class="feature-body">
-              The desktop program runs locally on a private <code>no1d://app</code> scheme with no listening network port. Even if this website vanishes mid-swap, your swap settles or refunds directly on Parano1d and Ethereum.
+              The desktop program runs on your computer and listens on no network port. Even if this website vanishes mid-swap, your swap settles or refunds directly on the blockchains.
             </p>
           </li>
         </ol>
@@ -224,10 +224,10 @@
       <div class="footer-meta">
         <strong>00Para/noid-swap · MIT License</strong>
         <p>
-          Pure static site (local HTML, CSS, and JavaScript). Zero cookies, zero trackers, zero third-party requests, zero wallet connections, and zero private keys.
+          A plain static website: no cookies, no trackers, no requests to other sites, no wallet connections and no private keys.
         </p>
         <p>
-          For Linux or self-builds, compile from source using the instructions in the repository. Parano1d snapshot reference data: Powered by <a href="https://noidium.com" target="_blank" rel="noopener noreferrer">Noidium</a> (fetched server-side into <code>./data/market.json</code>; Noidium never holds funds or signs swaps).
+          On Linux, or to build it yourself, follow the instructions in the repository. Parano1d rate data: powered by <a href="https://noidium.com" target="_blank" rel="noopener noreferrer">Noidium</a>, which never holds funds or signs swaps.
         </p>
       </div>
 

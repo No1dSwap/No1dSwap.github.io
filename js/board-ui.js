@@ -3,8 +3,8 @@
  *
  * Mounts two client-side, same-origin-only, XSS-safe widgets:
  *   1. `#bulletin-board-root` — filterable/sortable bulletin board loading
- *      same-origin `./data/offers.json` (Ethereum mainnet offers only)
- *   2. `#invite-tool-root`    — Invite Code Inspector (Ethereum mainnet codes only)
+ *      same-origin `./data/offers.json` (mainnet Ethereum and Solana offers only)
+ *   2. `#invite-tool-root`    — Invite Code Inspector (mainnet Ethereum and Solana codes only)
  *
  * Security invariants:
  * - Uses document.createElement and textContent exclusively (zero HTML-string
@@ -13,8 +13,8 @@
  *   `decodeInvite(offer.code)` after enforcing `requirePinnedContract()`.
  *   Untrusted card metadata fields (amounts, addresses, URIs) are ignored.
  * - Unpinned HTLC contracts are refused across both cards and the Inspector.
- * - Only Ethereum mainnet offers are listed or inspected. Test networks, Solana and Bitcoin
- *   codes still decode in the shared codec (parity with the desktop program) but this page
+ * - Only mainnet offers (Ethereum and Solana) are listed or inspected. Test networks and
+ *   Bitcoin codes still decode in the shared codec (parity with the desktop program) but this page
  *   refuses them: nothing is listed, copied or handed off for them.
  * - Strictly same-origin (`./data/offers.json` on `'self'`), zero third-party
  *   requests, zero storage of secrets, zero wallet connections.
@@ -1670,12 +1670,12 @@ export function mountBoardWidgets(options = {}) {
         let emptyMsg;
         if (snap && snap.ok && snap.isExpired) {
           emptyMsg =
-            "Live Nostr offers are unavailable because the snapshot is older than 6 h (expired). Refresh offers or paste a mainnet code into the Inspector below.";
+            "The list of live offers is older than 6 h (expired), so none are shown. Refresh the offers, or paste a code into the code checker below.";
         } else if (state.pairFilter !== "all") {
-          emptyMsg = `No active mainnet NOID / ${state.pairFilter} offers are currently listed. Paste a mainnet code into the Inspector below to check its format.`;
+          emptyMsg = `No open mainnet NOID / ${state.pairFilter} offers are listed right now. You can paste a code into the code checker below to check it.`;
         } else {
           emptyMsg =
-            "No active mainnet Nostr offers are currently listed. Paste a mainnet code into the Inspector below to check its format.";
+            "No open mainnet offers are listed right now. You can paste a code into the code checker below to check it.";
         }
         offerListEl.appendChild(
           el("div", { className: "board-empty" }, [el("p", { text: emptyMsg })]),
@@ -1743,20 +1743,20 @@ export function mountBoardWidgets(options = {}) {
       spellcheck: "false",
       autocomplete: "off",
       placeholder:
-        "Paste a no1dinv1:... invitation code or raw invitation JSON (v1 ETH 9-key or v2 USDT/USDC 11-key)",
+        "Paste a no1dinv1:... invitation code here (or the invitation's JSON)",
     });
 
     const inspectField = el("div", { className: "form-field form-field-full" }, [
       el("label", {
         className: "form-label",
         for: "inspect-code-input",
-        text: "Invitation code (no1dinv1:) or invitation JSON (v1 ETH / v2 USDT·USDC)",
+        text: "Invitation code (it starts with no1dinv1:)",
       }),
       inspectTextarea,
       el("span", {
         className: "form-hint",
         text:
-          "Checked locally in your browser with zero network requests: canonical base64url, 4-byte SHA-256 checksum, strict 9-key (v1 ETH) or 11-key (v2 USDT/USDC) schema, allowlisted token address, Parano1d bech32m and Ethereum EIP-55 address format, pinned HTLC contract, and network caps. Format checks say nothing about who posted a code.",
+          "Checked in your browser, and nothing is sent anywhere. The check covers the code's format and checksum, the token address, the address formats, the pinned contract or program, and the caps. It says nothing about who posted the code.",
       }),
     ]);
 

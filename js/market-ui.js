@@ -765,7 +765,7 @@ export async function mountMarketStrip(options = {}) {
           makeFactCell("Finality", `${PROTOCOL_CONSTANTS.parano1d.finalityBlocks} blocks`),
           makeFactCell("Mainnet cap", "20,000 NOID"),
           makeFactCell("Top producer", topProducerFact),
-          makeFactCell("HTLC", "1-instr Pruv"),
+          makeFactCell("Swap lock", "One built-in step"),
         ]),
       ],
     );

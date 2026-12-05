@@ -56,19 +56,22 @@
       <div class="container">
         <div class="section-head">
           <span class="section-eyebrow">Offers board · Done in the desktop app</span>
-          <h1 class="section-title" id="post-heading">How to post an offer (Bob, the Ethereum side)</h1>
-          <p class="section-lead">This website cannot post for you: it never signs and holds no keys. You post from the desktop program <span data-release-version>v0.3.1</span> for <span class="c-eth">ETH</span>, <span class="c-usdt">USDT</span>, and <span class="c-usdc">USDC</span> offers, and your offer shows up on the <a href="./index.html#bulletin-board">offers board</a>.</p>
+          <h1 class="section-title" id="post-heading">How to post an offer</h1>
+          <p class="section-lead">This website cannot post for you. It never signs and holds no keys. You post from the desktop program <span data-release-version>v0.3.1</span> if you have <span class="c-eth">ETH</span>, <span class="c-usdt">USDT</span> or <span class="c-usdc">USDC</span> and want NOID, and your offer then shows up on the <a href="./index.html#bulletin-board">offers board</a>.</p>
         </div>
         <ol class="post-steps">
-          <li>Open No1d Swap and start a new swap as <strong>Bob</strong> (you have ETH—or USDT / USDC in <strong>v0.3.0+</strong>—and want NOID). Fill in the asset, amounts, and addresses so your invitation is made.</li>
-          <li>On Bob's swap card, press <strong>Post to the offers board</strong>.</li>
-          <li>Read the preview. It shows exactly what is published: the public invitation fields, an optional note of at most 140 characters, and a 24-hour expiry, sent to three relays (nos.lol, relay.primal.net, relay.snort.social). No secret is sent, and each offer uses a fresh posting key.</li>
-          <li>Confirm. The offer appears on the offers board at the next refresh of the offers snapshot (every 10 minutes).</li>
-          <li>It is marked taken by itself once Alice's funding is seen (tick box, on by default). Press <strong>Withdraw offer</strong> to close it earlier.</li>
+          <li>Open No1d Swap. On the <strong>Your swaps</strong> screen, press <strong>Post an offer</strong>.</li>
+          <li>Fill in what you give, what you want, and your addresses, then press <strong>Prepare the offer</strong>. Nothing is posted yet and no coins move.</li>
+          <li>Your swap opens with <strong>Post to the offers board</strong> at the top. Press it and read the preview. It shows exactly what will be published: the public details of your offer, an optional note of at most 140 characters, and an expiry of 24 hours. It is sent to three public relays (nos.lol, relay.primal.net and relay.snort.social). No secret is sent, and every offer uses a fresh posting key.</li>
+          <li>Confirm. Your offer appears on the offers board at the next refresh. The board is set to refresh every 10 minutes, but it can run late, so allow up to an hour.</li>
+          <li>The offer is marked taken by itself once the program sees the other person's funding (a tick box, on by default). Press <strong>Withdraw offer</strong> to close it earlier.</li>
         </ol>
-        <p class="post-alice"><strong>Have NOID and want ETH, USDT, or USDC (Alice)?</strong> You do not post. Copy an offer's <code>no1dinv1:</code> code from the offers board and paste it into the New swap form of the app.</p>
+        <p class="post-alice"><strong>Have NOID and want ETH, USDT or USDC?</strong> You do not post anything. Copy an offer's code from the offers board and paste it into the <strong>New swap</strong> form of the app.</p>
+        <div class="callout" role="note" aria-label="Solana offers">
+          <p class="callout-body"><strong>Solana:</strong> swaps against SOL, USDT and USDC on Solana use the same steps, with smaller limits (see <a href="./limits.html">Limits &amp; risks</a>). The board shows Solana offers so that you can copy their code. Posting a Solana offer from the program is coming in the next update.</p>
+        </div>
         <div class="callout callout-due" role="note" aria-label="Warnings before posting">
-          <p class="callout-body"><strong>Mining risk:</strong> about 82% of recent Parano1d blocks came from one producer (27 November 2026 UTC). Above half, a miner who is Alice can take Bob's ETH, USDT, or USDC. The program warns about this but does not refuse, so keep amounts very small and swap with someone you trust.</p>
+          <p class="callout-body"><strong>Mining risk:</strong> about 82% of recent Parano1d blocks came from one producer (27 November 2026 UTC). Above half, a miner who is the other person can take the ETH, USDT or USDC you locked. The program warns about this but does not refuse, so keep amounts very small and swap with someone you trust.</p>
         </div>
       </div>
     </section>
@@ -79,10 +82,10 @@
       <div class="footer-meta">
         <strong>00Para/noid-swap · MIT License</strong>
         <p>
-          Pure static site (local HTML, CSS, and JavaScript). Zero cookies, zero trackers, zero third-party requests, zero wallet connections, and zero private keys.
+          A plain static website: no cookies, no trackers, no requests to other sites, no wallet connections and no private keys.
         </p>
         <p>
-          For Linux or self-builds, compile from source using the instructions in the repository. Parano1d snapshot reference data: Powered by <a href="https://noidium.com" target="_blank" rel="noopener noreferrer">Noidium</a> (fetched server-side into <code>./data/market.json</code>; Noidium never holds funds or signs swaps).
+          On Linux, or to build it yourself, follow the instructions in the repository. Parano1d rate data: powered by <a href="https://noidium.com" target="_blank" rel="noopener noreferrer">Noidium</a>, which never holds funds or signs swaps.
         </p>
       </div>
 

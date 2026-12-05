@@ -463,10 +463,10 @@ test("v0.3.0 ERC-20 UI: mainnet-only board, pair filter (USDT before USDC), card
     pair2.children[2].dispatch("click");
     assert.match(
       boardRoot.textContent,
-      /No active mainnet NOID \/ USDT offers are currently listed\. Paste a mainnet code into the Inspector below to check its format\./,
+      /No open mainnet NOID \/ USDT offers are listed right now\. You can paste a code into the code checker below to check it\./,
     );
     pair2.children[3].dispatch("click");
-    assert.match(boardRoot.textContent, /No active mainnet NOID \/ USDC offers are currently listed\./);
+    assert.match(boardRoot.textContent, /No open mainnet NOID \/ USDC offers are listed right now\./);
     assert.doesNotMatch(boardRoot.textContent, /not yet deployed|sample/i);
   } finally {
     globalThis.document = prevDoc;

@@ -3768,6 +3768,7 @@ dialog.modal::backdrop {
 
 /* Post-an-offer section */
 .post-steps {
+  list-style: decimal;
   max-width: 68ch;
   margin: 0 0 var(--s-4);
   padding-left: var(--s-5);

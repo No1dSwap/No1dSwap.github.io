@@ -493,19 +493,19 @@ function initHeroStage() {
       cls: "stage-focus-usdt",
       capClass: "c-usdt",
       capText: "Cap: 2,500 USDT",
-      subText: "HTLCPoseidonERC20 · 0x921f…8507 · Refund ~2 h 20 m",
+      subText: "Pinned contract 0x921f…8507 · Refund after ~2 h 20 m",
     }),
     usdc: Object.freeze({
       cls: "stage-focus-usdc",
       capClass: "c-usdc",
       capText: "Cap: 2,500 USDC",
-      subText: "HTLCPoseidonERC20 · 0x921f…8507 · Refund ~2 h 20 m",
+      subText: "Pinned contract 0x921f…8507 · Refund after ~2 h 20 m",
     }),
     eth: Object.freeze({
       cls: "stage-focus-eth",
       capClass: "c-eth",
       capText: "Cap: 1 ETH",
-      subText: "HTLCPoseidonV2 · 0x4e36…4D70 · Refund ~2 h 20 m",
+      subText: "Pinned contract 0x4e36…4D70 · Refund after ~2 h 20 m",
     }),
   });
 
@@ -523,7 +523,7 @@ function initHeroStage() {
     capEl.appendChild(stableSpan);
     capEl.appendChild(sep);
     capEl.appendChild(ethSpan);
-    subEl.textContent = "HTLCPoseidonV2 & HTLCPoseidonERC20 · Refund ~2 h 20 m";
+    subEl.textContent = "Pinned contracts · Refund after ~2 h 20 m";
   };
 
   const setFocus = (asset) => {
