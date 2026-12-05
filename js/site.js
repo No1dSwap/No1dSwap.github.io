@@ -42,6 +42,28 @@ if (FRAMED) {
   document.documentElement.setAttribute("data-frame-check", "ok");
 }
 
+/* The site used to be one long page. Old links such as /#download now land on the
+ * page that holds that part. A fixed table decides the target; the hash itself is
+ * never copied into the new address. Only the home page does this, so a page's own
+ * #contracts or #why-desktop is left alone. */
+const MOVED_SECTIONS = Object.freeze({
+  "#market": "./rates.html",
+  "#how-it-works": "./how-it-works.html",
+  "#why-desktop": "./how-it-works.html#why-desktop",
+  "#post-an-offer": "./post-an-offer.html",
+  "#limits": "./limits.html",
+  "#contracts": "./limits.html#contracts",
+  "#download": "./download.html",
+});
+
+function redirectMovedSections() {
+  if (!/(^|\/)(index\.html)?$/.test(window.location.pathname)) return;
+  const target = Object.hasOwn(MOVED_SECTIONS, window.location.hash) ? MOVED_SECTIONS[window.location.hash] : null;
+  if (target) window.location.replace(target);
+}
+
+if (!FRAMED) redirectMovedSections();
+
 const SWAP_STEPS = Object.freeze([
   Object.freeze({
     title: "1. Bob saves or copies an invitation",

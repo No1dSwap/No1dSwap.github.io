@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Public hosting must also set HTTP response headers:
+       Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'
+       (connect-src 'self' is strictly for same-origin ./data/market.json and ./data/offers.json — zero external hosts allowed.)
+       X-Content-Type-Options: nosniff
+       Referrer-Policy: no-referrer -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Reference chain facts and a local rate calculator for No1d Swap. No prices are set here and nothing leaves your browser.">
+  <meta name="referrer" content="no-referrer">
+  <title>Rates and calculator — No1d Swap</title>
+  <link rel="canonical" href="https://no1dswap.github.io/rates.html">
+  <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/main.css">
+  <noscript><link rel="stylesheet" href="./styles/noscript.css"></noscript>
+  <script type="module" src="./js/site.js"></script>
+  <script type="module" src="./js/market-ui.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html" aria-label="No1d Swap home">
+        <img class="brand-mark" src="./assets/logo.svg" alt="" width="28" height="28">
+        <span class="brand-name">No1d <span class="brand-dia" aria-hidden="true"></span> Swap</span>
+      </a>
+
+      <button
+        type="button"
+        class="nav-toggle"
+        id="nav-toggle"
+        aria-expanded="false"
+        aria-controls="site-nav"
+      >Menu</button>
+
+      <nav class="site-nav" id="site-nav" aria-label="Primary navigation">
+        <ul class="nav-list">
+          <li><a class="nav-link" href="./index.html">Home</a></li>
+          <li><a class="nav-link" href="./how-it-works.html">How it works</a></li>
+          <li><a class="nav-link" href="./post-an-offer.html">Post an offer</a></li>
+          <li><a class="nav-link is-active" href="./rates.html" aria-current="page">Rates</a></li>
+          <li><a class="nav-link" href="./limits.html">Limits &amp; risks</a></li>
+          <li><a class="nav-link" href="./download.html">Download</a></li>
+          <li><a class="nav-link" href="./explorer.html">Explorer</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <section class="section market-section" id="market" aria-labelledby="market-heading">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow">Same-origin reference snapshot · Zero third-party APIs</span>
+          <h1 class="section-title" id="market-heading">Assets &amp; local rate calculator</h1>
+          <p class="section-lead">
+            Reference chain facts and an illustrative local calculator loaded only from <code>./data/market.json</code> on this host. Reference only — No1d Swap does not set a price; agree on terms with your counterparty. Parano1d market &amp; block reference data: Powered by <a href="https://noidium.com" target="_blank" rel="noopener noreferrer">Noidium</a>.
+          </p>
+        </div>
+
+        <div id="market-strip-root">
+          <noscript>
+            <div class="callout">
+              <span class="callout-title">JavaScript is off</span>
+              <p class="callout-body">
+                The asset snapshot strip and local rate calculator run locally in your browser from <code>./data/market.json</code> with zero external requests.
+              </p>
+            </div>
+          </noscript>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-meta">
+        <strong>00Para/noid-swap · MIT License</strong>
+        <p>
+          Pure static site (local HTML, CSS, and JavaScript). Zero cookies, zero trackers, zero third-party requests, zero wallet connections, and zero private keys.
+        </p>
+        <p>
+          For Linux or self-builds, compile from source using the instructions in the repository. Parano1d snapshot reference data: Powered by <a href="https://noidium.com" target="_blank" rel="noopener noreferrer">Noidium</a> (fetched server-side into <code>./data/market.json</code>; Noidium never holds funds or signs swaps).
+        </p>
+      </div>
+
+      <nav class="footer-links" aria-label="Site pages">
+        <a href="./index.html">Home</a>
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./post-an-offer.html">Post an offer</a>
+        <a href="./rates.html">Rates</a>
+        <a href="./limits.html">Limits &amp; risks</a>
+        <a href="./download.html">Download</a>
+        <a href="./explorer.html">Explorer</a>
+      </nav>
+
+      <nav class="footer-links" aria-label="Repository links">
+        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.3.1" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+        <a href="https://github.com/00Para/noid-swap/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>
+        <a href="https://github.com/00Para/noid-swap" target="_blank" rel="noopener noreferrer">Source Repository</a>
+      </nav>
+    </div>
+  </footer>
+
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

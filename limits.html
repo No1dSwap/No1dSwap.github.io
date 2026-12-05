@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Public hosting must also set HTTP response headers:
+       Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'
+       (connect-src 'self' is strictly for same-origin ./data/market.json and ./data/offers.json — zero external hosts allowed.)
+       X-Content-Type-Options: nosniff
+       Referrer-Policy: no-referrer -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Per-swap caps, refund timings, the pinned Ethereum contracts, and the risks of a No1d Swap.">
+  <meta name="referrer" content="no-referrer">
+  <title>Limits and risks — No1d Swap</title>
+  <link rel="canonical" href="https://no1dswap.github.io/limits.html">
+  <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/main.css">
+  <noscript><link rel="stylesheet" href="./styles/noscript.css"></noscript>
+  <script type="module" src="./js/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html" aria-label="No1d Swap home">
+        <img class="brand-mark" src="./assets/logo.svg" alt="" width="28" height="28">
+        <span class="brand-name">No1d <span class="brand-dia" aria-hidden="true"></span> Swap</span>
+      </a>
+
+      <button
+        type="button"
+        class="nav-toggle"
+        id="nav-toggle"
+        aria-expanded="false"
+        aria-controls="site-nav"
+      >Menu</button>
+
+      <nav class="site-nav" id="site-nav" aria-label="Primary navigation">
+        <ul class="nav-list">
+          <li><a class="nav-link" href="./index.html">Home</a></li>
+          <li><a class="nav-link" href="./how-it-works.html">How it works</a></li>
+          <li><a class="nav-link" href="./post-an-offer.html">Post an offer</a></li>
+          <li><a class="nav-link" href="./rates.html">Rates</a></li>
+          <li><a class="nav-link is-active" href="./limits.html" aria-current="page">Limits &amp; risks</a></li>
+          <li><a class="nav-link" href="./download.html">Download</a></li>
+          <li><a class="nav-link" href="./explorer.html">Explorer</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <section class="section" id="limits" aria-labelledby="limits-heading">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-eyebrow">Read before swapping</span>
+          <h1 class="section-title" id="limits-heading">Limits, risks &amp; track record</h1>
+          <p class="section-lead">
+            The desktop program shows these same limits before every swap. No1d Swap is young software that moves real value—use only amounts you can afford to lose.
+          </p>
+        </div>
+
+        <div class="limits-card reveal">
+          <div class="limits-grid">
+            <div class="limits-group">
+              <h3>Three ways to lose coins</h3>
+              <ol class="risk-list">
+                <li class="risk-item">
+                  <strong>1. Offline after the reveal (Ethereum seller / Bob):</strong> After Alice claims the ETH, USDT, or USDC and reveals <code>s</code>, Bob's program has at least about <strong>75 minutes</strong> on mainnet to claim the NOID (and get it final 18 blocks before the deadline). If Bob's computer is off or disconnected past that window, Alice can recover the NOID and Bob loses the Ethereum-side funds.
+                </li>
+                <li class="risk-item">
+                  <strong>2. Parano1d miner concentration (Ethereum seller / Bob):</strong> One producer has made about <strong>82%</strong> of recent Parano1d blocks (measured 2026-11-27 UTC; earlier 20-day range <strong>45% to 63%</strong>, <strong>52.7%</strong> on 2026-11-08 UTC). Above half of the hashrate, no longer timeout protects Bob if Alice is also the majority miner. <strong>Swap only with someone you have a reason to trust.</strong> Since 0.2.0 the program warns Bob before he locks on mainnet (above <strong>35%</strong>, loudly above <strong>50%</strong>, "unknown" when it cannot read the share) and does not refuse. The risk stays: above half of the blocks, a miner who is Alice can take Bob's ETH, USDT, or USDC. That is a warning, not a defence against a miner split across addresses or a share that grows later.
+                </li>
+                <li class="risk-item">
+                  <strong>3. No independent outside audit yet:</strong> Every review so far was internal to the project. Neither the code (including <code>HTLCPoseidonV2</code> and <code>HTLCPoseidonERC20</code>) nor the preimage resistance of Parano1d's <code>Addr</code> hash (Poseidon2b) for this use has been audited by outside experts. Keep amounts small.
+                </li>
+              </ol>
+            </div>
+
+            <div class="limits-group">
+              <h3>Hard caps &amp; exact timings</h3>
+              <div class="data-table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Network</th>
+                      <th scope="col">Max NOID</th>
+                      <th scope="col">Max ETH / ERC-20</th>
+                      <th scope="col">Refund deadlines</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        <span class="badge badge-mainnet">Mainnet</span>
+                        <div class="dim">Chain 1 · contract v1</div>
+                      </td>
+                      <td class="num c-noid">20,000 NOID</td>
+                      <td class="num">
+                        <div class="cap-stack">
+                          <span class="c-eth">1 ETH</span>
+                          <span class="c-usdt">2,500 USDT <span class="dim">†</span></span>
+                          <span class="c-usdc">2,500 USDC <span class="dim">†</span></span>
+                        </div>
+                      </td>
+                      <td class="num">Ethereum ~2 h 20 m<br>NOID ~6 h 45 m</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="form-hint">
+                The NOID is real money in every swap. Usual happy-path time is about <strong>50 minutes</strong> (most of it waiting for finality). Bob's post-reveal claim window is ≥ 75 min.
+              </p>
+              <p class="form-hint">
+                †Mainnet <code>HTLCPoseidonERC20</code> is deployed and pinned on Ethereum Mainnet (up to <strong>2,500 USDT</strong> or <strong>2,500 USDC</strong> per swap in desktop <strong>v0.3.0+</strong>).
+              </p>
+            </div>
+          </div>
+
+          <div class="limits-sub" aria-labelledby="stablecoin-risks-heading">
+            <h3 id="stablecoin-risks-heading">Stablecoin issuer &amp; gas risks (<span class="c-usdt">USDT</span> &amp; <span class="c-usdc">USDC</span>, v0.3.0+)</h3>
+            <ol class="risk-list limits-sub-grid">
+              <li class="risk-item">
+                <strong>Immutable HTLC vs. centralized issuers:</strong> <code>HTLCPoseidonERC20</code> itself is immutable and admin-free (no owner, no pause, no upgrade, 0% fee). That does <strong>not</strong> make the underlying stablecoins trustless—<strong>Tether (USDT)</strong> and <strong>Circle (USDC)</strong> retain centralized administrative control over their token contracts.
+              </li>
+              <li class="risk-item">
+                <strong>Freeze, blacklist, pause &amp; proxy-upgrade powers:</strong> Either <strong>Tether (USDT)</strong> or <strong>Circle (USDC)</strong> can freeze or blacklist addresses (including a throwaway swap address, a payout address, or the HTLC contract), pause transfers, or upgrade token proxies on-chain—blocking a claim or refund even when <code>HTLCPoseidonERC20</code> works as designed.
+              </li>
+              <li class="risk-item">
+                <strong><code>$1</code> depeg risk:</strong> Neither <code>USDT</code> nor <code>USDC</code> is guaranteed to hold a <code>$1.00</code> market value. A depeg can happen mid-swap or after settlement; the local rate calculator on this page assumes a <code>$1</code> peg for display only.
+              </li>
+              <li class="risk-item">
+                <strong>ERC-20 gas &amp; sweep order:</strong> <strong>Alice needs a small amount of ETH for gas</strong> on her throwaway Ethereum key to submit an ERC-20 claim (tokens cannot pay Ethereum gas). When cleaning up or refunding, <strong>Bob sweeps ERC-20 before ETH</strong> so gas stays available until the token transfer succeeds.
+              </li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="contracts-section" id="contracts" aria-labelledby="contracts-heading">
+          <div class="contracts-head">
+            <h3 id="contracts-heading">Pinned Ethereum contracts</h3>
+            <p class="form-hint">
+              Informational reference only—never send ETH, USDT, or USDC directly to any contract address outside the desktop app. Both contracts are immutable, 0%-fee, and verified by pinned address and exact runtime <code>keccak256</code> code hash.
+            </p>
+          </div>
+
+          <div class="contracts-grid">
+            <article class="contract-box" aria-label="Pinned Ethereum mainnet HTLCPoseidonV2 contract">
+              <div class="contract-row">
+                <span class="chip chip-safe">HTLCPoseidonV2 · Native ETH</span>
+                <span class="badge badge-mainnet">Mainnet · Sourcify exact match</span>
+              </div>
+
+              <div class="contract-row">
+                <span class="dim">Mainnet address (<code>v0.2.x</code> &amp; <code>v0.3.0+</code>)</span>
+                <button
+                  type="button"
+                  class="btn btn-copy"
+                  data-copy-text="0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70"
+                  data-copy-label="HTLCPoseidonV2 mainnet address"
+                >Copy address</button>
+              </div>
+              <code class="contract-val">0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70</code>
+
+              <div class="contract-row">
+                <span class="dim">Pinned bytecode hash (compiled into <code>swap-cli</code>)</span>
+                <button
+                  type="button"
+                  class="btn btn-copy"
+                  data-copy-text="0xf510d2a368c730339fa7cf5e023bcf2429d5732793f043e03025780bb7043ff3"
+                  data-copy-label="Pinned code hash"
+                >Copy hash</button>
+              </div>
+              <code class="contract-val">0xf510d2a368c730339fa7cf5e023bcf2429d5732793f043e03025780bb7043ff3</code>
+
+              <p class="form-hint">
+                Deployed 2026-11-20 UTC (block 26,459,748) from a single-use key. Source: <code>eth/contracts/HTLCPoseidonV2.sol</code>. Immutable, 0% fee—no owner, no admin key, no pause, no upgrade.
+              </p>
+            </article>
+
+            <article class="contract-box" aria-label="Pinned Ethereum mainnet HTLCPoseidonERC20 contract and canonical token pins">
+              <div class="contract-row">
+                <span class="chip chip-safe">HTLCPoseidonERC20 · USDT &amp; USDC</span>
+                <span class="badge badge-mainnet">Mainnet · Sourcify exact match</span>
+              </div>
+
+              <div class="contract-row">
+                <span class="dim">Mainnet address (<code>v0.3.0+</code>)</span>
+                <button
+                  type="button"
+                  class="btn btn-copy"
+                  data-copy-text="0x921f6A054D99cAf681D74Ca1508476B914F98507"
+                  data-copy-label="HTLCPoseidonERC20 mainnet address"
+                >Copy address</button>
+              </div>
+              <code class="contract-val">0x921f6A054D99cAf681D74Ca1508476B914F98507</code>
+
+              <div class="contract-row">
+                <span class="dim">Pinned bytecode hash (compiled into <code>swap-cli</code>)</span>
+                <button
+                  type="button"
+                  class="btn btn-copy"
+                  data-copy-text="0xb9237752a1eaca85e0d07a24d9861a63522b74aceb0211268123de1f840dd624"
+                  data-copy-label="HTLCPoseidonERC20 pinned code hash"
+                >Copy hash</button>
+              </div>
+              <code class="contract-val">0xb9237752a1eaca85e0d07a24d9861a63522b74aceb0211268123de1f840dd624</code>
+
+              <div class="contract-tokens" aria-label="Canonical Ethereum mainnet token pins">
+                <div class="contract-row">
+                  <span class="dim"><strong class="c-usdt">USDT</strong> · Tether · 6 dec (canonical Mainnet pin)</span>
+                  <button
+                    type="button"
+                    class="btn btn-copy"
+                    data-copy-text="0xdAC17F958D2ee523a2206206994597C13D831ec7"
+                    data-copy-label="Mainnet USDT address"
+                  >Copy USDT</button>
+                </div>
+                <code class="contract-val">0xdAC17F958D2ee523a2206206994597C13D831ec7</code>
+
+                <div class="contract-row">
+                  <span class="dim"><strong class="c-usdc">USDC</strong> · Circle · 6 dec (canonical Mainnet pin)</span>
+                  <button
+                    type="button"
+                    class="btn btn-copy"
+                    data-copy-text="0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+                    data-copy-label="Mainnet USDC address"
+                  >Copy USDC</button>
+                </div>
+                <code class="contract-val">0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48</code>
+              </div>
+
+              <p class="form-hint">
+                Deployed 2026-12-01 UTC (block 26,537,894) from a single-use key. Source: <code>eth/contracts/HTLCPoseidonERC20.sol</code>. Immutable, 0% fee—no owner, no admin key, no pause, no upgrade on the HTLC itself.
+              </p>
+
+              <p class="form-hint">
+                <strong>Runtime code hash check:</strong> both the desktop program (<code>swap-cli/src/params.rs</code>) and this website (<code>js/invite-codec.js</code>, <code>ERC20_HTLC_CODE_HASH</code>) verify <code>HTLCPoseidonERC20</code> by its exact pinned runtime <code>keccak256</code> code hash—never by address alone.
+              </p>
+            </article>
+          </div>
+        </div>
+
+        <div class="track-grid" role="region" aria-label="Live-run track record">
+          <article class="track-card reveal">
+            <span class="badge badge-mainnet">Mainnet · Run 8</span>
+            <h3>1 settled, 0 refunded (terminal tools)</h3>
+            <p>
+              5 NOID ↔ 0.001 ETH on Ethereum mainnet (<code>poseidon</code> lock, <code>production</code> profile, 54 minutes). Both sides were run by the developer using the terminal tools before the desktop program existed. <strong>No swap between two separate people has run yet</strong>, and the desktop app itself has not yet settled on mainnet (run 23 stopped cleanly at Bob's producer screen at ~76% concentration, with nothing deposited).
+            </p>
+          </article>
+
+          <article class="track-card reveal reveal-d1">
+            <span class="badge">Hostile campaign · L1–L6</span>
+            <h3>Runs 15–20 against misbehavior</h3>
+            <p>
+              Tested live on real nodes: Alice never funds (L1), Alice under-funds 4 instead of 5 NOID (L2), Bob locks with a too-short 28-minute reveal window (L3), a third party closes after reveal and still pays Bob (L4), and a second-node outage plus Parano1d epoch rotation before claim (L5–L6). Every case aborted or settled as designed.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-meta">
+        <strong>00Para/noid-swap · MIT License</strong>
+        <p>
+          Pure static site (local HTML, CSS, and JavaScript). Zero cookies, zero trackers, zero third-party requests, zero wallet connections, and zero private keys.
+        </p>
+        <p>
+          For Linux or self-builds, compile from source using the instructions in the repository. Parano1d snapshot reference data: Powered by <a href="https://noidium.com" target="_blank" rel="noopener noreferrer">Noidium</a> (fetched server-side into <code>./data/market.json</code>; Noidium never holds funds or signs swaps).
+        </p>
+      </div>
+
+      <nav class="footer-links" aria-label="Site pages">
+        <a href="./index.html">Home</a>
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./post-an-offer.html">Post an offer</a>
+        <a href="./rates.html">Rates</a>
+        <a href="./limits.html">Limits &amp; risks</a>
+        <a href="./download.html">Download</a>
+        <a href="./explorer.html">Explorer</a>
+      </nav>
+
+      <nav class="footer-links" aria-label="Repository links">
+        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.3.1" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+        <a href="https://github.com/00Para/noid-swap/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>
+        <a href="https://github.com/00Para/noid-swap" target="_blank" rel="noopener noreferrer">Source Repository</a>
+      </nav>
+    </div>
+  </footer>
+
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

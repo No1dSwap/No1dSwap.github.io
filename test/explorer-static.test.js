@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -84,9 +84,13 @@ test("explorer.css: no external URLs or imports", () => {
   assert.doesNotMatch(css, /url\(|@import|https?:\/\//i);
 });
 
-test("pages workflow publishes the explorer page and its assets", () => {
+test("pages workflow publishes every page at the top of the repository and its assets", () => {
   const workflow = read(".github/workflows/pages.yml");
-  assert.match(workflow, /cp index\.html explorer\.html _site\//);
+  const copy = workflow.match(/^\s*cp ((?:[a-z0-9-]+\.html )+)_site\//m);
+  assert.ok(copy, "one cp line lists the pages");
+  const published = copy[1].trim().split(/\s+/).sort();
+  const onDisk = readdirSync(ROOT).filter((f) => f.endsWith(".html")).sort();
+  assert.deepEqual(published, onDisk, "every .html page in the repository root is published, and nothing else is named");
   assert.match(workflow, /node --check js\/\*\.js/);
   assert.match(workflow, /node --test test\/\*\.test\.js/);
 });

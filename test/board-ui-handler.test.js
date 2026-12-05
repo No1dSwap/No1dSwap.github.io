@@ -27,6 +27,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
 const src = readFileSync(new URL("../js/board-ui.js", import.meta.url), "utf8");
 
+// The site is several pages. SITE_PAGES are the ones built from the shared header and footer.
+const SITE_PAGES = ["index.html", "how-it-works.html", "post-an-offer.html", "rates.html", "limits.html", "download.html"];
+const readPage = (name) => readFileSync(path.join(ROOT_DIR, name), "utf8");
+const allPagesHtml = () => SITE_PAGES.map(readPage).join("\n");
+
 // The desktop program registers no no1d-invite: handler (audit of 0.2.0, L-5): the launch button must stay out of the dialog until a release does.
 test("L-5: the handoff dialog shows no launch link while no OS handler is registered", () => {
   assert.match(src, /const OS_INVITE_HANDLER_REGISTERED = false;/);
@@ -47,8 +52,7 @@ test("carry-over: no button copies a no1d-invite: string while the handler flag 
   for (const m of src.matchAll(/handleCopyAction\(\s*([A-Za-z.]+)\s*,/g)) {
     assert.doesNotMatch(m[1], /uri/i, `a copy action is given ${m[1]}`);
   }
-  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.doesNotMatch(html, /copied code or no1d-invite URI/);
+  assert.doesNotMatch(allPagesHtml(), /copied code or no1d-invite URI/);
 });
 
 test("F-21 & L-LOW-10: no visible no1d-invite advertising, stale miner gates, or unwired release links", () => {
@@ -70,7 +74,7 @@ test("F-21 & L-LOW-10: no visible no1d-invite advertising, stale miner gates, or
   assert.doesNotMatch(sampleOffers, /bobApprovalCeilingPct/);
   assert.doesNotMatch(sampleOffers, /The OS handler lives in the desktop program/);
 
-  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const html = allPagesHtml();
   assert.doesNotMatch(html, /about hourly/i);
   assert.match(html, /every 10 minutes/i);
   const releaseTagMatches = html.match(/releases\/tag\/v0\.3\.1/g) || [];
@@ -196,8 +200,9 @@ test("CSP & XSS audit: zero HTML sinks, zero inline styles, zero third-party URL
     );
   }
 
-  const html = readFileSync(path.join(ROOT_DIR, "index.html"), "utf8");
-  assert.doesNotMatch(html, /\sstyle\s*=/i, "index.html must not contain inline style attributes");
+  for (const name of [...SITE_PAGES, "explorer.html", "offer.html"]) {
+    assert.doesNotMatch(readPage(name), /\sstyle\s*=/i, `${name} must not contain inline style attributes`);
+  }
 
   // A4: all font URLs in styles/tokens.css exist on disk and match verified SHA-256 digests
   const tokensCss = readFileSync(path.join(ROOT_DIR, "styles", "tokens.css"), "utf8");
@@ -992,7 +997,7 @@ test("L-14, L-15, L-16, L-18 & M-11 CSS/HTML/README static audit fixes", () => {
   assert.match(src, /const firstSepolia =\s*DEMO_OFFERS\.find\(/);
 
   // L-16: zero double-space or stray-space typos around v0.3.1 in index.html
-  const html = readFileSync(path.join(ROOT_DIR, "index.html"), "utf8");
+  const html = allPagesHtml();
   assert.doesNotMatch(html, /v0\.3\.1<\/span>\s+\./);
   assert.doesNotMatch(html, /v0\.3\.1<\/span> {2,}for /);
   // Live signed v0.3.1 release links active
@@ -1007,7 +1012,7 @@ test("L-14, L-15, L-16, L-18 & M-11 CSS/HTML/README static audit fixes", () => {
 });
 
 test("v0.3.0 ERC-20 launch copy: caps, Tether/Circle issuer risks, #contracts Mainnet pins, and zero placeholders/inline styles", () => {
-  const html = readFileSync(path.join(ROOT_DIR, "index.html"), "utf8");
+  const html = allPagesHtml();
 
   // Security invariants: zero inline styles, zero 5E9011 Sepolia placeholders, zero stale undeployed copy, signed v0.3.0 downloads live
   assert.doesNotMatch(html, /\sstyle\s*=/i, "index.html must contain zero inline style attributes");
@@ -1031,15 +1036,16 @@ test("v0.3.0 ERC-20 launch copy: caps, Tether/Circle issuer risks, #contracts Ma
     html.indexOf("2,500 USDT") < html.indexOf("2,500 USDC"),
     "Mainnet caps must list USDT before USDC",
   );
-  assert.doesNotMatch(html, /sepolia|testnet|test network|rehearsal/i, "index.html is mainnet only: no test network is named");
+  assert.doesNotMatch(html, /sepolia|testnet|test network|rehearsal/i, "the site pages are mainnet only: no test network is named");
   assert.doesNotMatch(html, /0\.01 ETH|\b25 USDT|\b25 USDC/, "no test-network caps are listed");
 
-  // #limits honest stablecoin issuer & gas risk disclosures
-  const limitsStart = html.indexOf('id="limits"');
-  const contractsStart = html.indexOf('id="contracts"');
-  const downloadStart = html.indexOf('id="download"');
-  assert.ok(limitsStart > 0 && contractsStart > limitsStart && downloadStart > contractsStart);
-  const limitsSection = html.slice(limitsStart, contractsStart);
+  // limits.html: honest stablecoin issuer & gas risk disclosures
+  const limitsHtml = readPage("limits.html");
+  const limitsStart = limitsHtml.indexOf('id="limits"');
+  const contractsStart = limitsHtml.indexOf('id="contracts"');
+  const trackStart = limitsHtml.indexOf('class="track-grid"');
+  assert.ok(limitsStart > 0 && contractsStart > limitsStart && trackStart > contractsStart);
+  const limitsSection = limitsHtml.slice(limitsStart, contractsStart);
 
   assert.match(limitsSection, /HTLCPoseidonERC20/);
   assert.match(limitsSection, /no owner,\s*no pause,\s*no upgrade/i);
@@ -1053,7 +1059,7 @@ test("v0.3.0 ERC-20 launch copy: caps, Tether/Circle issuer risks, #contracts Ma
   assert.match(limitsSection, /Bob sweeps ERC-20 before ETH/i);
 
   // #contracts pinned contracts section: HTLCPoseidonV2 beside pinned Mainnet HTLCPoseidonERC20
-  const contractsSection = html.slice(contractsStart, downloadStart);
+  const contractsSection = limitsHtml.slice(contractsStart, trackStart);
   assert.match(contractsSection, /HTLCPoseidonV2/);
   assert.match(contractsSection, /0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70/);
   assert.match(contractsSection, /HTLCPoseidonERC20/);
@@ -1103,8 +1109,8 @@ test("social preview metadata: self-hosted 1200x630 og-card.png, Open Graph & Tw
   assert.match(html, /<meta name="twitter:site" content="@No1dSwap">/);
   assert.match(html, /<meta name="twitter:image" content="https:\/\/no1dswap\.github\.io\/assets\/og-card\.png">/);
 
-  const releaseSpans = [...html.matchAll(/<span data-release-version>([^<]+)<\/span>/g)].map((m) => m[1]);
-  assert.ok(releaseSpans.length >= 6, "expected data-release-version spans in index.html");
+  const releaseSpans = [...allPagesHtml().matchAll(/<span data-release-version>([^<]+)<\/span>/g)].map((m) => m[1]);
+  assert.ok(releaseSpans.length >= 6, "expected data-release-version spans on the site pages");
   for (const ver of releaseSpans) {
     assert.equal(ver, "v0.3.1", `stale static data-release-version span: ${ver}`);
   }

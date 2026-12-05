@@ -49,7 +49,7 @@ jobs:
       - name: Build site folder
         run: |
           mkdir -p _site
-          cp index.html explorer.html _site/
+          cp index.html how-it-works.html post-an-offer.html rates.html limits.html download.html explorer.html offer.html _site/
           cp -R assets js styles _site/
           touch _site/.nojekyll
 

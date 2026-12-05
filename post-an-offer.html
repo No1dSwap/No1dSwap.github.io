@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Public hosting must also set HTTP response headers:
+       Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'
+       (connect-src 'self' is strictly for same-origin ./data/market.json and ./data/offers.json — zero external hosts allowed.)
+       X-Content-Type-Options: nosniff
+       Referrer-Policy: no-referrer -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="How to post an offer to the No1d Swap offers board from the desktop program, and how to take one.">
+  <meta name="referrer" content="no-referrer">
+  <title>Post an offer — No1d Swap</title>
+  <link rel="canonical" href="https://no1dswap.github.io/post-an-offer.html">
+  <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/main.css">
+  <noscript><link rel="stylesheet" href="./styles/noscript.css"></noscript>
+  <script type="module" src="./js/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html" aria-label="No1d Swap home">
+        <img class="brand-mark" src="./assets/logo.svg" alt="" width="28" height="28">
+        <span class="brand-name">No1d <span class="brand-dia" aria-hidden="true"></span> Swap</span>
+      </a>
+
+      <button
+        type="button"
+        class="nav-toggle"
+        id="nav-toggle"
+        aria-expanded="false"
+        aria-controls="site-nav"
+      >Menu</button>
+
+      <nav class="site-nav" id="site-nav" aria-label="Primary navigation">
+        <ul class="nav-list">
+          <li><a class="nav-link" href="./index.html">Home</a></li>
+          <li><a class="nav-link" href="./how-it-works.html">How it works</a></li>
+          <li><a class="nav-link is-active" href="./post-an-offer.html" aria-current="page">Post an offer</a></li>
+          <li><a class="nav-link" href="./rates.html">Rates</a></li>
+          <li><a class="nav-link" href="./limits.html">Limits &amp; risks</a></li>
+          <li><a class="nav-link" href="./download.html">Download</a></li>
+          <li><a class="nav-link" href="./explorer.html">Explorer</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <section class="section" id="post-an-offer" aria-labelledby="post-heading">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow">Offers board · Done in the desktop app</span>
+          <h1 class="section-title" id="post-heading">How to post an offer (Bob, the Ethereum side)</h1>
+          <p class="section-lead">This website cannot post for you: it never signs and holds no keys. You post from the desktop program <span data-release-version>v0.3.1</span> for <span class="c-eth">ETH</span>, <span class="c-usdt">USDT</span>, and <span class="c-usdc">USDC</span> offers, and your offer shows up on the <a href="./index.html#bulletin-board">offers board</a>.</p>
+        </div>
+        <ol class="post-steps">
+          <li>Open No1d Swap and start a new swap as <strong>Bob</strong> (you have ETH—or USDT / USDC in <strong>v0.3.0+</strong>—and want NOID). Fill in the asset, amounts, and addresses so your invitation is made.</li>
+          <li>On Bob's swap card, press <strong>Post to the offers board</strong>.</li>
+          <li>Read the preview. It shows exactly what is published: the public invitation fields, an optional note of at most 140 characters, and a 24-hour expiry, sent to three relays (nos.lol, relay.primal.net, relay.snort.social). No secret is sent, and each offer uses a fresh posting key.</li>
+          <li>Confirm. The offer appears on the offers board at the next refresh of the offers snapshot (every 10 minutes).</li>
+          <li>It is marked taken by itself once Alice's funding is seen (tick box, on by default). Press <strong>Withdraw offer</strong> to close it earlier.</li>
+        </ol>
+        <p class="post-alice"><strong>Have NOID and want ETH, USDT, or USDC (Alice)?</strong> You do not post. Copy an offer's <code>no1dinv1:</code> code from the offers board and paste it into the New swap form of the app.</p>
+        <div class="callout callout-due" role="note" aria-label="Warnings before posting">
+          <p class="callout-body"><strong>Mining risk:</strong> about 82% of recent Parano1d blocks came from one producer (27 November 2026 UTC). Above half, a miner who is Alice can take Bob's ETH, USDT, or USDC. The program warns about this but does not refuse, so keep amounts very small and swap with someone you trust.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-meta">
+        <strong>00Para/noid-swap · MIT License</strong>
+        <p>
+          Pure static site (local HTML, CSS, and JavaScript). Zero cookies, zero trackers, zero third-party requests, zero wallet connections, and zero private keys.
+        </p>
+        <p>
+          For Linux or self-builds, compile from source using the instructions in the repository. Parano1d snapshot reference data: Powered by <a href="https://noidium.com" target="_blank" rel="noopener noreferrer">Noidium</a> (fetched server-side into <code>./data/market.json</code>; Noidium never holds funds or signs swaps).
+        </p>
+      </div>
+
+      <nav class="footer-links" aria-label="Site pages">
+        <a href="./index.html">Home</a>
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./post-an-offer.html">Post an offer</a>
+        <a href="./rates.html">Rates</a>
+        <a href="./limits.html">Limits &amp; risks</a>
+        <a href="./download.html">Download</a>
+        <a href="./explorer.html">Explorer</a>
+      </nav>
+
+      <nav class="footer-links" aria-label="Repository links">
+        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.3.1" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+        <a href="https://github.com/00Para/noid-swap/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>
+        <a href="https://github.com/00Para/noid-swap" target="_blank" rel="noopener noreferrer">Source Repository</a>
+      </nav>
+    </div>
+  </footer>
+
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
