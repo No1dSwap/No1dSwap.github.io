@@ -68,13 +68,13 @@
               <h3>Three ways to lose coins</h3>
               <ol class="risk-list">
                 <li class="risk-item">
-                  <strong>1. Your computer is off at the wrong moment (the ETH, USDT or USDC seller, Bob):</strong> When Alice claims the ETH, USDT or USDC, she makes the swap's secret public. From then on Bob's program has at least about <strong>75 minutes</strong> on mainnet to claim the NOID (and get it final 18 blocks before the deadline). If Bob's computer is off or disconnected past that window, Alice can take the NOID back and Bob loses the ETH, USDT or USDC he locked.
+                  <strong>1. Your computer is off at the wrong moment (Bob, who gives the ETH, USDT, USDC or SOL):</strong> When Alice claims what Bob locked, she makes the swap's secret public. From then on Bob's program has at least about <strong>75 minutes</strong> on Ethereum mainnet to claim the NOID (and get it final 18 blocks before the deadline). If Bob's computer is off or disconnected past that window, Alice can take the NOID back and Bob loses what he locked. Solana swaps work the same way, with their own deadlines.
                 </li>
                 <li class="risk-item">
-                  <strong>2. One miner makes most Parano1d blocks (the ETH, USDT or USDC seller, Bob):</strong> One producer has made about <strong>82%</strong> of recent Parano1d blocks (measured 2026-11-27 UTC; earlier 20-day range <strong>45% to 63%</strong>, <strong>52.7%</strong> on 2026-11-08 UTC). Above half of the mining power, no timeout, however long, protects Bob if Alice is also the majority miner. <strong>Swap only with someone you have a reason to trust.</strong> Since 0.2.0 the program warns Bob before he locks on mainnet (above <strong>35%</strong>, loudly above <strong>50%</strong>, "unknown" when it cannot read the share) and does not refuse. The risk stays: above half of the blocks, a miner who is Alice can take Bob's ETH, USDT, or USDC. That is a warning, not a defence against a miner split across addresses or a share that grows later.
+                  <strong>2. One miner makes most Parano1d blocks (Bob, who gives the ETH, USDT, USDC or SOL):</strong> One producer has made about <strong>82%</strong> of recent Parano1d blocks (measured 2026-11-27 UTC; earlier 20-day range <strong>45% to 63%</strong>, <strong>52.7%</strong> on 2026-11-08 UTC). Above half of the mining power, no timeout, however long, protects Bob if Alice is also the majority miner. <strong>Swap only with someone you have a reason to trust.</strong> Since 0.2.0 the program warns Bob before he locks on mainnet (above <strong>35%</strong>, loudly above <strong>50%</strong>, "unknown" when it cannot read the share) and does not refuse. The risk stays: above half of the blocks, a miner who is Alice can take what Bob locked (ETH, USDT, USDC or SOL). The same risk applies to anyone selling SOL or USDC on Solana, whether or not the program shows a warning. That is a warning, not a defence against a miner split across addresses or a share that grows later.
                 </li>
                 <li class="risk-item">
-                  <strong>3. No independent outside audit yet:</strong> Every review so far was internal to the project. Neither the code (including <code>HTLCPoseidonV2</code> and <code>HTLCPoseidonERC20</code>) nor the strength of the hash Parano1d uses for addresses (Poseidon2b) for this purpose has been checked by outside experts. Keep amounts small.
+                  <strong>3. No independent outside audit yet:</strong> Every review so far was internal to the project. Neither the code (including <code>HTLCPoseidonV2</code> and <code>HTLCPoseidonERC20</code> on Ethereum, and the Solana program) nor the strength of the hash Parano1d uses for addresses (Poseidon2b) for this purpose has been checked by outside experts. Keep amounts small.
                 </li>
               </ol>
             </div>
@@ -105,7 +105,7 @@
                           <span class="c-usdc">2,500 USDC <span class="dim">†</span></span>
                         </div>
                       </td>
-                      <td class="num">Ethereum ~2 h 20 m<br>NOID ~6 h 45 m</td>
+                      <td class="num">Ethereum ~2&nbsp;h&nbsp;20&nbsp;m<br>NOID ~6&nbsp;h&nbsp;45&nbsp;m</td>
                     </tr>
                     <tr>
                       <td>
@@ -116,20 +116,19 @@
                       <td class="num">
                         <div class="cap-stack">
                           <span>25 SOL</span>
-                          <span class="c-usdt">2,500 USDT</span>
                           <span class="c-usdc">2,500 USDC</span>
                         </div>
                       </td>
-                      <td class="num">Shown in the program before you start</td>
+                      <td class="num">Solana ~1&nbsp;h<br>NOID ~4&nbsp;h&nbsp;34&nbsp;m</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
               <p class="form-hint">
-                The NOID is real money in every swap. A swap that goes smoothly takes about <strong>50 minutes</strong> (most of it waiting for the blocks to become final). After Alice claims, Bob has at least 75 minutes to claim the NOID.
+                The NOID is real money in every swap. On Ethereum, a swap that goes smoothly takes about <strong>50 minutes</strong> (most of it waiting for the blocks to become final), and after Alice claims, Bob has at least 75 minutes to claim the NOID. Solana swaps have their own, shorter deadlines.
               </p>
               <p class="form-hint">
-                †Up to <strong>2,500 USDT</strong> or <strong>2,500 USDC</strong> per swap, through the pinned <code>HTLCPoseidonERC20</code> contract. On Solana the limits are lower, and every swap uses one fixed, unchangeable program (see <a href="#contracts">pinned contracts</a>).
+                †Ethereum: up to <strong>2,500 USDT</strong> or <strong>2,500 USDC</strong> per swap, through the pinned <code>HTLCPoseidonERC20</code> contract. Solana: SOL and USDC in this release, with lower limits, and every swap uses one fixed, unchangeable program (see <a href="#contracts">pinned contracts</a>).
               </p>
             </div>
           </div>
@@ -148,6 +147,9 @@
               </li>
               <li class="risk-item">
                 <strong>ERC-20 gas &amp; sweep order:</strong> <strong>Alice needs a small amount of ETH for gas</strong> on her throwaway Ethereum key to submit an ERC-20 claim (tokens cannot pay Ethereum gas). When cleaning up or refunding, <strong>Bob sweeps ERC-20 before ETH</strong> so gas stays available until the token transfer succeeds.
+              </li>
+              <li class="risk-item">
+                <strong>USDC on Solana:</strong> Circle can freeze USDC on Solana too, and a freeze after the lock can block a claim or a refund. SOL itself has no issuer-freeze risk. In heavy Solana congestion a claim may need a higher priority fee to be included before the deadline.
               </li>
             </ol>
           </div>
@@ -258,7 +260,7 @@
 
             <article class="contract-box" aria-label="Pinned Solana mainnet swap program">
               <div class="contract-row">
-                <span class="chip chip-safe">Solana swap program · SOL, USDT &amp; USDC</span>
+                <span class="chip chip-safe">Solana swap program · SOL &amp; USDC</span>
                 <span class="badge badge-mainnet">Mainnet</span>
               </div>
 

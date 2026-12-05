@@ -1997,7 +1997,7 @@ export function mountBoardWidgets(options = {}) {
           el("div", { className: "validation-banner is-neutral" }, [
             el("span", {
               text:
-                "Paste an invitation code above (or click Inspect on a listing) to decode its fields, checksum, pinned contract, and caps locally. A listing is not a check. The program checks the terms; the miner limit still applies to the ETH side.",
+                "Paste an invitation code above (or click Inspect on a listing) to decode its fields, checksum, pinned contract, and caps locally. A listing is not a check. The program checks the terms; the miner limit still applies to whoever sells the other coin (ETH, USDT, USDC or SOL).",
             }),
           ]),
         );

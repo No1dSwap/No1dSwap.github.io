@@ -80,7 +80,7 @@
           <h1 class="hero-title" id="hero-heading">Swap <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span>, <span class="c-usdt">USDT</span> &amp; <span class="c-usdc">USDC</span> directly with another person. No bridge.</h1>
 
           <p class="hero-sub">
-            Two people swap coins directly, with no middleman. The money waits in a locked contract on each chain, and either both people get what they agreed on, or both get their own funds back after a deadline. No bridge, no wrapped token, no custodian, and no admin key that could change the rules. Release <span data-release-version>v0.3.1</span> swaps <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span>, <span class="c-noid">NOID</span> ↔ <span class="c-usdt">USDT</span>, and <span class="c-noid">NOID</span> ↔ <span class="c-usdc">USDC</span> on Ethereum, and NOID with SOL, USDT and USDC on Solana, using fixed contracts that the app checks by their exact code. Built for two people who have a reason to trust each other, and for small amounts.
+            Two people swap coins directly, with no middleman. The money waits in a locked contract on each chain, and either both people get what they agreed on, or both get their own funds back after a deadline. No bridge, no wrapped token, no custodian, and no admin key that could change the rules. Release <span data-release-version>v0.3.1</span> swaps <span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span>, <span class="c-noid">NOID</span> ↔ <span class="c-usdt">USDT</span>, and <span class="c-noid">NOID</span> ↔ <span class="c-usdc">USDC</span> on Ethereum, and NOID with SOL and USDC on Solana, using fixed contracts that the app checks by their exact code. Built for two people who have a reason to trust each other, and for small amounts.
           </p>
 
           <div class="trust-callout" role="note" aria-label="Trust boundary">
@@ -106,7 +106,7 @@
               <span class="hero-fact-label">A normal swap takes about this long</span>
             </li>
             <li class="hero-fact">
-              <span class="hero-fact-val">No fee · no admin key</span>
+              <span class="hero-fact-val">No swap fee · no admin key</span>
               <span class="hero-fact-label">On the swap contracts (Tether and Circle keep their own controls over USDT and USDC)</span>
             </li>
           </ul>
@@ -245,7 +245,7 @@
           </div>
 
           <ul class="stage-invariants" aria-label="Protocol invariants">
-            <li class="stage-inv">No fee</li>
+            <li class="stage-inv">No swap fee</li>
             <li class="stage-inv">No admin key</li>
             <li class="stage-inv">Code checked on-chain</li>
           </ul>
@@ -266,9 +266,9 @@
 
         <div class="board-stack">
           <div class="callout callout-due" role="note" aria-label="Bulletin board trust boundary and miner limit">
-            <span class="callout-title">A listing is not a check. The program checks the terms; the miner limit still applies to the Ethereum side.</span>
+            <span class="callout-title">A listing is not a check. The program checks the terms; the miner limit still applies to whoever sells the other coin (ETH, USDT, USDC or SOL).</span>
             <p class="callout-body">
-              This is a public board, and nobody checks the offers on it. The desktop app checks the amounts, the caps, the pinned contract and the address format on your computer (and the Parano1d mining share before Bob approves), but it cannot tell whether the other person is honest. One producer has recently mined about <strong>82%</strong> of Parano1d blocks (measured 2026-11-27 UTC). Above half of the mining power, a stranger acting as Alice can cheat Bob (the ETH, USDT or USDC side). Since 0.2.0 the desktop app only warns about the share (above 35%, loudly above 50%, "unknown" when it cannot read it) and does not refuse.
+              This is a public board, and nobody checks the offers on it. The desktop app checks the amounts, the caps, the pinned contract and the address format on your computer (and the Parano1d mining share before Bob approves), but it cannot tell whether the other person is honest. One producer has recently mined about <strong>82%</strong> of Parano1d blocks (measured 2026-11-27 UTC). Above half of the mining power, a stranger acting as Alice can cheat Bob (the side that gives ETH, USDT, USDC or SOL). Since 0.2.0 the desktop app only warns about the share (above 35%, loudly above 50%, "unknown" when it cannot read it) and does not refuse.
             </p>
             <p class="callout-body">
               <strong>Fake and copied offers:</strong> Anyone can post, so an offer's age, note and size are only what the poster wrote. A pasted code only fills in the form: it never approves anything, sends anything or skips a check, and the desktop program has no link for it, so you copy the code and paste it into the New swap form yourself. Offers are collected from public Nostr relays every so often, checked again in your browser, and shown with the poster's public key, a proof-of-work score and a status. Copied offers and repeated addresses are flagged.

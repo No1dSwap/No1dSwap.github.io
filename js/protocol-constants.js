@@ -97,7 +97,7 @@ export const PROTOCOL_CONSTANTS = Object.freeze({
     loudWarnPct: 50,
     refusesOnHighShare: false,
     boardWarning:
-      "A listing is not a check. The program checks the terms; the miner limit still applies to the ETH side.",
+      "A listing is not a check. The program checks the terms; the miner limit still applies to whoever sells the other coin (ETH, USDT, USDC or SOL).",
   }),
   trackRecord: Object.freeze({
     version: VERSION,

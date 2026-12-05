@@ -760,7 +760,7 @@ export async function mountMarketStrip(options = {}) {
         el("div", { className: `asset-price-row${noidMutedCls}` }, noidPriceChildren),
         noidSparkline,
         el("div", { className: "asset-facts" }, [
-          makeFactCell("Address", "o1… (bech32m)"),
+          makeFactCell("Address starts with", "o1…"),
           makeFactCell("Block time", `~${PROTOCOL_CONSTANTS.parano1d.blockNomSeconds} s`),
           makeFactCell("Finality", `${PROTOCOL_CONSTANTS.parano1d.finalityBlocks} blocks`),
           makeFactCell("Mainnet cap", "20,000 NOID"),
@@ -840,11 +840,11 @@ export async function mountMarketStrip(options = {}) {
         ]),
         el("div", { className: `asset-price-row${staleCls}` }, ethPriceChildren),
         el("div", { className: "asset-facts" }, [
-          makeFactCell("Address", "0x… (EIP-55)"),
-          makeFactCell("Slot time", "~12 s"),
+          makeFactCell("Address starts with", "0x…"),
+          makeFactCell("Block time", "~12 s"),
           makeFactCell("Finality", "~15–19 min"),
           makeFactCell("Mainnet cap", "1 ETH"),
-          makeFactCell("HTLC contract", "0% fee · immutable"),
+          makeFactCell("Swap contract", "No fee · cannot be changed"),
           makeFactCell("Gas", gasFactText),
         ]),
       ],

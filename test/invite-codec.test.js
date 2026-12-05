@@ -582,7 +582,7 @@ test("PROTOCOL_CONSTANTS satisfy all security & accuracy invariants and the site
   assert.equal(PROTOCOL_CONSTANTS.minerConcentration.bobApprovalCeilingPct, undefined);
   assert.equal(
     PROTOCOL_CONSTANTS.minerConcentration.boardWarning,
-    "A listing is not a check. The program checks the terms; the miner limit still applies to the ETH side.",
+    "A listing is not a check. The program checks the terms; the miner limit still applies to whoever sells the other coin (ETH, USDT, USDC or SOL).",
   );
 
   // Zero stale version or third-party RPC host strings
