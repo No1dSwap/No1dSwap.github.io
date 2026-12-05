@@ -79,47 +79,47 @@
           <div class="timeline-steps" role="tablist" aria-label="Six steps of a No1d Swap">
             <button type="button" class="timeline-step is-active" role="tab" id="step-tab-0" aria-selected="true" aria-controls="timeline-detail" data-step="0" tabindex="0">
               <span class="step-num">Step 1</span>
-              <span class="step-label">Save &amp; share invite</span>
+              <span class="step-label">Post an offer</span>
               <span class="step-actor">Bob</span>
             </button>
             <button type="button" class="timeline-step" role="tab" id="step-tab-1" aria-selected="false" aria-controls="timeline-detail" data-step="1" tabindex="-1">
               <span class="step-num">Step 2</span>
-              <span class="step-label">Prepare swap</span>
+              <span class="step-label">Take the offer</span>
               <span class="step-actor">Alice</span>
             </button>
             <button type="button" class="timeline-step" role="tab" id="step-tab-2" aria-selected="false" aria-controls="timeline-detail" data-step="2" tabindex="-1">
               <span class="step-num">Step 3</span>
-              <span class="step-label">Match 4×4 check line</span>
+              <span class="step-label">Compare the check line</span>
               <span class="step-actor">Alice &amp; Bob</span>
             </button>
             <button type="button" class="timeline-step" role="tab" id="step-tab-3" aria-selected="false" aria-controls="timeline-detail" data-step="3" tabindex="-1">
               <span class="step-num">Step 4</span>
-              <span class="step-label">One approval each</span>
+              <span class="step-label">Approve once each</span>
               <span class="step-actor">Alice &amp; Bob</span>
             </button>
             <button type="button" class="timeline-step" role="tab" id="step-tab-4" aria-selected="false" aria-controls="timeline-detail" data-step="4" tabindex="-1">
               <span class="step-num">Step 5</span>
-              <span class="step-label">Both deposit in app</span>
+              <span class="step-label">Both deposit</span>
               <span class="step-actor">Alice &amp; Bob</span>
             </button>
             <button type="button" class="timeline-step" role="tab" id="step-tab-5" aria-selected="false" aria-controls="timeline-detail" data-step="5" tabindex="-1">
               <span class="step-num">Step 6</span>
-              <span class="step-label">Autopilot settles</span>
+              <span class="step-label">The programs finish it</span>
               <span class="step-actor">Both apps · ~50 min</span>
             </button>
           </div>
 
           <div class="timeline-detail" id="timeline-detail" role="tabpanel" aria-labelledby="step-tab-0" tabindex="0">
             <div class="timeline-detail-head">
-              <h3 class="timeline-detail-title" id="timeline-detail-title">1. Bob saves or copies an invitation</h3>
+              <h3 class="timeline-detail-title" id="timeline-detail-title">1. Bob goes first and posts an offer</h3>
               <span class="badge" id="timeline-detail-actor">Bob · Desktop app</span>
             </div>
             <p class="timeline-detail-body" id="timeline-detail-body">
-              Bob saves an invitation file or copies a one-line <code>no1dinv1:</code> code containing only public fields: network, asset (ETH, USDT, or USDC), amounts, pinned contract, and Bob's NOID and Ethereum addresses. No secret ever appears in an invitation. Alice opens or pastes it into her desktop app to pre-fill her form, and checks every value locally.
+              Bob gives the ETH, USDT or USDC and wants NOID, so he makes the swap first. In the app he presses Post an offer, fills in the amounts and his addresses, and presses Prepare the offer. His swap opens with Post to the offers board at the top: he reads the preview and confirms. He can also skip the board and send Alice his invitation code or file himself. Either way the invitation holds public details only. No secret is ever in it.
             </p>
             <div class="timeline-detail-meta" id="timeline-detail-meta">
-              <span class="chip chip-safe" id="timeline-detail-meta-1">Public fields only — zero secrets</span>
-              <span class="chip" id="timeline-detail-meta-2">Pre-fill only — never starts a swap</span>
+              <span class="chip chip-safe" id="timeline-detail-meta-1">Public details only, no secrets</span>
+              <span class="chip" id="timeline-detail-meta-2">Posting is optional: it only lists the offer</span>
             </div>
             <div class="timeline-controls">
               <button type="button" class="btn btn-secondary btn-sm" id="timeline-prev" disabled>Previous step</button>

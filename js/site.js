@@ -66,57 +66,58 @@ if (!FRAMED) redirectMovedSections();
 
 const SWAP_STEPS = Object.freeze([
   Object.freeze({
-    title: "1. Bob saves or copies an invitation",
+    title: "1. Bob goes first and posts an offer",
     actor: "Bob · Desktop app",
-    body: "Bob saves an invitation file or copies a one-line no1dinv1: code containing only public fields: network, asset (ETH, USDT, or USDC), amounts, pinned contract, and Bob's NOID and Ethereum addresses. No secret ever appears in an invitation. Alice opens or pastes it into her desktop app to pre-fill her form, and checks every value locally.",
+    body: "Bob gives the ETH, USDT or USDC and wants NOID, so he makes the swap first. In the app he presses Post an offer, fills in the amounts and his addresses, and presses Prepare the offer. His swap opens with Post to the offers board at the top: he reads the preview and confirms. He can also skip the board and send Alice his invitation code or file himself. Either way the invitation holds public details only. No secret is ever in it.",
     meta: [
-      { text: "Public fields only — zero secrets", tone: "safe" },
-      { text: "Pre-fill only — never starts a swap", tone: "neutral" },
+      { text: "Public details only, no secrets", tone: "safe" },
+      { text: "Posting is optional: it only lists the offer", tone: "neutral" },
     ],
   }),
   Object.freeze({
-    title: "2. Alice prepares with fresh throwaway keys",
+    title: "2. Alice takes the offer",
     actor: "Alice · Desktop app",
-    body: "Alice presses Prepare. Her desktop program creates fresh per-swap wallets (one NOID wallet and one Ethereum key, so main wallets are untouched) and a fresh 32-byte secret from the OS random generator, then writes the swap file. Prepare starts the clock, so both people should be at their screens.",
+    body: "Alice picks Bob's offer on the Offers screen and presses Take this offer, or pastes his code into New swap. The form fills itself in, and she checks every value against what they agreed. When she presses Make the swap, her program creates fresh keys for this one swap (so her main wallets are untouched) and a new secret from the computer's random generator, and saves the swap file. Making the swap starts the clock, so both people should be at their screens.",
     meta: [
-      { text: "One throwaway wallet pair per swap", tone: "safe" },
-      { text: "Starts the Parano1d deadline clock", tone: "due" },
+      { text: "Fresh keys for this one swap", tone: "safe" },
+      { text: "Starts the NOID deadline clock", tone: "due" },
     ],
   }),
   Object.freeze({
-    title: "3. Match the 4×4 check line out-of-band",
+    title: "3. Compare the check line",
     actor: "Alice & Bob · Separate channel",
-    body: "Alice saves a copy of the swap file for Bob. Bob loads it and his desktop app verifies every term locally. Both screens display a check line—four groups of four digits. Alice and Bob compare the two lines over a separate channel (call, chat, or in person) and each confirms that they match.",
+    body: "Alice sends Bob a copy of her swap file. Bob opens it, and his program checks every term on his own computer. Both screens then show a check line: four groups of four digits. Alice and Bob read them to each other over another channel (a call, a chat or in person), and each confirms that the two lines match.",
     meta: [
       { text: "Four groups of four digits", tone: "safe" },
-      { text: "Catches tampered files or addresses", tone: "due" },
+      { text: "Catches a changed file or address", tone: "due" },
     ],
   }),
   Object.freeze({
-    title: "4. One explicit approval each",
+    title: "4. Approve once each",
     actor: "Alice & Bob · Desktop app",
-    body: "Each side approves once, confirming exactly what they give and what they get (NOID for ETH, USDT, or USDC). Bob's approval also records the live Parano1d mining share (the program warns above 35% and loudly above 50%, says 'unknown' when it cannot read it, and does not refuse) and states that he swaps only with someone he has a reason to trust.",
+    body: "Each person approves once, on a screen that says exactly what they give and what they get. Nothing is sent before then. Bob's approval also shows how much of Parano1d's mining one producer has (the program warns above 35% and loudly above 50%, says 'unknown' when it cannot read it, and does not refuse) and says that he should swap only with someone he has a reason to trust.",
     meta: [
-      { text: "Mainnet cap: 20,000 NOID · 1 ETH / 2,500 USDT / 2,500 USDC", tone: "safe" },
+      { text: "Ethereum: up to 20,000 NOID · 1 ETH / 2,500 USDT / 2,500 USDC", tone: "safe" },
+      { text: "Solana: up to 500 NOID · 25 SOL / 2,500 USDC", tone: "safe" },
       { text: "Bob's miner warning: above 35%, loud above 50%, never a refusal", tone: "due" },
     ],
   }),
   Object.freeze({
-    title: "5. Both fund their throwaway swap addresses in the app",
+    title: "5. Both deposit from the app",
     actor: "Alice & Bob · Desktop app",
-    body: "Inside their own desktop apps (never through this website), Alice deposits NOID (plus a small amount of ETH for gas on ERC-20 swaps) and Bob deposits ETH, USDT, or USDC to the throwaway swap addresses their apps generated, with a live countdown for Alice. Any short deposit is flagged automatically with the missing amount and full deposit address.",
+    body: "Each person deposits into the swap's own address that their program made, from inside their own app and never through this website. Alice deposits the NOID (plus a small amount of ETH for fees on USDT and USDC swaps). Bob deposits the ETH, USDT or USDC, and his program locks it only after Alice's funding is final. A deposit that is too small is flagged with the amount that is missing.",
     meta: [
       { text: "Deposits happen in the desktop app only", tone: "safe" },
-      { text: "Short deposits flagged automatically", tone: "due" },
+      { text: "Too-small deposits are flagged", tone: "due" },
     ],
   }),
   Object.freeze({
-    title: "6. Autopilot settles (~50 min) or deadlines refund",
+    title: "6. The programs finish the swap (about 50 minutes)",
     actor: "Both desktop apps",
-    body: "Behind dry-runs and safety gates, Alice's app funds the Parano1d contract first, Bob's app locks ETH, USDT, or USDC second, Alice reveals the secret on Ethereum to claim the ETH or ERC-20 tokens, Bob reads that secret to claim the NOID, and both apps sweep leftovers to your payout addresses (ERC-20 before ETH). If the swap stops, Bob's ETH, USDT, or USDC refunds after ~2 h 20 m and Alice's NOID after ~6 h 45 m.",
+    body: "From here the two programs do the rest, behind safety checks. Alice's program puts the NOID into the swap contract. Once that is final, Bob's program locks his ETH, USDT or USDC. Alice's program claims it, which makes the secret public. Bob's program reads the secret and claims the NOID, and both programs send any leftovers to the payout addresses. If the swap stops, Bob's ETH, USDT or USDC comes back after about 2 h 20 m and Alice's NOID after about 6 h 45 m (on Solana: about 1 h and 4 h 34 m).",
     meta: [
-      { text: "Usual settlement: ~50 min (finality included)", tone: "safe" },
-      { text: "Keep both machines on until done (~75 min claim window)", tone: "due" },
+      { text: "A normal swap takes about 50 minutes", tone: "safe" },
+      { text: "Keep both computers on until it is done (Bob has at least 75 minutes to claim)", tone: "due" },
     ],
   }),
 ]);
