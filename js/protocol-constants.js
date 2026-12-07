@@ -29,7 +29,7 @@ import {
 } from "./invite-codec.js";
 
 const RELEASE_PUBKEY_B64 = "Thg9nhwwvqoKG4yOqiZM/PBeqT5LcrFFa7cKAHuqYxk=";
-const VERSION = "0.5.0";
+const VERSION = "0.5.1";
 const REPO = "00Para/noid-swap";
 
 const BINANCE_PEG_WARNING =
@@ -40,7 +40,7 @@ export const PROTOCOL_CONSTANTS = Object.freeze({
   version: VERSION,
   releaseStatus: "released",
   releaseNote:
-    "Version 0.5.0 is published — verify the installer filenames, SHA-256 digests, and signature against the signed release.json on the release page.",
+    "Version 0.5.1 is published — verify the installer filenames, SHA-256 digests, and signature against the signed release.json on the release page.",
   repo: REPO,
   releaseKey: Object.freeze({
     algorithm: "Ed25519",
@@ -139,7 +139,7 @@ export const PROTOCOL_CONSTANTS = Object.freeze({
     contract: MULTI_EVM_ERC20_PIN,
     nativeContract: MULTI_EVM_NATIVE_PIN,
     nativeCodeHash: ETH_HTLC_CODE_HASH,
-    minAppVersion: "0.5.0",
+    minAppVersion: "0.5.1",
     binancePegWarning: BINANCE_PEG_WARNING,
   }),
   networks: Object.freeze({
