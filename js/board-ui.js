@@ -111,6 +111,39 @@ function boardChainKey(f) {
   return "ethereum";
 }
 
+const CHAIN_LOGO_FILES = Object.freeze({
+  eth: "ethereum.svg",
+  ethereum: "ethereum.svg",
+  mainnet: "ethereum.svg",
+  base: "base.svg",
+  optimism: "optimism.svg",
+  arbitrum: "arbitrum.svg",
+  polygon: "polygon.svg",
+  bsc: "bsc.svg",
+  sol: "solana.svg",
+  solana: "solana.svg",
+});
+
+function chainLogoSrc(chainOrNetwork) {
+  if (typeof chainOrNetwork !== "string") return null;
+  const key = chainOrNetwork.trim().toLowerCase();
+  const file = Object.hasOwn(CHAIN_LOGO_FILES, key) ? CHAIN_LOGO_FILES[key] : null;
+  return file ? `./assets/chains/${file}` : null;
+}
+
+function chainLogoImg(chainOrNetwork, size = 16) {
+  const src = chainLogoSrc(chainOrNetwork);
+  if (!src) return null;
+  return el("img", {
+    className: "chain-logo",
+    src,
+    alt: "",
+    width: size,
+    height: size,
+    decoding: "async",
+  });
+}
+
 /** Label for Bob's quote-side address, by chain. */
 function quotePartyLabel(f) {
   if (chainOfFields(f) === "solana") return "Bob's Solana address";
@@ -634,7 +667,10 @@ function createHandoffModalController() {
     const summaryRows = [
       el("div", { className: "kv-row" }, [
         el("dt", { text: "Network" }),
-        el("dd", { text: `${f.network_label} (chain ${f.chain_id})` }),
+        el("dd", { className: "chain-inline" }, [
+          chainLogoImg(boardChainKey(f), 16),
+          `${f.network_label} (chain ${f.chain_id})`,
+        ]),
       ]),
       el("div", { className: "kv-row" }, [
         el("dt", { text: "Pair" }),
@@ -780,7 +816,13 @@ function createHandoffModalController() {
     ]);
 
     const summaryRows = [
-      el("div", { className: "kv-row" }, [el("dt", { text: "Network" }), el("dd", { text: f.network_label })]),
+      el("div", { className: "kv-row" }, [
+        el("dt", { text: "Network" }),
+        el("dd", { className: "chain-inline" }, [
+          chainLogoImg(boardChainKey(f), 16),
+          f.network_label,
+        ]),
+      ]),
       el("div", { className: "kv-row" }, [el("dt", { text: "Pair" }), el("dd", { text: `NOID / ${asset}` })]),
       el("div", { className: "kv-row" }, [
         el("dt", { text: "Bob gives" }),
@@ -967,12 +1009,16 @@ export function mountBoardWidgets(options = {}) {
       { id: "bsc", label: "BSC" },
       { id: "solana", label: "Solana" },
     ]) {
-      const btn = el("button", {
-        type: "button",
-        className: "seg-btn",
-        "aria-pressed": opt.id === state.chainFilter ? "true" : "false",
-        text: opt.label,
-      });
+      const icon = opt.id === "all" ? null : chainLogoImg(opt.id, 16);
+      const btn = el(
+        "button",
+        {
+          type: "button",
+          className: icon ? "seg-btn seg-btn-chain" : "seg-btn",
+          "aria-pressed": opt.id === state.chainFilter ? "true" : "false",
+        },
+        icon ? [icon, opt.label] : opt.label,
+      );
       btn.addEventListener("click", () => {
         state.chainFilter = opt.id;
         for (const [key, b] of chainFilterButtons.entries()) {
@@ -1180,10 +1226,10 @@ export function mountBoardWidgets(options = {}) {
               });
 
       const badges = [
-        el("span", {
-          className: "badge badge-mainnet",
-          text: isSolana || isMultiEvm ? f.network_label : "Mainnet",
-        }),
+        el("span", { className: "badge badge-mainnet" }, [
+          chainLogoImg(boardChainKey(f), 16),
+          isSolana || isMultiEvm ? f.network_label : "Mainnet",
+        ]),
         el("span", {
           className: pairBadgeClass(asset),
           text: `NOID / ${asset}`,
@@ -1957,7 +2003,10 @@ export function mountBoardWidgets(options = {}) {
         el("div", { className: "kv-row" }, [
           el("dt", { text: "Network & pair" }),
           el("dd", null, [
-            el("span", { className: "badge badge-mainnet", text: f.network_label }),
+            el("span", { className: "badge badge-mainnet" }, [
+              chainLogoImg(boardChainKey(f), 16),
+              f.network_label,
+            ]),
             " ",
             el("span", { className: pairBadgeClass(asset), text: `NOID / ${asset}` }),
           ]),
@@ -2189,10 +2238,10 @@ export function mountBoardWidgets(options = {}) {
         ]),
       );
 
-      const netBadge = el("span", {
-        className: "badge badge-mainnet",
-        text: `${f.network_label} (chain ${f.chain_id})`,
-      });
+      const netBadge = el("span", { className: "badge badge-mainnet" }, [
+        chainLogoImg(boardChainKey(f), 16),
+        `${f.network_label} (chain ${f.chain_id})`,
+      ]);
       const pairBadge = el("span", {
         className: pairBadgeClass(asset),
         text: `NOID / ${asset}`,

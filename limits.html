@@ -94,7 +94,7 @@
                   <tbody>
                     <tr>
                       <td>
-                        <span class="badge badge-mainnet">Ethereum</span>
+                        <span class="badge badge-mainnet"><img class="chain-logo" src="./assets/chains/ethereum.svg" alt="" width="18" height="18" decoding="async">Ethereum</span>
                         <div class="dim">Mainnet · ID 1</div>
                       </td>
                       <td class="num c-noid">20,000 NOID</td>
@@ -109,7 +109,7 @@
                     </tr>
                     <tr>
                       <td>
-                        <span class="badge badge-mainnet">Base</span>
+                        <span class="badge badge-mainnet"><img class="chain-logo" src="./assets/chains/base.svg" alt="" width="18" height="18" decoding="async">Base</span>
                         <div class="dim">Mainnet · ID 8453</div>
                       </td>
                       <td class="num c-noid">20,000 NOID</td>
@@ -123,7 +123,7 @@
                     </tr>
                     <tr>
                       <td>
-                        <span class="badge badge-mainnet">Optimism</span>
+                        <span class="badge badge-mainnet"><img class="chain-logo" src="./assets/chains/optimism.svg" alt="" width="18" height="18" decoding="async">Optimism</span>
                         <div class="dim">Mainnet · ID 10</div>
                       </td>
                       <td class="num c-noid">20,000 NOID</td>
@@ -138,7 +138,7 @@
                     </tr>
                     <tr>
                       <td>
-                        <span class="badge badge-mainnet">Arbitrum One</span>
+                        <span class="badge badge-mainnet"><img class="chain-logo" src="./assets/chains/arbitrum.svg" alt="" width="18" height="18" decoding="async">Arbitrum One</span>
                         <div class="dim">Mainnet · ID 42161</div>
                       </td>
                       <td class="num c-noid">20,000 NOID</td>
@@ -153,7 +153,7 @@
                     </tr>
                     <tr>
                       <td>
-                        <span class="badge badge-mainnet">Polygon PoS</span>
+                        <span class="badge badge-mainnet"><img class="chain-logo" src="./assets/chains/polygon.svg" alt="" width="18" height="18" decoding="async">Polygon PoS</span>
                         <div class="dim">Mainnet · ID 137</div>
                       </td>
                       <td class="num c-noid">20,000 NOID</td>
@@ -168,7 +168,7 @@
                     </tr>
                     <tr>
                       <td>
-                        <span class="badge badge-mainnet">BNB Smart Chain</span>
+                        <span class="badge badge-mainnet"><img class="chain-logo" src="./assets/chains/bsc.svg" alt="" width="18" height="18" decoding="async">BNB Smart Chain</span>
                         <div class="dim">Mainnet · ID 56</div>
                       </td>
                       <td class="num c-noid">20,000 NOID</td>
@@ -183,7 +183,7 @@
                     </tr>
                     <tr>
                       <td>
-                        <span class="badge badge-mainnet">Solana</span>
+                        <span class="badge badge-mainnet"><img class="chain-logo" src="./assets/chains/solana.svg" alt="" width="18" height="18" decoding="async">Solana</span>
                         <div class="dim">Mainnet-Beta</div>
                       </td>
                       <td class="num c-noid">500 NOID</td>
@@ -243,7 +243,10 @@
           <div class="contracts-grid">
             <article class="contract-box" aria-label="Pinned Ethereum mainnet HTLCPoseidonV2 contract">
               <div class="contract-row">
-                <span class="chip chip-safe">HTLCPoseidonV2 · Ethereum L1 Native ETH</span>
+                <span class="chain-inline">
+                  <img class="chain-logo" src="./assets/chains/ethereum.svg" alt="" width="18" height="18" decoding="async">
+                  <span class="chip chip-safe">HTLCPoseidonV2 · Ethereum L1 Native ETH</span>
+                </span>
                 <span class="badge badge-mainnet">Mainnet · Sourcify exact match</span>
               </div>
 
@@ -276,7 +279,10 @@
 
             <article class="contract-box" aria-label="Pinned Ethereum mainnet HTLCPoseidonERC20 contract and canonical token pins">
               <div class="contract-row">
-                <span class="chip chip-safe">HTLCPoseidonERC20 · USDT &amp; USDC</span>
+                <span class="chain-inline">
+                  <img class="chain-logo" src="./assets/chains/ethereum.svg" alt="" width="18" height="18" decoding="async">
+                  <span class="chip chip-safe">HTLCPoseidonERC20 · USDT &amp; USDC</span>
+                </span>
                 <span class="badge badge-mainnet">Mainnet · Sourcify exact match</span>
               </div>
 
@@ -337,7 +343,16 @@
 
             <article class="contract-box" aria-label="Pinned Multi-EVM mainnet contracts for Base, Optimism, Arbitrum One, Polygon PoS, and BNB Smart Chain">
               <div class="contract-row">
-                <span class="chip chip-safe">Multi-EVM · Base, OP, Arb, Polygon &amp; BSC</span>
+                <span class="chain-inline">
+                  <span class="chain-logo-stack" aria-hidden="true">
+                    <img class="chain-logo" src="./assets/chains/base.svg" alt="" width="18" height="18" decoding="async">
+                    <img class="chain-logo" src="./assets/chains/optimism.svg" alt="" width="18" height="18" decoding="async">
+                    <img class="chain-logo" src="./assets/chains/arbitrum.svg" alt="" width="18" height="18" decoding="async">
+                    <img class="chain-logo" src="./assets/chains/polygon.svg" alt="" width="18" height="18" decoding="async">
+                    <img class="chain-logo" src="./assets/chains/bsc.svg" alt="" width="18" height="18" decoding="async">
+                  </span>
+                  <span class="chip chip-safe">Multi-EVM · Base, OP, Arb, Polygon &amp; BSC</span>
+                </span>
                 <span class="badge badge-mainnet">5 Mainnets · Shared pins</span>
               </div>
 
@@ -387,23 +402,23 @@
 
               <div class="contract-tokens" aria-label="Multi-EVM deployment blocks">
                 <div class="contract-row">
-                  <span class="dim"><strong>Base</strong> (<code>8453</code>) · ETH, USDC (no USDT)</span>
+                  <span class="dim chain-inline"><img class="chain-logo" src="./assets/chains/base.svg" alt="" width="18" height="18" decoding="async"><span><strong>Base</strong> (<code>8453</code>) · ETH, USDC (no USDT)</span></span>
                   <code class="contract-val">blocks 67,020,922 / 67,020,949</code>
                 </div>
                 <div class="contract-row">
-                  <span class="dim"><strong>Optimism</strong> (<code>10</code>) · ETH, USDT, USDC</span>
+                  <span class="dim chain-inline"><img class="chain-logo" src="./assets/chains/optimism.svg" alt="" width="18" height="18" decoding="async"><span><strong>Optimism</strong> (<code>10</code>) · ETH, USDT, USDC</span></span>
                   <code class="contract-val">blocks 160,497,899 / 160,497,902</code>
                 </div>
                 <div class="contract-row">
-                  <span class="dim"><strong>Arbitrum One</strong> (<code>42161</code>) · ETH, USDT, USDC</span>
+                  <span class="dim chain-inline"><img class="chain-logo" src="./assets/chains/arbitrum.svg" alt="" width="18" height="18" decoding="async"><span><strong>Arbitrum One</strong> (<code>42161</code>) · ETH, USDT, USDC</span></span>
                   <code class="contract-val">blocks 530,908,474 / 530,908,488</code>
                 </div>
                 <div class="contract-row">
-                  <span class="dim"><strong>Polygon PoS</strong> (<code>137</code>) · POL, USDT, USDC</span>
+                  <span class="dim chain-inline"><img class="chain-logo" src="./assets/chains/polygon.svg" alt="" width="18" height="18" decoding="async"><span><strong>Polygon PoS</strong> (<code>137</code>) · POL, USDT, USDC</span></span>
                   <code class="contract-val">blocks 98,592,739 / 98,592,766</code>
                 </div>
                 <div class="contract-row">
-                  <span class="dim"><strong>BNB Smart Chain</strong> (<code>56</code>) · BNB, Binance-Peg USDT/USDC (18 dec)</span>
+                  <span class="dim chain-inline"><img class="chain-logo" src="./assets/chains/bsc.svg" alt="" width="18" height="18" decoding="async"><span><strong>BNB Smart Chain</strong> (<code>56</code>) · BNB, Binance-Peg USDT/USDC (18 dec)</span></span>
                   <code class="contract-val">blocks 137,839,690 / 137,839,699</code>
                 </div>
               </div>
@@ -415,7 +430,10 @@
 
             <article class="contract-box" aria-label="Pinned Solana mainnet swap program">
               <div class="contract-row">
-                <span class="chip chip-safe">Solana swap program · SOL &amp; USDC</span>
+                <span class="chain-inline">
+                  <img class="chain-logo" src="./assets/chains/solana.svg" alt="" width="18" height="18" decoding="async">
+                  <span class="chip chip-safe">Solana swap program · SOL &amp; USDC</span>
+                </span>
                 <span class="badge badge-mainnet">Mainnet-Beta · Immutable</span>
               </div>
 

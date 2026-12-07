@@ -86,6 +86,35 @@ function chip(text, tone) {
   return el("span", { className: `chip chip-${tone}`, text });
 }
 
+const CHAIN_LOGO_FILES = Object.freeze({
+  mainnet: "ethereum.svg",
+  eth: "ethereum.svg",
+  ethereum: "ethereum.svg",
+  base: "base.svg",
+  optimism: "optimism.svg",
+  arbitrum: "arbitrum.svg",
+  polygon: "polygon.svg",
+  bsc: "bsc.svg",
+  sol: "solana.svg",
+  solana: "solana.svg",
+});
+
+function chainLogoSrc(networkKey) {
+  if (typeof networkKey !== "string") return null;
+  const key = networkKey.trim().toLowerCase();
+  const file = Object.hasOwn(CHAIN_LOGO_FILES, key) ? CHAIN_LOGO_FILES[key] : null;
+  return file ? `./assets/chains/${file}` : null;
+}
+
+function chainLogo(networkKey, size = 16) {
+  const src = chainLogoSrc(networkKey);
+  if (!src) return null;
+  return el("img", {
+    className: "chain-logo",
+    attrs: { src, alt: "", width: size, height: size, decoding: "async" },
+  });
+}
+
 function errorText(err) {
   if (err instanceof ExplorerError && err.code === "all-failed" && Array.isArray(err.attempts)) {
     const detail = err.attempts.map((a) => a.message).join(" ");
@@ -188,10 +217,12 @@ function start() {
       const card = el("article", { className: "contract-box", attrs: { "aria-label": `${contract.name} on ${net.label}` } }, [
         el("div", { className: "contract-row" }, [
           chip(`${contract.name} · ${contract.role}`, "safe"),
-          el("span", {
-            className: "badge badge-mainnet",
-            text: net.sourcifyExactMatch ? `${net.label} · Sourcify exact match` : net.label,
-          }),
+          el("span", { className: "badge badge-mainnet" }, [
+            chainLogo(net.key, 16),
+            el("span", {
+              text: net.sourcifyExactMatch ? `${net.label} · Sourcify exact match` : net.label,
+            }),
+          ]),
         ]),
         el("div", { className: "contract-row" }, [
           el("span", { className: "dim", text: "Address" }),
@@ -303,7 +334,10 @@ function start() {
     return el("article", { className: "contract-box lock-card", attrs: { "aria-label": `Lock found on ${contract.name}` } }, [
       el("div", { className: "contract-row" }, [
         chip(status, statusTone(status)),
-        el("span", { className: "badge badge-mainnet", text: `${contract.name} · ${net.label}` }),
+        el("span", { className: "badge badge-mainnet" }, [
+          chainLogo(net.key, 16),
+          el("span", { text: `${contract.name} · ${net.label}` }),
+        ]),
       ]),
       el("dl", { className: "kv" }, [
         row("Sender", mono(lock.sender)),
@@ -512,6 +546,8 @@ function start() {
   // Wiring
   // -------------------------------------------------------------------------
 
+  let selectedNetLogo = null;
+
   function onNetworkChange(next) {
     state.network = next;
     state.jobs.lookup++;
@@ -519,7 +555,16 @@ function start() {
     state.jobs.scan++;
     stopTicker();
     describeRpcHint();
-    verifyHint.textContent = `Network: ${network().label}`;
+    const net = network();
+    if (selectedNetLogo) {
+      const logoSrc = chainLogoSrc(net.key);
+      if (logoSrc) selectedNetLogo.setAttribute("src", logoSrc);
+    }
+    clear(verifyHint);
+    verifyHint.className = "form-hint chain-inline";
+    const hintIcon = chainLogo(net.key, 16);
+    if (hintIcon) verifyHint.appendChild(hintIcon);
+    verifyHint.appendChild(el("span", { text: `Network: ${net.label}` }));
     verifyBanner.hidden = true;
     verifyCaveat.hidden = true;
     clear(lookupResult);
@@ -551,8 +596,10 @@ function start() {
         },
         options,
       );
+      selectedNetLogo = chainLogo("mainnet", 16);
+      const selectWrap = el("div", { className: "chain-inline" }, [selectedNetLogo, networkSelect]);
       netFixed.hidden = true;
-      netFixed.parentNode.appendChild(networkSelect);
+      netFixed.parentNode.appendChild(selectWrap);
     }
   }
 

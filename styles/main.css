@@ -958,6 +958,52 @@ section[tabindex="-1"]:focus {
   margin: 0;
 }
 
+.chain-logo {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.chain-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chain-logo-stack {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.hero-chains {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hero-chain-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 7px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-pill);
+  background: rgba(16, 29, 26, 0.86);
+  box-shadow: inset 0 1px 0 var(--panel-sheen);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text);
+  white-space: nowrap;
+}
+
 .trust-callout {
   padding: var(--s-4) var(--s-5);
   background: rgba(16, 29, 26, 0.88);
@@ -2641,6 +2687,12 @@ section[tabindex="-1"]:focus {
   color: var(--text);
 }
 
+.seg-btn-chain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .seg-btn[aria-pressed="true"],
 .seg-btn.is-active {
   background: var(--raise);
@@ -3344,6 +3396,12 @@ section[tabindex="-1"]:focus {
 
 .data-table tr:last-child td {
   border-bottom: 0;
+}
+
+.data-table .badge-mainnet {
+  height: auto;
+  min-height: 26px;
+  padding: 3px var(--s-2);
 }
 
 .cap-stack {

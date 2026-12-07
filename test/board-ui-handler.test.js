@@ -1504,3 +1504,96 @@ test("v0.5.0 multi-EVM board & Inspector: Base/Optimism/Arbitrum/Polygon/BSC car
     globalThis.window = prevWin;
   }
 });
+
+test("self-hosted 7-mainnet chain SVG logos are CSP-safe and wired across index.html, limits.html, board-ui.js, and explorer-ui.js", () => {
+  const chains = ["ethereum", "base", "optimism", "arbitrum", "polygon", "bsc", "solana"];
+  for (const slug of chains) {
+    const svgPath = path.join(ROOT_DIR, "assets", "chains", `${slug}.svg`);
+    assert.equal(existsSync(svgPath), true, `missing assets/chains/${slug}.svg`);
+    const svg = readFileSync(svgPath, "utf8");
+    assert.match(svg, /^<svg\b[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+    assert.doesNotMatch(svg, /<script|\son[a-z]+\s*=|\sstyle\s*=/i, `${slug}.svg must be CSP-safe`);
+    const nonXmlnsUrls = [...svg.matchAll(/https?:\/\/[^\s"'<>]+/gi)]
+      .map((m) => m[0])
+      .filter((u) => u !== "http://www.w3.org/2000/svg");
+    assert.deepEqual(nonXmlnsUrls, [], `${slug}.svg must contain zero external URLs`);
+  }
+
+  // index.html hero 7-chain strip
+  const indexHtml = readPage("index.html");
+  const heroStrip = indexHtml.match(/<ul class="hero-chains"[\s\S]*?<\/ul>/)?.[0];
+  assert.ok(heroStrip, "index.html must include .hero-chains strip");
+  const heroSrcs = [...heroStrip.matchAll(/<img class="chain-logo" src="(\.\/assets\/chains\/[a-z]+\.svg)" alt="" width="18" height="18" decoding="async">/g)].map((m) => m[1]);
+  assert.deepEqual(
+    heroSrcs,
+    chains.map((c) => `./assets/chains/${c}.svg`),
+  );
+
+  // limits.html caps table + #contracts cards
+  const limitsHtml = readPage("limits.html");
+  const contractsStart = limitsHtml.indexOf('id="contracts"');
+  const capsPart = limitsHtml.slice(0, contractsStart);
+  const contractsPart = limitsHtml.slice(contractsStart);
+  for (const slug of chains) {
+    const expected = `./assets/chains/${slug}.svg`;
+    assert.ok(capsPart.includes(`src="${expected}"`), `limits.html caps table missing ${expected}`);
+    assert.ok(contractsPart.includes(`src="${expected}"`), `limits.html #contracts missing ${expected}`);
+  }
+
+  // board-ui.js renders 16px chain SVG icons in chain filter pills, offer cards, and Inspector across all 7 mainnets
+  const nowMs = Date.parse("2026-11-26T20:30:00Z");
+  const bobNoid = encodeBech32m(new Uint8Array(32).fill(0x91), "o");
+  const bobEth = toChecksumAddress("0x9100000000000000000000000000000000000091");
+  const offers = [
+    encodeInvite({ network: "mainnet", noidAmount: "50", ethAmount: "0.01", bobNoid, bobEth }).canonicalCode,
+    encodeInvite({ network: "base", asset: "USDC", noidAmount: "50", tokenAmount: "30", bobNoid, bobEth }).canonicalCode,
+    encodeInvite({ network: "optimism", asset: "USDT", noidAmount: "50", tokenAmount: "30", bobNoid, bobEth }).canonicalCode,
+    encodeInvite({ network: "arbitrum", asset: "ETH", noidAmount: "50", ethAmount: "0.01", bobNoid, bobEth }).canonicalCode,
+    encodeInvite({ network: "polygon", asset: "POL", noidAmount: "50", ethAmount: "60", bobNoid, bobEth }).canonicalCode,
+    encodeInvite({ network: "bsc", asset: "BNB", noidAmount: "50", ethAmount: "0.05", bobNoid, bobEth }).canonicalCode,
+    solMainSolCode(),
+  ];
+
+  withMockDocument(({ boardRoot, toolRoot }) => {
+    mountBoardWidgets({
+      offersSnapshot: { ok: true, isSample: true, offersVisible: false, offers: [], relays: [] },
+      extraOffers: offers.map((code) => ({ code })),
+      nowMs,
+    });
+
+    const chainGroup = findOne(boardRoot, (n) => n.getAttribute("aria-labelledby") === "board-chain-filter-label");
+    const filterImgs = findNodes(chainGroup, (n) => n.tagName === "IMG" && n.className === "chain-logo");
+    assert.deepEqual(
+      filterImgs.map((img) => img.getAttribute("src")),
+      chains.map((c) => `./assets/chains/${c}.svg`),
+    );
+
+    const cardImgs = findNodes(
+      findOne(boardRoot, (n) => n.className === "offer-list"),
+      (n) => n.tagName === "IMG" && n.className === "chain-logo",
+    );
+    assert.deepEqual(
+      new Set(cardImgs.map((img) => img.getAttribute("src"))),
+      new Set(chains.map((c) => `./assets/chains/${c}.svg`)),
+    );
+    for (const img of [...filterImgs, ...cardImgs]) {
+      assert.equal(img.getAttribute("alt"), "");
+      assert.equal(img.getAttribute("width"), "16");
+      assert.equal(img.getAttribute("height"), "16");
+    }
+
+    const inspectInput = findOne(toolRoot, (n) => n.id === "inspect-code-input");
+    const inspectRegion = findOne(toolRoot, (n) => n.id === "inspect-result-region");
+    inspectInput.value = offers[1]; // Base
+    inspectInput.dispatch("input");
+    const inspectImg = findOne(inspectRegion, (n) => n.tagName === "IMG" && n.className === "chain-logo");
+    assert.ok(inspectImg);
+    assert.equal(inspectImg.getAttribute("src"), "./assets/chains/base.svg");
+  });
+
+  // explorer-ui.js maps every EVM mainnet to ./assets/chains/*.svg
+  const explorerUi = readFileSync(path.join(ROOT_DIR, "js", "explorer-ui.js"), "utf8");
+  for (const slug of ["ethereum", "base", "optimism", "arbitrum", "polygon", "bsc"]) {
+    assert.ok(explorerUi.includes(`"${slug}.svg"`), `explorer-ui.js missing ${slug}.svg`);
+  }
+});
