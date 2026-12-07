@@ -12,7 +12,12 @@
  * `no1d-invite:` links, the Inspector output, or any copy text.
  */
 
-import { ASSET_SPECS, NETWORK_SPECS, sanitizeDisplayText } from "./invite-codec.js";
+import {
+  ASSET_SPECS,
+  NETWORK_SPECS,
+  isEvmMainnetNetwork,
+  sanitizeDisplayText,
+} from "./invite-codec.js";
 
 export const MARKET_SNAPSHOT_URL = "./data/market.json";
 export const MAX_MARKET_BYTES = 1_048_576; // 1 MB
@@ -31,7 +36,11 @@ const MIN_VALID_EPOCH_S = Math.floor(Date.UTC(2020, 0, 1) / 1000);
 
 const MAINNET_MAX_NOID = Number(NETWORK_SPECS.mainnet.maxNoid); // 20000
 const MAINNET_MAX_ETH = Number(NETWORK_SPECS.mainnet.maxEth); // 1
+const MAINNET_MAX_POL = Number(NETWORK_SPECS.polygon.maxEth); // 5000
+const MAINNET_MAX_BNB = Number(NETWORK_SPECS.bsc.maxEth); // 5
 const MAINNET_MAX_ERC20 = Number(ASSET_SPECS.mainnet.USDT.maxAmount); // 2500
+const SOL_MAX_NOID = 500;
+const SOL_MAX_SOL = 25;
 
 const SAFE_SAME_ORIGIN_RE = /^(?:\.\/|\/(?!\/))[A-Za-z0-9._/-]+$/;
 const UTC_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
@@ -136,6 +145,9 @@ function failSnapshot(error) {
     isStale: false,
     isExpired: false,
     ethUsd: null,
+    solUsd: null,
+    polUsd: null,
+    bnbUsd: null,
     noidUsd: null,
     noidUsdVenue: null,
     noidVolume24hUsd: null,
@@ -147,7 +159,16 @@ function failSnapshot(error) {
     noidPriceMuted: false,
     impliedNoidPerEth: null,
     impliedEthPerNoid: null,
+    impliedNoidPerSol: null,
+    impliedSolPerNoid: null,
+    impliedNoidPerPol: null,
+    impliedPolPerNoid: null,
+    impliedNoidPerBnb: null,
+    impliedBnbPerNoid: null,
     hasEthPrice: false,
+    hasSolPrice: false,
+    hasPolPrice: false,
+    hasBnbPrice: false,
     hasNoidPrice: false,
     hasPrices: false,
     parano1d: null,
@@ -434,6 +455,27 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
       return failSnapshot("Snapshot sources.noid_usd must be a non-empty string or null.");
     }
   }
+  const parseOptionalSource = (key) => {
+    const val = obj.sources[key];
+    if (val === undefined || val === null) return { ok: true, value: null };
+    if (typeof val !== "string") {
+      return { ok: false, error: `Snapshot sources.${key} must be a non-empty string or null.` };
+    }
+    const clean = sanitizeDisplayText(val, 120);
+    if (!clean) {
+      return { ok: false, error: `Snapshot sources.${key} must be a non-empty string or null.` };
+    }
+    return { ok: true, value: clean };
+  };
+  const solSourceRes = parseOptionalSource("sol_usd");
+  if (!solSourceRes.ok) return failSnapshot(solSourceRes.error);
+  const polSourceRes = parseOptionalSource("pol_usd");
+  if (!polSourceRes.ok) return failSnapshot(polSourceRes.error);
+  const bnbSourceRes = parseOptionalSource("bnb_usd");
+  if (!bnbSourceRes.ok) return failSnapshot(bnbSourceRes.error);
+  const solSource = solSourceRes.value;
+  const polSource = polSourceRes.value;
+  const bnbSource = bnbSourceRes.value;
 
   // eth_usd: finite > 0 or null (null when ETH sources disagree by > 2% or fail)
   if (obj.eth_usd !== null && !isFinitePositive(obj.eth_usd, MAX_USD_PRICE)) {
@@ -443,6 +485,20 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
   if (rawEthUsd !== null && ethSource === null) {
     return failSnapshot("Snapshot sources.eth_usd is required when eth_usd is present.");
   }
+
+  // Optional sol_usd, pol_usd, bnb_usd (backwards compatible when absent or null)
+  if (obj.sol_usd !== undefined && obj.sol_usd !== null && !isFinitePositive(obj.sol_usd, MAX_USD_PRICE)) {
+    return failSnapshot("Snapshot sol_usd must be a finite number greater than 0 or null.");
+  }
+  const rawSolUsd = obj.sol_usd === undefined ? null : obj.sol_usd;
+  if (obj.pol_usd !== undefined && obj.pol_usd !== null && !isFinitePositive(obj.pol_usd, MAX_USD_PRICE)) {
+    return failSnapshot("Snapshot pol_usd must be a finite number greater than 0 or null.");
+  }
+  const rawPolUsd = obj.pol_usd === undefined ? null : obj.pol_usd;
+  if (obj.bnb_usd !== undefined && obj.bnb_usd !== null && !isFinitePositive(obj.bnb_usd, MAX_USD_PRICE)) {
+    return failSnapshot("Snapshot bnb_usd must be a finite number greater than 0 or null.");
+  }
+  const rawBnbUsd = obj.bnb_usd === undefined ? null : obj.bnb_usd;
 
   // noid_usd: finite > 0 or null (never invent a NOID price if null)
   if (obj.noid_usd !== null && !isFinitePositive(obj.noid_usd, MAX_USD_PRICE)) {
@@ -585,19 +641,36 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
   const freshness = isExpired ? "expired" : isStale ? "stale" : "fresh";
   const hasEthPrice = pricesVisible && rawEthUsd !== null;
   const ethUsd = hasEthPrice ? rawEthUsd : null;
+  const hasSolPrice = pricesVisible && rawSolUsd !== null;
+  const solUsd = hasSolPrice ? rawSolUsd : null;
+  const hasPolPrice = pricesVisible && rawPolUsd !== null;
+  const polUsd = hasPolPrice ? rawPolUsd : null;
+  const hasBnbPrice = pricesVisible && rawBnbUsd !== null;
+  const bnbUsd = hasBnbPrice ? rawBnbUsd : null;
   const hasNoidPrice = pricesVisible && rawNoidUsd !== null && !noidPriceExpired;
   const noidUsd = hasNoidPrice ? rawNoidUsd : null;
-  const rawImpliedNoidPerEth = hasEthPrice && hasNoidPrice ? ethUsd / noidUsd : null;
-  const rawImpliedEthPerNoid = hasEthPrice && hasNoidPrice ? noidUsd / ethUsd : null;
-  const hasPrices =
-    hasEthPrice &&
-    hasNoidPrice &&
-    Number.isFinite(rawImpliedNoidPerEth) &&
-    rawImpliedNoidPerEth > 0 &&
-    Number.isFinite(rawImpliedEthPerNoid) &&
-    rawImpliedEthPerNoid > 0;
-  const impliedNoidPerEth = hasPrices ? rawImpliedNoidPerEth : null;
-  const impliedEthPerNoid = hasPrices ? rawImpliedEthPerNoid : null;
+  const computeImplied = (hasQuote, quoteUsd) => {
+    if (!hasQuote || !hasNoidPrice) return { noidPerQuote: null, quotePerNoid: null, valid: false };
+    const npq = quoteUsd / noidUsd;
+    const qpn = noidUsd / quoteUsd;
+    if (!Number.isFinite(npq) || npq <= 0 || !Number.isFinite(qpn) || qpn <= 0) {
+      return { noidPerQuote: null, quotePerNoid: null, valid: false };
+    }
+    return { noidPerQuote: npq, quotePerNoid: qpn, valid: true };
+  };
+  const ethImplied = computeImplied(hasEthPrice, ethUsd);
+  const solImplied = computeImplied(hasSolPrice, solUsd);
+  const polImplied = computeImplied(hasPolPrice, polUsd);
+  const bnbImplied = computeImplied(hasBnbPrice, bnbUsd);
+  const hasPrices = ethImplied.valid;
+  const impliedNoidPerEth = ethImplied.noidPerQuote;
+  const impliedEthPerNoid = ethImplied.quotePerNoid;
+  const impliedNoidPerSol = solImplied.noidPerQuote;
+  const impliedSolPerNoid = solImplied.quotePerNoid;
+  const impliedNoidPerPol = polImplied.noidPerQuote;
+  const impliedPolPerNoid = polImplied.quotePerNoid;
+  const impliedNoidPerBnb = bnbImplied.noidPerQuote;
+  const impliedBnbPerNoid = bnbImplied.quotePerNoid;
 
   let status = freshness;
   let statusLabel = "Reference only";
@@ -632,8 +705,14 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
     sources: Object.freeze({
       ethUsd: ethSource,
       noidUsd: noidSource,
+      solUsd: solSource,
+      polUsd: polSource,
+      bnbUsd: bnbSource,
     }),
     ethUsd,
+    solUsd,
+    polUsd,
+    bnbUsd,
     noidUsd,
     noidUsdVenue,
     noidVolume24hUsd,
@@ -644,10 +723,19 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
     noidLowVolume,
     noidPriceMuted,
     hasEthPrice,
+    hasSolPrice,
+    hasPolPrice,
+    hasBnbPrice,
     hasNoidPrice,
     hasPrices,
     impliedNoidPerEth,
     impliedEthPerNoid,
+    impliedNoidPerSol,
+    impliedSolPerNoid,
+    impliedNoidPerPol,
+    impliedPolPerNoid,
+    impliedNoidPerBnb,
+    impliedBnbPerNoid,
     parano1d: Object.freeze({
       topProducerSharePct,
       shareUnavailable,
@@ -773,7 +861,7 @@ export async function loadSameOriginSnapshot(
  */
 export function canShowOfferReferenceDiff(snap, network, asset = "ETH") {
   if (
-    network !== "mainnet" ||
+    !isEvmMainnetNetwork(network) ||
     !snap ||
     !snap.ok ||
     !snap.pricesVisible ||
@@ -790,6 +878,33 @@ export function canShowOfferReferenceDiff(snap, network, asset = "ETH") {
         typeof snap.impliedNoidPerEth === "number" &&
         Number.isFinite(snap.impliedNoidPerEth) &&
         snap.impliedNoidPerEth > 0,
+    );
+  }
+  if (sym === "POL") {
+    return Boolean(
+      snap.hasPolPrice &&
+        snap.hasNoidPrice &&
+        typeof snap.impliedNoidPerPol === "number" &&
+        Number.isFinite(snap.impliedNoidPerPol) &&
+        snap.impliedNoidPerPol > 0,
+    );
+  }
+  if (sym === "BNB") {
+    return Boolean(
+      snap.hasBnbPrice &&
+        snap.hasNoidPrice &&
+        typeof snap.impliedNoidPerBnb === "number" &&
+        Number.isFinite(snap.impliedNoidPerBnb) &&
+        snap.impliedNoidPerBnb > 0,
+    );
+  }
+  if (sym === "SOL") {
+    return Boolean(
+      snap.hasSolPrice &&
+        snap.hasNoidPrice &&
+        typeof snap.impliedNoidPerSol === "number" &&
+        Number.isFinite(snap.impliedNoidPerSol) &&
+        snap.impliedNoidPerSol > 0,
     );
   }
   if (sym === "USDT" || sym === "USDC") {
@@ -878,17 +993,32 @@ function parsePositiveNumber(val, minVal, maxVal) {
   return null;
 }
 
+const VOLATILE_ASSET_CAPS = Object.freeze({
+  ETH: Object.freeze({ maxNoid: MAINNET_MAX_NOID, maxQuote: MAINNET_MAX_ETH, maxNoidLabel: "20,000", maxQuoteLabel: "1" }),
+  POL: Object.freeze({ maxNoid: MAINNET_MAX_NOID, maxQuote: MAINNET_MAX_POL, maxNoidLabel: "20,000", maxQuoteLabel: "5,000" }),
+  BNB: Object.freeze({ maxNoid: MAINNET_MAX_NOID, maxQuote: MAINNET_MAX_BNB, maxNoidLabel: "20,000", maxQuoteLabel: "5" }),
+  SOL: Object.freeze({ maxNoid: SOL_MAX_NOID, maxQuote: SOL_MAX_SOL, maxNoidLabel: "500", maxQuoteLabel: "25" }),
+});
+
 /**
  * Pure local swap estimator from user-entered amount and reference USD quotes.
- * Supports `asset = "ETH"` (default, 100% backwards-compatible), `"USDT"`, and `"USDC"`.
+ * Supports `asset = "ETH"` (default, 100% backwards-compatible), `"POL"`, `"BNB"`,
+ * `"SOL"`, `"USDT"`, and `"USDC"`.
  * For `USDT` / `USDC`, only `noidUsd` is required (`$1 peg assumed`) and caps are checked
  * against 20,000 NOID / 2,500 USDT·USDC (mainnet).
- * @param {{amount:number|string, side:string, ethUsd?:number|string, noidUsd:number|string, asset?:string}} params
+ * @param {{amount:number|string, side:string, ethUsd?:number|string, quoteUsd?:number|string, noidUsd:number|string, asset?:string}} params
  */
-export function computeSwapEstimate({ amount, side, ethUsd, noidUsd, asset = "ETH" } = {}) {
+export function computeSwapEstimate({ amount, side, ethUsd, quoteUsd, noidUsd, asset = "ETH" } = {}) {
   const normAsset = typeof asset === "string" ? asset.trim().toUpperCase() : "ETH";
-  if (normAsset !== "ETH" && normAsset !== "USDT" && normAsset !== "USDC") {
-    return { ok: false, error: "Asset must be ETH, USDT, or USDC." };
+  if (
+    normAsset !== "ETH" &&
+    normAsset !== "POL" &&
+    normAsset !== "BNB" &&
+    normAsset !== "SOL" &&
+    normAsset !== "USDT" &&
+    normAsset !== "USDC"
+  ) {
+    return { ok: false, error: "Asset must be ETH, POL, BNB, SOL, USDT, or USDC." };
   }
   const normSide = typeof side === "string" ? side.trim().toLowerCase() : "";
 
@@ -943,59 +1073,68 @@ export function computeSwapEstimate({ amount, side, ethUsd, noidUsd, asset = "ET
     };
   }
 
-  if (normSide !== "noid" && normSide !== "eth") {
-    return { ok: false, error: "Side must be \"noid\" or \"eth\"." };
+  const assetLower = normAsset.toLowerCase();
+  if (normSide !== "noid" && normSide !== "quote" && normSide !== assetLower) {
+    return { ok: false, error: `Side must be "noid" or "${assetLower}".` };
   }
-  const parsedEthUsd = parsePositiveNumber(ethUsd, MIN_POSITIVE_NUM, MAX_USD_PRICE);
+  const rawQuoteUsd = quoteUsd !== undefined ? quoteUsd : ethUsd;
+  const parsedQuoteUsd = parsePositiveNumber(rawQuoteUsd, MIN_POSITIVE_NUM, MAX_USD_PRICE);
   const parsedNoidUsd = parsePositiveNumber(noidUsd, MIN_POSITIVE_NUM, MAX_USD_PRICE);
-  if (parsedEthUsd === null || parsedNoidUsd === null) {
-    return { ok: false, error: "Enter positive reference USD prices for both ETH and NOID." };
+  if (parsedQuoteUsd === null || parsedNoidUsd === null) {
+    return { ok: false, error: `Enter positive reference USD prices for both ${normAsset} and NOID.` };
   }
   const parsedAmount = parsePositiveNumber(amount, MIN_POSITIVE_NUM, MAX_CALC_AMOUNT);
   if (parsedAmount === null) {
     return { ok: false, error: "Enter a positive swap amount." };
   }
 
-  const impliedNoidPerEth = parsedEthUsd / parsedNoidUsd;
-  const impliedEthPerNoid = parsedNoidUsd / parsedEthUsd;
+  const impliedNoidPerQuote = parsedQuoteUsd / parsedNoidUsd;
+  const impliedQuotePerNoid = parsedNoidUsd / parsedQuoteUsd;
 
-  const noidAmount = normSide === "noid" ? parsedAmount : (parsedAmount * parsedEthUsd) / parsedNoidUsd;
-  const ethAmount = normSide === "eth" ? parsedAmount : (parsedAmount * parsedNoidUsd) / parsedEthUsd;
-  const usdValue = normSide === "noid" ? parsedAmount * parsedNoidUsd : parsedAmount * parsedEthUsd;
+  const isNoidSide = normSide === "noid";
+  const noidAmount = isNoidSide ? parsedAmount : (parsedAmount * parsedQuoteUsd) / parsedNoidUsd;
+  const quoteAmount = isNoidSide ? (parsedAmount * parsedNoidUsd) / parsedQuoteUsd : parsedAmount;
+  const usdValue = isNoidSide ? parsedAmount * parsedNoidUsd : parsedAmount * parsedQuoteUsd;
 
-  if (!Number.isFinite(noidAmount) || !Number.isFinite(ethAmount) || !Number.isFinite(usdValue)) {
+  if (!Number.isFinite(noidAmount) || !Number.isFinite(quoteAmount) || !Number.isFinite(usdValue)) {
     return { ok: false, error: "Calculated values are out of range." };
   }
 
-  const withinMainnetNoidCap = noidAmount <= MAINNET_MAX_NOID;
-  const withinMainnetEthCap = ethAmount <= MAINNET_MAX_ETH;
-  const withinMainnetCaps = withinMainnetNoidCap && withinMainnetEthCap;
+  const caps = VOLATILE_ASSET_CAPS[normAsset];
+  const withinMainnetNoidCap = noidAmount <= caps.maxNoid;
+  const withinMainnetQuoteCap = quoteAmount <= caps.maxQuote;
+  const withinMainnetCaps = withinMainnetNoidCap && withinMainnetQuoteCap;
 
   let capStatus = "exceeds_mainnet";
-  let capLabel = "Exceeds mainnet per-swap cap (20,000 NOID / 1 ETH)";
+  let capLabel = `Exceeds mainnet per-swap cap (${caps.maxNoidLabel} NOID / ${caps.maxQuoteLabel} ${normAsset})`;
   if (withinMainnetCaps) {
     capStatus = "within_mainnet";
-    capLabel = "Within the mainnet per-swap cap (20,000 NOID / 1 ETH)";
+    capLabel = `Within the mainnet per-swap cap (${caps.maxNoidLabel} NOID / ${caps.maxQuoteLabel} ${normAsset})`;
   }
 
-  return {
+  const result = {
     ok: true,
-    asset: "ETH",
-    side: normSide,
+    asset: normAsset,
+    side: isNoidSide ? "noid" : assetLower,
     noidAmount,
-    ethAmount,
-    quoteAmount: ethAmount,
+    quoteAmount,
     usdValue,
     pegAssumed: false,
-    impliedNoidPerEth,
-    impliedEthPerNoid,
+    impliedNoidPerQuote,
+    impliedQuotePerNoid,
     withinMainnetNoidCap,
-    withinMainnetEthCap,
-    withinMainnetQuoteCap: withinMainnetEthCap,
+    withinMainnetQuoteCap,
     withinMainnetCaps,
     capStatus,
     capLabel,
   };
+  if (normAsset === "ETH") {
+    result.ethAmount = quoteAmount;
+    result.impliedNoidPerEth = impliedNoidPerQuote;
+    result.impliedEthPerNoid = impliedQuotePerNoid;
+    result.withinMainnetEthCap = withinMainnetQuoteCap;
+  }
+  return result;
 }
 
 /**

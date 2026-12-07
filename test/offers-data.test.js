@@ -1109,3 +1109,45 @@ test("resolveOfferForDisplay accepts Ethereum and pinned Solana mainnet codes an
     assert.equal(resolveOfferForDisplay({ code }), null);
   }
 });
+
+test("v0.5.0 offers-data accepts all 5 new EVM mainnets (including 18-dec BSC USDT/USDC) and drops Base USDT & unpinned/testnet codes", () => {
+  const bobNoid = encodeBech32m(new Uint8Array(32).fill(0x62), "o");
+  const bobEth = toChecksumAddress("0x6200000000000000000000000000000000000062");
+  const baseUsdc = encodeInvite({ network: "base", asset: "USDC", noidAmount: "100", tokenAmount: "25", bobNoid, bobEth }).canonicalCode;
+  const polyPol = encodeInvite({ network: "polygon", asset: "POL", noidAmount: "200", quoteAmount: "1000", bobNoid, bobEth }).canonicalCode;
+  const bscUsdt = encodeInvite({ network: "bsc", asset: "USDT", noidAmount: "300", tokenAmount: "150", bobNoid, bobEth }).canonicalCode;
+  const arbEth = encodeInvite({ network: "arbitrum", asset: "ETH", noidAmount: "400", quoteAmount: "0.2", bobNoid, bobEth }).canonicalCode;
+  const optUsdt = encodeInvite({ network: "optimism", asset: "USDT", noidAmount: "100", tokenAmount: "50", bobNoid, bobEth }).canonicalCode;
+  const unpinnedBsc = encodeInvite({
+    network: "bsc",
+    asset: "BNB",
+    contract: "0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70",
+    noidAmount: "100",
+    quoteAmount: "1",
+    bobNoid,
+    bobEth,
+  }).canonicalCode;
+
+  const snap = parseOffersSnapshot(
+    makeRawSnapshot({
+      offers: [
+        chainRawOffer(1, baseUsdc),
+        chainRawOffer(2, polyPol),
+        chainRawOffer(3, bscUsdt),
+        chainRawOffer(4, arbEth),
+        chainRawOffer(5, optUsdt),
+        chainRawOffer(6, unpinnedBsc),
+        chainRawOffer(7, makeValidInviteCode({ network: "sepolia", noidAmount: "10", ethAmount: "0.005", seed: 14 })),
+      ],
+    }),
+    BASE_NOW_MS,
+  );
+  assert.equal(snap.ok, true);
+  assert.equal(snap.offers.length, 5);
+  assert.equal(snap.droppedCount, 2);
+  const bscOffer = snap.offers.find((o) => o.decoded.fields.network === "bsc");
+  assert.ok(bscOffer);
+  assert.equal(bscOffer.decoded.fields.quote_decimals, 18);
+  assert.equal(bscOffer.decoded.fields.quote_amount, "150");
+  assert.equal(bscOffer.decoded.fields.issuer, "Binance-Peg");
+});

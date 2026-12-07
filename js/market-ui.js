@@ -334,9 +334,9 @@ export async function mountMarketStrip(options = {}) {
     snapshot: null,
     loading: false,
     calcAsset: "ETH",
-    userEditedEthUsd: false,
+    userEditedQuoteUsd: { ETH: false, POL: false, BNB: false, SOL: false },
     userEditedNoidUsd: false,
-    savedEthUsdInput: "",
+    savedQuoteUsdInputs: { ETH: "", POL: "", BNB: "", SOL: "" },
   };
 
   clearNode(root);
@@ -416,16 +416,26 @@ export async function mountMarketStrip(options = {}) {
     placeholder: "Reference NOID USD",
   });
 
+  const quoteUsdLabel = el("label", {
+    className: "form-label",
+    for: "calc-eth-usd",
+    text: "Local ETH reference (USD)",
+  });
+
   const calcPairButtons = new Map();
   const calcPairSeg = el("div", {
     className: "seg",
     role: "group",
     "aria-label": "Calculator pair",
   });
+  const isStableAsset = (sym) => sym === "USDT" || sym === "USDC";
   for (const pairOpt of [
     { id: "ETH", label: "NOID / ETH" },
     { id: "USDT", label: "NOID / USDT" },
     { id: "USDC", label: "NOID / USDC" },
+    { id: "POL", label: "NOID / POL" },
+    { id: "BNB", label: "NOID / BNB" },
+    { id: "SOL", label: "NOID / SOL" },
   ]) {
     const pBtn = el("button", {
       type: "button",
@@ -434,30 +444,32 @@ export async function mountMarketStrip(options = {}) {
       text: pairOpt.label,
     });
     pBtn.addEventListener("click", () => {
-      const prevIsStable =
-        state.calcAsset === "USDT" || state.calcAsset === "USDC";
+      const prevAsset = state.calcAsset;
+      const prevIsStable = isStableAsset(prevAsset);
+      if (!prevIsStable) {
+        state.savedQuoteUsdInputs[prevAsset] = ethUsdInput.value;
+      }
       state.calcAsset = pairOpt.id;
       for (const [k, b] of calcPairButtons.entries()) {
         b.setAttribute("aria-pressed", k === state.calcAsset ? "true" : "false");
       }
       const sym = state.calcAsset;
-      const isStable = sym === "USDT" || sym === "USDC";
+      const isStable = isStableAsset(sym);
       const prevWasQuote = sideSelect.value !== "noid";
       optNoidToQuote.textContent = `Enter NOID → estimate ${sym}`;
-      optQuoteToNoid.value = isStable ? sym.toLowerCase() : "eth";
+      optQuoteToNoid.value = sym.toLowerCase();
       optQuoteToNoid.textContent = `Enter ${sym} → estimate NOID`;
       sideSelect.value = prevWasQuote ? optQuoteToNoid.value : "noid";
-      if (isStable && !prevIsStable) {
-        state.savedEthUsdInput = ethUsdInput.value;
+      if (isStable) {
         ethUsdInput.value = "";
-      } else if (!isStable && prevIsStable) {
-        ethUsdInput.value = state.savedEthUsdInput;
+        quoteUsdLabel.textContent = "Local ETH reference (USD)";
+        ethUsdInput.setAttribute("placeholder", "$1 peg assumed (ETH price unused)");
+      } else {
+        ethUsdInput.value = state.savedQuoteUsdInputs[sym] || "";
+        quoteUsdLabel.textContent = `Local ${sym} reference (USD)`;
+        ethUsdInput.setAttribute("placeholder", `Reference ${sym} USD`);
       }
       ethUsdInput.disabled = isStable;
-      ethUsdInput.setAttribute(
-        "placeholder",
-        isStable ? "$1 peg assumed (ETH price unused)" : "Reference ETH USD",
-      );
       renderCalculator();
     });
     calcPairButtons.set(pairOpt.id, pBtn);
@@ -497,14 +509,7 @@ export async function mountMarketStrip(options = {}) {
         el("label", { className: "form-label", for: "calc-amount", text: "Amount" }),
         amountInput,
       ]),
-      el("div", { className: "calc-field" }, [
-        el("label", {
-          className: "form-label",
-          for: "calc-eth-usd",
-          text: "Local ETH reference (USD)",
-        }),
-        ethUsdInput,
-      ]),
+      el("div", { className: "calc-field" }, [quoteUsdLabel, ethUsdInput]),
       el("div", { className: "calc-field" }, [
         el("label", {
           className: "form-label",
@@ -535,13 +540,22 @@ export async function mountMarketStrip(options = {}) {
   // Render helpers
   // -------------------------------------------------------------------------
 
+  const CALC_CAP_FALLBACKS = Object.freeze({
+    ETH: "Caps: 20,000 NOID / 1 ETH mainnet",
+    POL: "Caps: 20,000 NOID / 5,000 POL mainnet",
+    BNB: "Caps: 20,000 NOID / 5 BNB mainnet",
+    SOL: "Caps: 500 NOID / 25 SOL mainnet",
+    USDT: "Caps: 20,000 NOID / 2,500 USDT mainnet",
+    USDC: "Caps: 20,000 NOID / 2,500 USDC mainnet",
+  });
+
   function renderCalculator() {
     const asset = state.calcAsset;
-    const isStable = asset === "USDT" || asset === "USDC";
+    const isStable = isStableAsset(asset);
     const est = computeSwapEstimate({
       amount: amountInput.value,
       side: sideSelect.value,
-      ethUsd: ethUsdInput.value,
+      quoteUsd: ethUsdInput.value,
       noidUsd: noidUsdInput.value,
       asset,
     });
@@ -550,9 +564,7 @@ export async function mountMarketStrip(options = {}) {
     if (!est.ok) {
       calcPrimary.textContent = "—";
       calcSecondary.textContent = est.error;
-      calcCapNote.textContent = isStable
-        ? `Caps: 20,000 NOID / 2,500 ${asset} mainnet`
-        : "Caps: 20,000 NOID / 1 ETH mainnet";
+      calcCapNote.textContent = CALC_CAP_FALLBACKS[asset] || CALC_CAP_FALLBACKS.ETH;
       return;
     }
 
@@ -564,12 +576,13 @@ export async function mountMarketStrip(options = {}) {
       }
       calcSecondary.textContent = `Indicative value ${formatUsd(est.usdValue)} ($1 peg assumed) · 1 ${asset} ≈ ${formatQuoteNumber(est.impliedNoidPerQuote, 4)} NOID`;
     } else {
+      const quoteDigits = asset === "POL" ? 4 : 6;
       if (est.side === "noid") {
-        calcPrimary.textContent = `${formatQuoteNumber(est.noidAmount, 6)} NOID ≈ ${formatQuoteNumber(est.ethAmount, 6)} ETH`;
+        calcPrimary.textContent = `${formatQuoteNumber(est.noidAmount, 6)} NOID ≈ ${formatQuoteNumber(est.quoteAmount, quoteDigits)} ${asset}`;
       } else {
-        calcPrimary.textContent = `${formatQuoteNumber(est.ethAmount, 6)} ETH ≈ ${formatQuoteNumber(est.noidAmount, 6)} NOID`;
+        calcPrimary.textContent = `${formatQuoteNumber(est.quoteAmount, quoteDigits)} ${asset} ≈ ${formatQuoteNumber(est.noidAmount, 6)} NOID`;
       }
-      calcSecondary.textContent = `Indicative value ${formatUsd(est.usdValue)} · 1 ETH ≈ ${formatQuoteNumber(est.impliedNoidPerEth, 2)} NOID`;
+      calcSecondary.textContent = `Indicative value ${formatUsd(est.usdValue)} · 1 ${asset} ≈ ${formatQuoteNumber(est.impliedNoidPerQuote, 2)} NOID`;
     }
     calcCapNote.textContent = est.capLabel;
     if (est.capStatus === "exceeds_mainnet") {
@@ -853,6 +866,91 @@ export async function mountMarketStrip(options = {}) {
     assetGrid.appendChild(noidCard);
     assetGrid.appendChild(ethCard);
 
+    // Optional reference cards for POL (Polygon PoS), BNB (BNB Smart Chain), and SOL (Solana)
+    const buildExtraAssetCard = ({
+      symbol,
+      slug,
+      chainName,
+      usd,
+      impliedQuotePerNoid,
+      sourceLabel,
+      capText,
+      addrPrefix,
+      contractText,
+    }) => {
+      if (isHidden || usd === null) return null;
+      const usdText = formatUsd(usd);
+      const subText =
+        impliedQuotePerNoid !== null
+          ? `1 NOID ≈ ${formatQuoteNumber(impliedQuotePerNoid, symbol === "POL" ? 4 : 6)} ${symbol}`
+          : `Implied NOID/${symbol} unavailable (no NOID quote)`;
+      const src = sourceLabel || (snap && snap.sources ? snap.sources.ethUsd : null) || "Reference";
+      return el("article", { className: `asset-card asset-card-${slug}${staleCls}` }, [
+        el("div", { className: "asset-card-head" }, [
+          el("div", { className: "asset-id" }, [
+            el("span", { className: `asset-symbol c-${slug}`, text: symbol }),
+            el("span", { className: "asset-chain", text: chainName }),
+          ]),
+          el("div", { className: "offer-badges" }, ethHeadBadges.map((b) => b.cloneNode ? b.cloneNode(true) : el("span", { className: b.className, text: b.textContent }))),
+        ]),
+        el("div", { className: `asset-price-row${staleCls}` }, [
+          el("span", { className: `asset-price${staleCls}`, text: usdText }),
+          el("span", { className: "asset-subprice num", text: subText }),
+          el("span", {
+            className: "asset-source",
+            text: `${symbol} ${usdText} · ${src} · ${formatAgeLabel(snap.ageMs)}${isStaleDisplay ? " · stale" : ""}`,
+          }),
+        ]),
+        el("div", { className: "asset-facts" }, [
+          makeFactCell("Address starts with", addrPrefix),
+          makeFactCell("Mainnet cap", capText),
+          makeFactCell("Swap contract", contractText),
+        ]),
+      ]);
+    };
+
+    if (!isHidden && snap && snap.ok) {
+      const extraSpecs = [
+        {
+          symbol: "POL",
+          slug: "pol",
+          chainName: "Polygon PoS",
+          usd: snap.polUsd,
+          impliedQuotePerNoid: snap.impliedPolPerNoid,
+          sourceLabel: snap.sources && snap.sources.polUsd,
+          capText: "5,000 POL",
+          addrPrefix: "0x…",
+          contractText: "Pinned · cannot be changed",
+        },
+        {
+          symbol: "BNB",
+          slug: "bnb",
+          chainName: "BNB Smart Chain",
+          usd: snap.bnbUsd,
+          impliedQuotePerNoid: snap.impliedBnbPerNoid,
+          sourceLabel: snap.sources && snap.sources.bnbUsd,
+          capText: "5 BNB",
+          addrPrefix: "0x…",
+          contractText: "Pinned · cannot be changed",
+        },
+        {
+          symbol: "SOL",
+          slug: "sol",
+          chainName: "Solana",
+          usd: snap.solUsd,
+          impliedQuotePerNoid: snap.impliedSolPerNoid,
+          sourceLabel: snap.sources && snap.sources.solUsd,
+          capText: "25 SOL",
+          addrPrefix: "Base58",
+          contractText: "Pinned immutable program",
+        },
+      ];
+      for (const spec of extraSpecs) {
+        const card = buildExtraAssetCard(spec);
+        if (card) assetGrid.appendChild(card);
+      }
+    }
+
     // Optional SafeTrade order-book depth panel
     clearNode(bookSlot);
     if (!isHidden && snap && snap.ok && snap.safetradeBook) {
@@ -925,14 +1023,18 @@ export async function mountMarketStrip(options = {}) {
     );
 
     // Sync calculator reference inputs ONLY if user hasn't manually edited them
-    if (!state.userEditedEthUsd) {
-      const liveEthUsd =
-        snap && snap.ok && snap.pricesVisible && snap.ethUsd !== null
-          ? String(snap.ethUsd)
-          : "";
-      state.savedEthUsdInput = liveEthUsd;
-      if (state.calcAsset === "ETH") {
-        ethUsdInput.value = liveEthUsd;
+    const liveQuotes = {
+      ETH: snap && snap.ok && snap.pricesVisible && snap.ethUsd !== null ? String(snap.ethUsd) : "",
+      POL: snap && snap.ok && snap.pricesVisible && snap.polUsd !== null ? String(snap.polUsd) : "",
+      BNB: snap && snap.ok && snap.pricesVisible && snap.bnbUsd !== null ? String(snap.bnbUsd) : "",
+      SOL: snap && snap.ok && snap.pricesVisible && snap.solUsd !== null ? String(snap.solUsd) : "",
+    };
+    for (const sym of ["ETH", "POL", "BNB", "SOL"]) {
+      if (!state.userEditedQuoteUsd[sym]) {
+        state.savedQuoteUsdInputs[sym] = liveQuotes[sym];
+        if (state.calcAsset === sym) {
+          ethUsdInput.value = liveQuotes[sym];
+        }
       }
     }
     if (!state.userEditedNoidUsd) {
@@ -949,8 +1051,10 @@ export async function mountMarketStrip(options = {}) {
   sideSelect.addEventListener("change", renderCalculator);
   amountInput.addEventListener("input", renderCalculator);
   ethUsdInput.addEventListener("input", () => {
-    state.userEditedEthUsd = true;
-    state.savedEthUsdInput = ethUsdInput.value;
+    if (!isStableAsset(state.calcAsset)) {
+      state.userEditedQuoteUsd[state.calcAsset] = true;
+      state.savedQuoteUsdInputs[state.calcAsset] = ethUsdInput.value;
+    }
     renderCalculator();
   });
   noidUsdInput.addEventListener("input", () => {
@@ -979,7 +1083,7 @@ export async function mountMarketStrip(options = {}) {
   }
 
   refreshBtn.addEventListener("click", () => {
-    state.userEditedEthUsd = false;
+    state.userEditedQuoteUsd = { ETH: false, POL: false, BNB: false, SOL: false };
     state.userEditedNoidUsd = false;
     fetchAndRender();
   });

@@ -7,11 +7,16 @@ import {
   CHECKSUM_BYTES,
   CODE_PREFIX,
   ERC20_HTLC_CODE_HASH,
+  ERC20_V2_HTLC_CODE_HASH,
+  ETH_HTLC_CODE_HASH,
+  EVM_MAINNET_NETWORKS,
   KEYS,
   KEYS_V2,
   KIND,
   MAX_BYTES,
   MAX_CODE_CHARS,
+  MULTI_EVM_ERC20_PIN,
+  MULTI_EVM_NATIVE_PIN,
   NETWORK_SPECS,
   URI_PREFIX,
   URI_SCHEME,
@@ -26,12 +31,15 @@ import {
   formatGroupedDecimal,
   getAssetSpec,
   inspectInput,
+  isEvmMainnetNetwork,
   isPinnedContract,
   keccak256,
+  nativeAssetForNetwork,
   noidAddressProblem,
   parseCode,
   parseInvitationJson,
   parseInviteUri,
+  quoteDecimalsFor,
   requirePinnedContract,
   sanitizeDisplayText,
   sha256,
@@ -560,8 +568,10 @@ test("implied rate calculation and grouping", () => {
 });
 
 test("PROTOCOL_CONSTANTS satisfy all security & accuracy invariants and the site ships no sample offers", () => {
-  assert.equal(PROTOCOL_CONSTANTS.version, "0.4.0");
+  assert.equal(PROTOCOL_CONSTANTS.version, "0.5.0");
   assert.equal(PROTOCOL_CONSTANTS.releaseStatus, "released");
+  assert.equal(PROTOCOL_CONSTANTS.installers.macosArm64, "No1d-Swap-0.5.0-mac-arm64.dmg");
+  assert.equal(PROTOCOL_CONSTANTS.installers.windows, "No1d-Swap-0.5.0-win-x64.exe");
   assert.equal(PROTOCOL_CONSTANTS.releaseKey.publicKeyB64, "Thg9nhwwvqoKG4yOqiZM/PBeqT5LcrFFa7cKAHuqYxk=");
   assert.equal(PROTOCOL_CONSTANTS.mainnet.contract, "0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70");
   assert.equal(
@@ -582,7 +592,7 @@ test("PROTOCOL_CONSTANTS satisfy all security & accuracy invariants and the site
   assert.equal(PROTOCOL_CONSTANTS.minerConcentration.bobApprovalCeilingPct, undefined);
   assert.equal(
     PROTOCOL_CONSTANTS.minerConcentration.boardWarning,
-    "A listing is not a check. The program checks the terms; the miner limit still applies to whoever sells the other coin (ETH, USDT, USDC or SOL).",
+    "A listing is not a check. The program checks the terms; the miner limit still applies to whoever sells the other coin (ETH, POL, BNB, USDT, USDC or SOL).",
   );
 
   // Zero stale version or third-party RPC host strings
@@ -600,9 +610,30 @@ test("PROTOCOL_CONSTANTS satisfy all security & accuracy invariants and the site
   assert.equal(PROTOCOL_CONSTANTS.erc20.mainnet.deployedBlock, 26537894);
   assert.equal(PROTOCOL_CONSTANTS.erc20.mainnet.maxUsdt, "2500");
   assert.equal(PROTOCOL_CONSTANTS.erc20.mainnet.maxUsdc, "2500");
+
+  // v0.5.0 multi-EVM V2 & 7-mainnet specs
+  assert.equal(PROTOCOL_CONSTANTS.erc20V2.codeHash, ERC20_V2_HTLC_CODE_HASH);
+  assert.equal(PROTOCOL_CONSTANTS.erc20V2.contract, MULTI_EVM_ERC20_PIN);
+  assert.equal(PROTOCOL_CONSTANTS.erc20V2.nativeContract, MULTI_EVM_NATIVE_PIN);
+  assert.equal(PROTOCOL_CONSTANTS.erc20V2.nativeCodeHash, ETH_HTLC_CODE_HASH);
+  assert.deepEqual(Object.keys(PROTOCOL_CONSTANTS.networks), [
+    "eth",
+    "base",
+    "optimism",
+    "arbitrum",
+    "polygon",
+    "bsc",
+    "sol",
+  ]);
+  assert.equal(PROTOCOL_CONSTANTS.networks.base.tokens.USDT, undefined);
+  assert.equal(PROTOCOL_CONSTANTS.networks.bsc.tokens.USDT.decimals, 18);
+  assert.equal(PROTOCOL_CONSTANTS.networks.bsc.tokens.USDC.decimals, 18);
+  assert.match(PROTOCOL_CONSTANTS.networks.bsc.warning, /Binance-Peg/);
+
   // no test-network facts are published on the site
   assert.equal(PROTOCOL_CONSTANTS.sepolia, undefined);
   assert.equal(PROTOCOL_CONSTANTS.erc20.sepolia, undefined);
+  assert.doesNotMatch(serializedConstants, /sepolia|amoy|testnet|devnet|rehearsal/);
 
   // The site ships no built-in sample offers at all: nothing on the board can be a made-up listing.
   assert.equal(protocolConstantsModule.DEMO_OFFERS, undefined);
@@ -1697,4 +1728,146 @@ test("quotePartyKey separates chains and applies the right case rules", () => {
   assert.notEqual(quotePartyKey({ bob_eth: "abc" }), quotePartyKey({ chain: "solana", bob_sol: "abc" }));
   assert.equal(quotePartyAddress(null), "");
   assert.equal(chainOfFields(null), "ethereum");
+});
+
+test("v0.5.0 multi-EVM mainnets: Base, Optimism, Arbitrum One, Polygon PoS, BSC round-trip, 18-dec BSC stablecoins, Base USDT refusal, unpinned & testnet refusal", () => {
+  const bobNoid = encodeBech32m(new Uint8Array(32).fill(0x55), "o");
+  const bobEth = toChecksumAddress("0x5555555555555555555555555555555555555555");
+
+  assert.deepEqual([...EVM_MAINNET_NETWORKS], ["mainnet", "base", "optimism", "arbitrum", "polygon", "bsc"]);
+  for (const net of EVM_MAINNET_NETWORKS) assert.equal(isEvmMainnetNetwork(net), true);
+  for (const bad of ["sepolia", "base-sepolia", "optimism-sepolia", "arbitrum-sepolia", "polygon-amoy", "bsc-testnet", "devnet", "testnet", "rehearsal", "btc"]) {
+    assert.equal(isEvmMainnetNetwork(bad), false, bad);
+  }
+  assert.equal(nativeAssetForNetwork("polygon"), "POL");
+  assert.equal(nativeAssetForNetwork("bsc"), "BNB");
+  assert.equal(nativeAssetForNetwork("base"), "ETH");
+  assert.equal(quoteDecimalsFor("bsc", "USDT"), 18);
+  assert.equal(quoteDecimalsFor("bsc", "USDC"), 18);
+  assert.equal(quoteDecimalsFor("polygon", "POL"), 18);
+  assert.equal(quoteDecimalsFor("polygon", "USDT"), 6);
+  assert.equal(quoteDecimalsFor("base", "USDC"), 6);
+  assert.equal(quoteDecimalsFor("base", "USDT"), null);
+  assert.equal(quoteDecimalsFor("sol", "SOL"), 9);
+  assert.equal(quoteDecimalsFor("sol", "USDC"), 6);
+
+  // Native v1 round-trips across all 5 new EVM mainnets
+  const nativeSpecs = [
+    { network: "base", asset: "ETH", amount: "1", chainId: 8453 },
+    { network: "optimism", asset: "ETH", amount: "0.5", chainId: 10 },
+    { network: "arbitrum", asset: "ETH", amount: "0.25", chainId: 42161 },
+    { network: "polygon", asset: "POL", amount: "5000", chainId: 137 },
+    { network: "bsc", asset: "BNB", amount: "5", chainId: 56 },
+  ];
+  for (const s of nativeSpecs) {
+    const enc = encodeInvite({
+      network: s.network,
+      asset: s.asset,
+      noidAmount: "20000",
+      quoteAmount: s.amount,
+      bobNoid,
+      bobEth,
+    });
+    assert.equal(enc.ok, true, `${s.network}/${s.asset}: ${enc.error || ""}`);
+    assert.equal(enc.contractPinned, true);
+    assert.equal(enc.raw.v, 1);
+    assert.equal(enc.raw.contract, MULTI_EVM_NATIVE_PIN);
+    assert.equal(enc.fields.asset, s.asset);
+    assert.equal(enc.fields.chain_id, s.chainId);
+    assert.equal(enc.fields.quote_amount, s.amount);
+    const dec = decodeInvite(enc.canonicalCode);
+    assert.equal(dec.ok, true);
+    assert.equal(requirePinnedContract(dec).ok, true);
+  }
+
+  // ERC-20 v2 round-trips across all 5 new EVM mainnets including 18-dec BSC USDT & USDC
+  const erc20Specs = [
+    { network: "base", asset: "USDC", token: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", dec: 6, amount: "2500", base: "2500000000" },
+    { network: "optimism", asset: "USDC", token: "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85", dec: 6, amount: "100", base: "100000000" },
+    { network: "optimism", asset: "USDT", token: "0x94b008aA00579c1307B0EF2c499aD98a8ce58e58", dec: 6, amount: "100", base: "100000000" },
+    { network: "arbitrum", asset: "USDC", token: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831", dec: 6, amount: "100", base: "100000000" },
+    { network: "arbitrum", asset: "USDT", token: "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9", dec: 6, amount: "100", base: "100000000" },
+    { network: "polygon", asset: "USDC", token: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359", dec: 6, amount: "100", base: "100000000" },
+    { network: "polygon", asset: "USDT", token: "0xc2132D05D31c914a87C6611C10748AEb04B58e8F", dec: 6, amount: "100", base: "100000000" },
+    { network: "bsc", asset: "USDT", token: "0x55d398326f99059fF775485246999027B3197955", dec: 18, amount: "2500", base: "2500000000000000000000" },
+    { network: "bsc", asset: "USDC", token: "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d", dec: 18, amount: "12.5", base: "12500000000000000000" },
+  ];
+  for (const s of erc20Specs) {
+    const enc = encodeInvite({
+      network: s.network,
+      asset: s.asset,
+      noidAmount: "500",
+      tokenAmount: s.amount,
+      bobNoid,
+      bobEth,
+    });
+    assert.equal(enc.ok, true, `${s.network}/${s.asset}: ${enc.error || ""}`);
+    assert.equal(enc.contractPinned, true);
+    assert.equal(enc.raw.v, 2);
+    assert.equal(enc.raw.contract, MULTI_EVM_ERC20_PIN);
+    assert.equal(enc.raw.token, s.token);
+    assert.equal(enc.raw.token_amount, s.base);
+    assert.equal(enc.fields.quote_decimals, s.dec);
+    assert.equal(enc.fields.quote_amount, s.amount);
+    if (s.network === "bsc") assert.equal(enc.fields.issuer, "Binance-Peg");
+  }
+
+  // Base USDT must fail closed in both encoder and decoder
+  const baseUsdtEnc = encodeInvite({ network: "base", asset: "USDT", noidAmount: "100", tokenAmount: "10", bobNoid, bobEth });
+  assert.equal(baseUsdtEnc.ok, false);
+  const baseUsdtDec = parseInvitationJson(
+    JSON.stringify({
+      kind: KIND,
+      v: 2,
+      network: "base",
+      asset: "USDT",
+      token: "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+      contract: MULTI_EVM_ERC20_PIN,
+      contract_version: 1,
+      noid_micronoid: "100000000",
+      token_amount: "10000000",
+      bob_noid: bobNoid,
+      bob_eth: bobEth,
+    }),
+  );
+  assert.equal(baseUsdtDec.ok, false);
+  assert.equal(baseUsdtDec.code, "ASSET");
+
+  // Unpinned contract on Base/BSC must be refused by requirePinnedContract
+  const wrongPin = encodeInvite({
+    network: "base",
+    asset: "USDC",
+    contract: NETWORK_SPECS.mainnet.pinnedErc20Contract, // L1 V1 contract on Base!
+    noidAmount: "100",
+    tokenAmount: "10",
+    bobNoid,
+    bobEth,
+  });
+  assert.equal(wrongPin.ok, true);
+  assert.equal(wrongPin.contractPinned, false);
+  assert.equal(requirePinnedContract(wrongPin).ok, false);
+
+  // Over-cap checks (Polygon > 5000 POL, BSC > 5 BNB, BSC > 2500 18-dec USDT)
+  assert.equal(encodeInvite({ network: "polygon", asset: "POL", noidAmount: "100", quoteAmount: "5000.000001", bobNoid, bobEth }).ok, false);
+  assert.equal(encodeInvite({ network: "bsc", asset: "BNB", noidAmount: "100", quoteAmount: "5.000001", bobNoid, bobEth }).ok, false);
+  assert.equal(encodeInvite({ network: "bsc", asset: "USDT", noidAmount: "100", tokenAmount: "2500.000001", bobNoid, bobEth }).ok, false);
+
+  // New EVM testnets must fail closed in parseInvitationJson
+  for (const badNet of ["base-sepolia", "optimism-sepolia", "arbitrum-sepolia", "polygon-amoy", "bsc-testnet", "devnet", "testnet", "rehearsal"]) {
+    const r = parseInvitationJson(
+      JSON.stringify({
+        kind: KIND,
+        v: 1,
+        network: badNet,
+        contract: MULTI_EVM_NATIVE_PIN,
+        contract_version: 1,
+        noid_micronoid: "1000000",
+        eth_wei: "1000000000000000",
+        bob_noid: bobNoid,
+        bob_eth: bobEth,
+      }),
+    );
+    assert.equal(r.ok, false, badNet);
+    assert.equal(r.code, "NETWORK", badNet);
+  }
 });

@@ -9,7 +9,7 @@
        X-Content-Type-Options: nosniff
        Referrer-Policy: no-referrer -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="description" content="Per-swap caps, refund timings, the pinned Ethereum contracts, and the risks of a No1d Swap.">
+  <meta name="description" content="Per-swap caps, refund timings, pinned contracts across all 7 live mainnets, and the risks of a No1d Swap.">
   <meta name="referrer" content="no-referrer">
   <title>Limits and risks — No1d Swap</title>
   <link rel="canonical" href="https://no1dswap.github.io/limits.html">
@@ -68,19 +68,19 @@
               <h3>Three ways to lose coins</h3>
               <ol class="risk-list">
                 <li class="risk-item">
-                  <strong>1. Your computer is off at the wrong moment (Bob, who gives the ETH, USDT, USDC or SOL):</strong> When Alice claims what Bob locked, she makes the swap's secret public. From then on Bob's program has at least about <strong>75 minutes</strong> on Ethereum mainnet to claim the NOID (and get it final 18 blocks before the deadline). If Bob's computer is off or disconnected past that window, Alice can take the NOID back and Bob loses what he locked. Solana swaps work the same way, with their own deadlines.
+                  <strong>1. Your computer is off at the wrong moment (Bob, who gives ETH, USDT, USDC, POL, BNB or SOL):</strong> When Alice claims what Bob locked, she makes the swap's secret public. From then on Bob's program has at least about <strong>75 minutes</strong> on Ethereum mainnet to claim the NOID (and get it final 18 blocks before the deadline). If Bob's computer is off or disconnected past that window, Alice can take the NOID back and Bob loses what he locked. Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, and Solana swaps work the same way, with each chain's own deadlines.
                 </li>
                 <li class="risk-item">
-                  <strong>2. One miner makes most Parano1d blocks (Bob, who gives the ETH, USDT, USDC or SOL):</strong> One producer has made about <strong>82%</strong> of recent Parano1d blocks (measured 2026-11-27 UTC; earlier 20-day range <strong>45% to 63%</strong>, <strong>52.7%</strong> on 2026-11-08 UTC). Above half of the mining power, no timeout, however long, protects Bob if Alice is also the majority miner. <strong>Swap only with someone you have a reason to trust.</strong> Since 0.2.0 the program warns Bob before he locks on mainnet (above <strong>35%</strong>, loudly above <strong>50%</strong>, "unknown" when it cannot read the share) and does not refuse. The risk stays: above half of the blocks, a miner who is Alice can take what Bob locked (ETH, USDT, USDC or SOL). The same risk applies to anyone selling SOL or USDC on Solana, whether or not the program shows a warning. That is a warning, not a defence against a miner split across addresses or a share that grows later.
+                  <strong>2. One miner makes most Parano1d blocks (Bob, who gives ETH, USDT, USDC, POL, BNB or SOL):</strong> One producer has made about <strong>82%</strong> of recent Parano1d blocks (measured 2026-11-27 UTC; earlier 20-day range <strong>45% to 63%</strong>, <strong>52.7%</strong> on 2026-11-08 UTC). Above half of the mining power, no timeout, however long, protects Bob if Alice is also the majority miner. <strong>Swap only with someone you have a reason to trust.</strong> Since 0.2.0 the program warns Bob before he locks on mainnet (above <strong>35%</strong>, loudly above <strong>50%</strong>, "unknown" when it cannot read the share) and does not refuse. The risk stays: above half of the blocks, a miner who is Alice can take what Bob locked on any of the 7 mainnets (Ethereum, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, or Solana), whether or not the program shows a warning. That is a warning, not a defence against a miner split across addresses or a share that grows later.
                 </li>
                 <li class="risk-item">
-                  <strong>3. No independent outside audit yet:</strong> Every review so far was internal to the project. Neither the code (including <code>HTLCPoseidonV2</code> and <code>HTLCPoseidonERC20</code> on Ethereum, and the Solana program) nor the strength of the hash Parano1d uses for addresses (Poseidon2b) for this purpose has been checked by outside experts. Keep amounts small.
+                  <strong>3. No independent outside audit yet:</strong> Every review so far was internal to the project—there is <strong>no</strong> external third-party audit. Neither the code (including <code>HTLCPoseidonV2</code>, <code>HTLCPoseidonERC20</code> on Ethereum, <code>HTLCPoseidonERC20V2</code> on Base, Optimism, Arbitrum One, Polygon PoS and BNB Smart Chain, and the Solana swap program) nor the strength of the hash Parano1d uses for addresses (Poseidon2b) for this purpose has been checked by outside experts. Keep amounts small.
                 </li>
               </ol>
             </div>
 
             <div class="limits-group">
-              <h3>Hard caps &amp; exact timings</h3>
+              <h3>Hard caps &amp; exact timings (7 live mainnets)</h3>
               <div class="data-table-wrap">
                 <table class="data-table">
                   <thead>
@@ -95,7 +95,7 @@
                     <tr>
                       <td>
                         <span class="badge badge-mainnet">Ethereum</span>
-                        <div class="dim">Mainnet</div>
+                        <div class="dim">Mainnet · ID 1</div>
                       </td>
                       <td class="num c-noid">20,000 NOID</td>
                       <td class="num">
@@ -109,8 +109,82 @@
                     </tr>
                     <tr>
                       <td>
+                        <span class="badge badge-mainnet">Base</span>
+                        <div class="dim">Mainnet · ID 8453</div>
+                      </td>
+                      <td class="num c-noid">20,000 NOID</td>
+                      <td class="num">
+                        <div class="cap-stack">
+                          <span class="c-eth">1 ETH</span>
+                          <span class="c-usdc">2,500 USDC <span class="dim">(no USDT)</span></span>
+                        </div>
+                      </td>
+                      <td class="num">Shown in app<br>before approval</td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <span class="badge badge-mainnet">Optimism</span>
+                        <div class="dim">Mainnet · ID 10</div>
+                      </td>
+                      <td class="num c-noid">20,000 NOID</td>
+                      <td class="num">
+                        <div class="cap-stack">
+                          <span class="c-eth">1 ETH</span>
+                          <span class="c-usdt">2,500 USDT</span>
+                          <span class="c-usdc">2,500 USDC</span>
+                        </div>
+                      </td>
+                      <td class="num">Shown in app<br>before approval</td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <span class="badge badge-mainnet">Arbitrum One</span>
+                        <div class="dim">Mainnet · ID 42161</div>
+                      </td>
+                      <td class="num c-noid">20,000 NOID</td>
+                      <td class="num">
+                        <div class="cap-stack">
+                          <span class="c-eth">1 ETH</span>
+                          <span class="c-usdt">2,500 USDT</span>
+                          <span class="c-usdc">2,500 USDC</span>
+                        </div>
+                      </td>
+                      <td class="num">Shown in app<br>before approval</td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <span class="badge badge-mainnet">Polygon PoS</span>
+                        <div class="dim">Mainnet · ID 137</div>
+                      </td>
+                      <td class="num c-noid">20,000 NOID</td>
+                      <td class="num">
+                        <div class="cap-stack">
+                          <span>5,000 POL</span>
+                          <span class="c-usdt">2,500 USDT</span>
+                          <span class="c-usdc">2,500 USDC</span>
+                        </div>
+                      </td>
+                      <td class="num">Shown in app<br>before approval</td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <span class="badge badge-mainnet">BNB Smart Chain</span>
+                        <div class="dim">Mainnet · ID 56</div>
+                      </td>
+                      <td class="num c-noid">20,000 NOID</td>
+                      <td class="num">
+                        <div class="cap-stack">
+                          <span>5 BNB</span>
+                          <span class="c-usdt">2,500 USDT <span class="dim">‡</span></span>
+                          <span class="c-usdc">2,500 USDC <span class="dim">‡</span></span>
+                        </div>
+                      </td>
+                      <td class="num">Shown in app<br>before approval</td>
+                    </tr>
+                    <tr>
+                      <td>
                         <span class="badge badge-mainnet">Solana</span>
-                        <div class="dim">Mainnet</div>
+                        <div class="dim">Mainnet-Beta</div>
                       </td>
                       <td class="num c-noid">500 NOID</td>
                       <td class="num">
@@ -125,31 +199,34 @@
                 </table>
               </div>
               <p class="form-hint">
-                The NOID is real money in every swap. On Ethereum, a swap that goes smoothly takes about <strong>50 minutes</strong> (most of it waiting for the blocks to become final), and after Alice claims, Bob has at least 75 minutes to claim the NOID. Solana swaps have their own, shorter deadlines.
+                The NOID is real money in every swap. On Ethereum, a swap that goes smoothly takes about <strong>50 minutes</strong> (most of it waiting for the blocks to become final), and after Alice claims, Bob has at least 75 minutes to claim the NOID. The desktop app shows exact per-chain deadlines and live finality progress bars before and during every swap.
               </p>
               <p class="form-hint">
-                †Ethereum: up to <strong>2,500 USDT</strong> or <strong>2,500 USDC</strong> per swap, through the pinned <code>HTLCPoseidonERC20</code> contract. Solana: SOL and USDC in this release, with lower limits, and every swap uses one fixed, unchangeable program (see <a href="#contracts">pinned contracts</a>).
+                †Ethereum L1 uses <code>HTLCPoseidonERC20</code>; Base, Optimism, Arbitrum One, Polygon PoS, and BNB Smart Chain use <code>HTLCPoseidonERC20V2</code> (Base supports ETH and USDC only—no USDT). ‡BNB Smart Chain USDT and USDC are <strong>Binance-Peg</strong> tokens (18 decimals), carrying Binance custodial/bridge risk (see below). Solana supports SOL and USDC against one immutable program (see <a href="#contracts">pinned contracts</a>).
               </p>
             </div>
           </div>
 
           <div class="limits-sub" aria-labelledby="stablecoin-risks-heading">
-            <h3 id="stablecoin-risks-heading">Stablecoin issuer &amp; gas risks (<span class="c-usdt">USDT</span> &amp; <span class="c-usdc">USDC</span>)</h3>
+            <h3 id="stablecoin-risks-heading">Stablecoin issuer, Binance-Peg &amp; gas risks (<span class="c-usdt">USDT</span> &amp; <span class="c-usdc">USDC</span>)</h3>
             <ol class="risk-list limits-sub-grid">
               <li class="risk-item">
-                <strong>Immutable HTLC vs. centralized issuers:</strong> <code>HTLCPoseidonERC20</code> itself is immutable and admin-free (no owner, no pause, no upgrade, 0% fee). That does <strong>not</strong> make the underlying stablecoins trustless—<strong>Tether (USDT)</strong> and <strong>Circle (USDC)</strong> retain centralized administrative control over their token contracts.
+                <strong>Immutable HTLC vs. centralized issuers:</strong> <code>HTLCPoseidonERC20</code> (Ethereum) and <code>HTLCPoseidonERC20V2</code> (Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain) are immutable and admin-free (no owner, no pause, no upgrade, 0% fee). That does <strong>not</strong> make the underlying stablecoins trustless—<strong>Tether (USDT)</strong> and <strong>Circle (USDC)</strong> retain centralized administrative control over their token contracts.
               </li>
               <li class="risk-item">
-                <strong>Freeze, blacklist, pause &amp; proxy-upgrade powers:</strong> Either <strong>Tether (USDT)</strong> or <strong>Circle (USDC)</strong> can freeze or blacklist addresses (including a throwaway swap address, a payout address, or the HTLC contract), pause transfers, or upgrade token proxies on-chain—blocking a claim or refund even when <code>HTLCPoseidonERC20</code> works as designed.
+                <strong>Freeze, blacklist, pause &amp; proxy-upgrade powers:</strong> Either <strong>Tether (USDT)</strong> or <strong>Circle (USDC)</strong> can freeze or blacklist addresses (including a throwaway swap address, a payout address, or the HTLC contract), pause transfers, or upgrade token proxies on-chain—blocking a claim or refund even when <code>HTLCPoseidonERC20</code> or <code>HTLCPoseidonERC20V2</code> works as designed.
               </li>
               <li class="risk-item">
-                <strong><code>$1</code> depeg risk:</strong> Neither <code>USDT</code> nor <code>USDC</code> is guaranteed to hold a <code>$1.00</code> market value. A depeg can happen mid-swap or after settlement; the local rate calculator on this page assumes a <code>$1</code> peg for display only.
+                <strong>Binance-Peg USDT &amp; USDC risk on BNB Smart Chain (custodial bridge tokens):</strong> On BNB Smart Chain (chain ID <code>56</code>), <code>USDT</code> and <code>USDC</code> (18 decimals) are <strong>Binance-Peg</strong> tokens issued and backed by Binance—not native Tether or Circle mints. Swapping them adds <strong>Binance custodial, bridge, freeze, pause, and depeg risk</strong> on top of underlying stablecoin risk: Binance controls the token contracts and backing reserves, so a Binance freeze, bridge failure, or depeg can block a claim or refund or break the <code>$1</code> peg even when <code>HTLCPoseidonERC20V2</code> works as designed.
               </li>
               <li class="risk-item">
-                <strong>ERC-20 gas &amp; sweep order:</strong> <strong>Alice needs a small amount of ETH for gas</strong> on her throwaway Ethereum key to submit an ERC-20 claim (tokens cannot pay Ethereum gas). When cleaning up or refunding, <strong>Bob sweeps ERC-20 before ETH</strong> so gas stays available until the token transfer succeeds.
+                <strong><code>$1</code> depeg risk:</strong> Neither <code>USDT</code> nor <code>USDC</code> (nor Binance-Peg tokens) is guaranteed to hold a <code>$1.00</code> market value. A depeg can happen mid-swap or after settlement; the local rate calculator assumes a <code>$1</code> peg for display only.
               </li>
               <li class="risk-item">
-                <strong>USDC on Solana:</strong> Circle can freeze USDC on Solana too, and a freeze after the lock can block a claim or a refund. SOL itself has no issuer-freeze risk. In heavy Solana congestion a claim may need a higher priority fee to be included before the deadline.
+                <strong>ERC-20 gas &amp; sweep order:</strong> <strong>Alice needs a small amount of ETH for gas</strong> on her throwaway key on Ethereum, Base, Optimism, or Arbitrum One (or <code>POL</code> on Polygon PoS, or <code>BNB</code> on BNB Smart Chain) to submit an ERC-20 claim—tokens cannot pay network gas. When cleaning up or refunding, <strong>Bob sweeps ERC-20 before ETH</strong> (or before <code>POL</code> / <code>BNB</code>) so gas stays available until the token transfer succeeds.
+              </li>
+              <li class="risk-item">
+                <strong>USDC on Solana &amp; congestion:</strong> Circle can freeze USDC on Solana too, and a freeze after the lock can block a claim or a refund. SOL itself has no issuer-freeze risk. In heavy Solana congestion a claim may need a higher priority fee to be included before the deadline. The <code>v0.5.0</code> desktop app includes a Solana deposit calculator and fail-closed SOL/SPL sweep to handle rent and fees safely.
               </li>
             </ol>
           </div>
@@ -157,21 +234,21 @@
 
         <div class="contracts-section" id="contracts" aria-labelledby="contracts-heading">
           <div class="contracts-head">
-            <h3 id="contracts-heading">Pinned contracts and program</h3>
+            <h3 id="contracts-heading">Pinned contracts and program (7 live mainnets)</h3>
             <p class="form-hint">
-              For reference only. Never send ETH, USDT or USDC directly to any of these addresses outside the desktop app. The two Ethereum contracts are immutable and charge no fee, and the program checks each one by its address and its exact <code>keccak256</code> code hash. The Solana program is the one fixed program shown last.
+              For reference only. Never send ETH, USDT, USDC, POL, BNB or SOL directly to any of these addresses outside the desktop app. Every EVM swap contract below is immutable and charges no fee, and the desktop program checks each one by its address and its exact runtime <code>keccak256</code> code hash. The Solana swap program is immutable with its upgrade authority permanently removed.
             </p>
           </div>
 
           <div class="contracts-grid">
             <article class="contract-box" aria-label="Pinned Ethereum mainnet HTLCPoseidonV2 contract">
               <div class="contract-row">
-                <span class="chip chip-safe">HTLCPoseidonV2 · Native ETH</span>
+                <span class="chip chip-safe">HTLCPoseidonV2 · Ethereum L1 Native ETH</span>
                 <span class="badge badge-mainnet">Mainnet · Sourcify exact match</span>
               </div>
 
               <div class="contract-row">
-                <span class="dim">Mainnet address (<code>v0.2.x</code> &amp; <code>v0.3.0+</code>)</span>
+                <span class="dim">Ethereum Mainnet (ID <code>1</code>) address</span>
                 <button
                   type="button"
                   class="btn btn-copy"
@@ -182,7 +259,7 @@
               <code class="contract-val">0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70</code>
 
               <div class="contract-row">
-                <span class="dim">Pinned bytecode hash (compiled into <code>swap-cli</code>)</span>
+                <span class="dim">Pinned runtime code hash (<code>15,300 B</code>, compiled into <code>swap-cli</code>)</span>
                 <button
                   type="button"
                   class="btn btn-copy"
@@ -204,7 +281,7 @@
               </div>
 
               <div class="contract-row">
-                <span class="dim">Mainnet address (<code>v0.3.0+</code>)</span>
+                <span class="dim">Ethereum Mainnet (ID <code>1</code>) address</span>
                 <button
                   type="button"
                   class="btn btn-copy"
@@ -215,7 +292,7 @@
               <code class="contract-val">0x921f6A054D99cAf681D74Ca1508476B914F98507</code>
 
               <div class="contract-row">
-                <span class="dim">Pinned bytecode hash (compiled into <code>swap-cli</code>)</span>
+                <span class="dim">Pinned runtime code hash (compiled into <code>swap-cli</code>)</span>
                 <button
                   type="button"
                   class="btn btn-copy"
@@ -258,10 +335,88 @@
               </p>
             </article>
 
+            <article class="contract-box" aria-label="Pinned Multi-EVM mainnet contracts for Base, Optimism, Arbitrum One, Polygon PoS, and BNB Smart Chain">
+              <div class="contract-row">
+                <span class="chip chip-safe">Multi-EVM · Base, OP, Arb, Polygon &amp; BSC</span>
+                <span class="badge badge-mainnet">5 Mainnets · Shared pins</span>
+              </div>
+
+              <div class="contract-row">
+                <span class="dim"><code>HTLCPoseidonV2</code> address (ETH / POL / BNB)</span>
+                <button
+                  type="button"
+                  class="btn btn-copy"
+                  data-copy-text="0xa37960E5Fc51A90CA397c5221BFB7422EBC77733"
+                  data-copy-label="Multi-EVM HTLCPoseidonV2 address"
+                >Copy address</button>
+              </div>
+              <code class="contract-val">0xa37960E5Fc51A90CA397c5221BFB7422EBC77733</code>
+
+              <div class="contract-row">
+                <span class="dim"><code>HTLCPoseidonV2</code> runtime hash (<code>15,300 B</code>)</span>
+                <button
+                  type="button"
+                  class="btn btn-copy"
+                  data-copy-text="0xf510d2a368c730339fa7cf5e023bcf2429d5732793f043e03025780bb7043ff3"
+                  data-copy-label="Multi-EVM HTLCPoseidonV2 runtime hash"
+                >Copy hash</button>
+              </div>
+              <code class="contract-val">0xf510d2a368c730339fa7cf5e023bcf2429d5732793f043e03025780bb7043ff3</code>
+
+              <div class="contract-row">
+                <span class="dim"><code>HTLCPoseidonERC20V2</code> address (USDT / USDC)</span>
+                <button
+                  type="button"
+                  class="btn btn-copy"
+                  data-copy-text="0x7a39A989e423a34Fe9f000dbad90A66Da6A7afE8"
+                  data-copy-label="Multi-EVM HTLCPoseidonERC20V2 address"
+                >Copy address</button>
+              </div>
+              <code class="contract-val">0x7a39A989e423a34Fe9f000dbad90A66Da6A7afE8</code>
+
+              <div class="contract-row">
+                <span class="dim"><code>HTLCPoseidonERC20V2</code> runtime hash (<code>18,053 B</code>)</span>
+                <button
+                  type="button"
+                  class="btn btn-copy"
+                  data-copy-text="0x3d9a5ca21933ca24ec323a6b46f5b6c5c061aa29d5addd3f518ae53326a36fb3"
+                  data-copy-label="Multi-EVM HTLCPoseidonERC20V2 runtime hash"
+                >Copy hash</button>
+              </div>
+              <code class="contract-val">0x3d9a5ca21933ca24ec323a6b46f5b6c5c061aa29d5addd3f518ae53326a36fb3</code>
+
+              <div class="contract-tokens" aria-label="Multi-EVM deployment blocks">
+                <div class="contract-row">
+                  <span class="dim"><strong>Base</strong> (<code>8453</code>) · ETH, USDC (no USDT)</span>
+                  <code class="contract-val">blocks 67,020,922 / 67,020,949</code>
+                </div>
+                <div class="contract-row">
+                  <span class="dim"><strong>Optimism</strong> (<code>10</code>) · ETH, USDT, USDC</span>
+                  <code class="contract-val">blocks 160,497,899 / 160,497,902</code>
+                </div>
+                <div class="contract-row">
+                  <span class="dim"><strong>Arbitrum One</strong> (<code>42161</code>) · ETH, USDT, USDC</span>
+                  <code class="contract-val">blocks 530,908,474 / 530,908,488</code>
+                </div>
+                <div class="contract-row">
+                  <span class="dim"><strong>Polygon PoS</strong> (<code>137</code>) · POL, USDT, USDC</span>
+                  <code class="contract-val">blocks 98,592,739 / 98,592,766</code>
+                </div>
+                <div class="contract-row">
+                  <span class="dim"><strong>BNB Smart Chain</strong> (<code>56</code>) · BNB, Binance-Peg USDT/USDC (18 dec)</span>
+                  <code class="contract-val">blocks 137,839,690 / 137,839,699</code>
+                </div>
+              </div>
+
+              <p class="form-hint">
+                Same pinned addresses and exact runtime <code>keccak256</code> code hashes on all five chains. Immutable, 0% fee—no owner, no admin key, no pause, no upgrade.
+              </p>
+            </article>
+
             <article class="contract-box" aria-label="Pinned Solana mainnet swap program">
               <div class="contract-row">
                 <span class="chip chip-safe">Solana swap program · SOL &amp; USDC</span>
-                <span class="badge badge-mainnet">Mainnet</span>
+                <span class="badge badge-mainnet">Mainnet-Beta · Immutable</span>
               </div>
 
               <div class="contract-row">
@@ -275,8 +430,19 @@
               </div>
               <code class="contract-val">28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW</code>
 
+              <div class="contract-row">
+                <span class="dim">Pinned ELF SHA-256</span>
+                <button
+                  type="button"
+                  class="btn btn-copy"
+                  data-copy-text="3d3b27cf4aa444ff6ee8fd72acc945c64db22e716c18372ad2044f7867f37274"
+                  data-copy-label="Solana swap program ELF SHA-256"
+                >Copy hash</button>
+              </div>
+              <code class="contract-val">3d3b27cf4aa444ff6ee8fd72acc945c64db22e716c18372ad2044f7867f37274</code>
+
               <p class="form-hint">
-                Final: its upgrade key has been permanently removed, so nobody can change it. The desktop program and this website accept only this one program for Solana swaps and refuse any other.
+                Deployed at slot <code>476,778,380</code> with <code>upgradeAuthority: null</code>—its upgrade key has been permanently removed, so nobody can change it. The desktop program and this website accept only this one program for Solana swaps and refuse any other.
               </p>
             </article>
           </div>
@@ -326,7 +492,7 @@
       </nav>
 
       <nav class="footer-links" aria-label="Repository links">
-        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.4.0" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.5.0" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
         <a href="https://github.com/00Para/noid-swap/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>
         <a href="https://github.com/00Para/noid-swap" target="_blank" rel="noopener noreferrer">Source Repository</a>
       </nav>

@@ -34,12 +34,15 @@ import { fileURLToPath } from "node:url";
 
 import {
   CODE_PREFIX,
+  EVM_MAINNET_NETWORKS,
   NETWORK_SPECS,
   chainOfFields,
   chainOfferProblem,
   decodeInvite,
   getAssetSpec,
   isBoardEligible,
+  isEvmMainnetNetwork,
+  nativeAssetForNetwork,
   quotePartyKey,
   requirePinnedContract,
   sanitizeDisplayText,
@@ -72,9 +75,10 @@ export const DELETION_KIND = NOSTR_KINDS.DELETION; // 5 (NIP-09)
 
 export const OFFER_STATUSES = Object.freeze(["open", "taken", "closed"]);
 export const HEARTBEAT_STATUSES = Object.freeze(["online", "paused", "offline"]);
-// Mainnet only. A Solana code says "mainnet" too, and the Solana program must be the pinned one
-// (checked below with isBoardEligible); Bitcoin mainnet never decodes (fail-closed in the codec).
-export const ALLOWED_NETWORKS = Object.freeze(["mainnet"]);
+// Mainnet only: Ethereum L1 (`mainnet`), Base (`base`), Optimism (`optimism`), Arbitrum One
+// (`arbitrum`), Polygon PoS (`polygon`), BNB Smart Chain (`bsc`), plus Solana mainnet (which uses
+// `network: "mainnet"` + `chain: "solana"` and pinned program). All testnets and Bitcoin fail closed.
+export const ALLOWED_NETWORKS = Object.freeze([...EVM_MAINNET_NETWORKS]);
 
 export const RATE_LIMIT_MS = 10 * 60 * 1000; // 10 minutes
 export const RELAY_TIMEOUT_MS = 10_000; // 10 seconds per relay
@@ -966,17 +970,20 @@ export function validateOfferEvent(
   if (!allowedNetworks.includes(f.network)) {
     return reject(`network ${f.network} not allowed`);
   }
-  // Defense in depth: even a widened allowedNetworks never lists a test network.
-  if (f.network !== "mainnet") {
-    return reject(`network ${f.network} is a test network and is not listed`);
-  }
   if (chainOfFields(f) !== "ethereum") {
-    // Solana devnet (v3) / Bitcoin signet (v4) test networks: never launchable, listed as test offers.
-    if (!isBoardEligible(decoded)) return reject("test-network invite is not listed on the board");
+    // Defense in depth: only Solana mainnet with pinned program is listed; never testnets or Bitcoin.
+    if (chainOfFields(f) !== "solana" || f.network !== "mainnet") {
+      return reject(`network ${f.network} is a test network or unsupported chain and is not listed`);
+    }
+    if (!isBoardEligible(decoded)) return reject("non-EVM invite is not listed on the board");
     const chainProblem = chainOfferProblem(decoded);
     if (chainProblem) return reject(chainProblem);
   } else {
-    const asset = f.asset || "ETH";
+    // Defense in depth: even a widened allowedNetworks never lists a testnet.
+    if (!isEvmMainnetNetwork(f.network)) {
+      return reject(`network ${f.network} is a test network and is not listed`);
+    }
+    const asset = f.asset || nativeAssetForNetwork(f.network);
     const spec = NETWORK_SPECS[f.network];
     const assetSpec = getAssetSpec(f.network, asset);
     if (!spec || !assetSpec) return reject("unsupported network or asset");
@@ -1007,16 +1014,16 @@ export function validateOfferEvent(
       return reject("NOID amount exceeds network cap");
     }
 
-    if (asset === "ETH") {
+    if (!assetSpec.isErc20) {
       if (decoded.raw.v !== 1 || typeof f.eth_wei !== "string") {
-        return reject("malformed ETH invite");
+        return reject(`malformed ${asset} invite`);
       }
-      const ethWei = BigInt(f.eth_wei);
-      if (ethWei <= 0n || ethWei > assetSpec.maxBaseUnits) {
-        return reject("ETH amount exceeds network cap");
+      const nativeWei = BigInt(f.eth_wei);
+      if (nativeWei <= 0n || nativeWei > assetSpec.maxBaseUnits) {
+        return reject(`${asset} amount exceeds network cap`);
       }
     } else {
-      if (decoded.raw.v !== 2 || !assetSpec.isErc20 || !assetSpec.token) {
+      if (decoded.raw.v !== 2 || !assetSpec.token) {
         return reject("malformed ERC-20 invite");
       }
       if (typeof f.token !== "string" || f.token !== assetSpec.token) {

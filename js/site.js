@@ -68,7 +68,7 @@ const SWAP_STEPS = Object.freeze([
   Object.freeze({
     title: "1. Bob goes first and posts an offer",
     actor: "Bob · Desktop app",
-    body: "Bob gives the ETH, USDT or USDC and wants NOID, so he makes the swap first. In the app he presses Post an offer, fills in the amounts and his addresses, and presses Prepare the offer. His swap opens with Post to the offers board at the top: he reads the preview and confirms. He can also skip the board and send Alice his invitation code or file himself. Either way the invitation holds public details only. No secret is ever in it.",
+    body: "Bob gives the ETH, USDT, USDC, POL, BNB or SOL and wants NOID, so he makes the swap first. In the app he presses Post an offer, picks any of the 7 live mainnets, fills in the amounts and his addresses, and presses Prepare the offer. He can publish it to the offers board (with optional one-click encrypted Nostr handover) or send Alice his invitation code directly. Either way the invitation holds public details only. No secret is ever in it.",
     meta: [
       { text: "Public details only, no secrets", tone: "safe" },
       { text: "Posting is optional: it only lists the offer", tone: "neutral" },
@@ -86,7 +86,7 @@ const SWAP_STEPS = Object.freeze([
   Object.freeze({
     title: "3. Compare the check line",
     actor: "Alice & Bob · Separate channel",
-    body: "Alice sends Bob a copy of her swap file. Bob opens it, and his program checks every term on his own computer. Both screens then show a check line: four groups of four digits. Alice and Bob read them to each other over another channel (a call, a chat or in person), and each confirms that the two lines match.",
+    body: "Alice sends Bob a copy of her swap file (or completes the encrypted Nostr handover inside the app). Bob opens it, and his program checks every term on his own computer. Both screens then show a check line: four groups of four digits. Alice and Bob read them to each other over another channel (a call, a chat or in person), and each confirms that the two lines match.",
     meta: [
       { text: "Four groups of four digits", tone: "safe" },
       { text: "Catches a changed file or address", tone: "due" },
@@ -97,7 +97,7 @@ const SWAP_STEPS = Object.freeze([
     actor: "Alice & Bob · Desktop app",
     body: "Each person approves once, on a screen that says exactly what they give and what they get. Nothing is sent before then. Bob's approval also shows how much of Parano1d's mining one producer has (the program warns above 35% and loudly above 50%, says 'unknown' when it cannot read it, and does not refuse) and says that he should swap only with someone he has a reason to trust.",
     meta: [
-      { text: "Ethereum: up to 20,000 NOID · 1 ETH / 2,500 USDT / 2,500 USDC", tone: "safe" },
+      { text: "EVM mainnets: up to 20,000 NOID · 1 ETH / 5,000 POL / 5 BNB / 2,500 USDT or USDC", tone: "safe" },
       { text: "Solana: up to 500 NOID · 25 SOL / 2,500 USDC", tone: "safe" },
       { text: "Bob's miner warning: above 35%, loud above 50%, never a refusal", tone: "due" },
     ],
@@ -105,16 +105,16 @@ const SWAP_STEPS = Object.freeze([
   Object.freeze({
     title: "5. Both deposit from the app",
     actor: "Alice & Bob · Desktop app",
-    body: "Each person deposits into the swap's own address that their program made, from inside their own app and never through this website. Alice deposits the NOID (plus a small amount of ETH for fees on USDT and USDC swaps). Bob deposits the ETH, USDT or USDC, and his program locks it only after Alice's funding is final. A deposit that is too small is flagged with the amount that is missing.",
+    body: "Each person deposits into the swap's own address (or scans the inline QR code) that their program made, from inside their own app and never through this website. Alice deposits the NOID (plus a small native gas amount on ERC-20 swaps). Bob deposits the ETH, USDT, USDC, POL, BNB or SOL, and his program locks it only after Alice's funding is final. A deposit that is too small is flagged with the exact shortfall.",
     meta: [
       { text: "Deposits happen in the desktop app only", tone: "safe" },
-      { text: "Too-small deposits are flagged", tone: "due" },
+      { text: "Too-small deposits are flagged with exact shortfalls", tone: "due" },
     ],
   }),
   Object.freeze({
     title: "6. The programs finish the swap (about 50 minutes)",
     actor: "Both desktop apps",
-    body: "From here the two programs do the rest, behind safety checks. Alice's program puts the NOID into the swap contract. Once that is final, Bob's program locks his ETH, USDT or USDC. Alice's program claims it, which makes the secret public. Bob's program reads the secret and claims the NOID, and both programs send any leftovers to the payout addresses. If the swap stops, Bob's ETH, USDT or USDC comes back after about 2 h 20 m and Alice's NOID after about 6 h 45 m (on Solana: about 1 h and 4 h 34 m).",
+    body: "From here the two programs do the rest, behind safety checks and live finality progress bars. Alice's program puts the NOID into the swap contract. Once that is final, Bob's program locks his ETH, USDT, USDC, POL, BNB or SOL. Alice's program claims it, which makes the secret public. Bob's program reads the secret and claims the NOID, and both programs sweep leftovers to the payout addresses. If the swap stops, Bob's funds return after the counterparty timelock (about 2 h 20 m on EVM, ~1 h on Solana) and Alice's NOID after about 6 h 45 m (~4 h 34 m on Solana).",
     meta: [
       { text: "A normal swap takes about 50 minutes", tone: "safe" },
       { text: "Keep both computers on until it is done (Bob has at least 75 minutes to claim)", tone: "due" },

@@ -35,7 +35,7 @@ const HEX32_RE = /^[0-9a-f]{32}$/;
 const HEX64_RE = /^[0-9a-f]{64}$/;
 const AMOUNT_RE = /^[1-9][0-9]{0,29}$/;
 const EXPIRATION_RE = /^[1-9][0-9]{0,9}$/;
-const CHAIN_RE = /^[a-z]{3}$/;
+const CHAIN_RE = /^[a-z]{3,10}$/;
 const NETWORK_RE = /^[a-z]{1,10}$/;
 const ASSET_RE = /^[A-Z]{2,5}$/;
 const B64URL_RE = /^[A-Za-z0-9_-]+$/;
@@ -62,6 +62,30 @@ const NETWORKS = nullMap(
       ["ETH", 18, 1n, 1_000_000_000_000_000_000n],
       ["USDT", 6, 1n, 2_500_000_000n],
       ["USDC", 6, 1n, 2_500_000_000n],
+    ]),
+    networkRow("base", "mainnet", "Base Mainnet", true, 20_000_000_000n, [
+      ["ETH", 18, 1n, 1_000_000_000_000_000_000n],
+      ["USDC", 6, 1n, 2_500_000_000n],
+    ]),
+    networkRow("optimism", "mainnet", "Optimism Mainnet", true, 20_000_000_000n, [
+      ["ETH", 18, 1n, 1_000_000_000_000_000_000n],
+      ["USDC", 6, 1n, 2_500_000_000n],
+      ["USDT", 6, 1n, 2_500_000_000n],
+    ]),
+    networkRow("arbitrum", "mainnet", "Arbitrum One", true, 20_000_000_000n, [
+      ["ETH", 18, 1n, 1_000_000_000_000_000_000n],
+      ["USDC", 6, 1n, 2_500_000_000n],
+      ["USDT", 6, 1n, 2_500_000_000n],
+    ]),
+    networkRow("polygon", "mainnet", "Polygon PoS", true, 20_000_000_000n, [
+      ["POL", 18, 1n, 5_000_000_000_000_000_000_000n],
+      ["USDC", 6, 1n, 2_500_000_000n],
+      ["USDT", 6, 1n, 2_500_000_000n],
+    ]),
+    networkRow("bsc", "mainnet", "BNB Smart Chain", true, 20_000_000_000n, [
+      ["BNB", 18, 1n, 5_000_000_000_000_000_000n],
+      ["USDT", 18, 1n, 2_500n * 10n ** 18n],
+      ["USDC", 18, 1n, 2_500n * 10n ** 18n],
     ]),
     networkRow("eth", "sepolia", "Ethereum Sepolia (testnet)", true, 20_000_000n, [
       ["ETH", 18, 1n, 10_000_000_000_000_000n],
@@ -437,6 +461,9 @@ function buildReview(v, now) {
   const lines = termLines(v).map(([k, val]) => ({ k, v: val }));
   const warnings = ["This card is not signed: anyone can write one. Take an offer only from the board, where it is checked."];
   warnings.push(v.net.testnet ? "This offer is on a test network: no real funds." : "This offer is on a mainnet: real funds.");
+  if (t.chain === "bsc" && (t.asset === "USDT" || t.asset === "USDC")) {
+    warnings.push(`${t.asset} on BNB Smart Chain is a Binance-Peg bridged token custodied by Binance (not native Tether/Circle), carrying custodian, bridge, freeze, and depeg risk.`);
+  }
   const expiresInS = t.expiration - now;
   if (expiresInS < SOON_S) warnings.push("This offer expires in under 5 minutes.");
   return deepFreeze({

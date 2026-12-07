@@ -535,3 +535,50 @@ test("offer-core.js is pure: no DOM, network, storage, environment, require or p
   assert.ok(Object.isFrozen(REASONS) && Object.isFrozen(NETWORKS) && Object.isFrozen(SIDES));
   assert.ok(Object.isFrozen(NETWORKS["eth/sepolia"].assets));
 });
+
+test("v0.5.0 multi-EVM mainnets: Base, Optimism, Arbitrum One, Polygon PoS, BSC (18-dec USDT/USDC + Binance-Peg warning); Base USDT and all testnets refused", () => {
+  const validCases = [
+    { chain: "base", network: "mainnet", asset: "ETH", noid_micro: "5000000", quote_units: "100000000000000000" },
+    { chain: "base", network: "mainnet", asset: "USDC", noid_micro: "10000000", quote_units: "5000000" },
+    { chain: "optimism", network: "mainnet", asset: "USDT", noid_micro: "10000000", quote_units: "5000000" },
+    { chain: "arbitrum", network: "mainnet", asset: "USDC", noid_micro: "10000000", quote_units: "5000000" },
+    { chain: "polygon", network: "mainnet", asset: "POL", noid_micro: "10000000", quote_units: "5000000000000000000000" },
+    { chain: "bsc", network: "mainnet", asset: "BNB", noid_micro: "10000000", quote_units: "5000000000000000000" },
+    { chain: "bsc", network: "mainnet", asset: "USDT", noid_micro: "10000000", quote_units: "2500000000000000000000" },
+    { chain: "bsc", network: "mainnet", asset: "USDC", noid_micro: "10000000", quote_units: "12500000000000000000" },
+  ];
+  for (const c of validCases) {
+    const built = formatOfferCard({ ...BASE, ...c }, { now: NOW });
+    assert.equal(built.ok, true, `${c.chain}/${c.asset}: ${built.reason || ""}`);
+    const parsed = parseOfferCard(built.text, { now: NOW });
+    assert.equal(parsed.ok, true, `${c.chain}/${c.asset}: ${parsed.reason || ""}`);
+    assert.equal(parsed.offer.chain, c.chain);
+    assert.equal(parsed.offer.asset, c.asset);
+    assert.equal(parsed.review.testnet, false);
+    if (c.chain === "bsc" && (c.asset === "USDT" || c.asset === "USDC")) {
+      assert.ok(parsed.review.warnings.some((w) => /Binance-Peg/i.test(w) && /bridge/i.test(w) && /depeg/i.test(w)));
+    }
+  }
+  // Base USDT must fail closed
+  const baseUsdt = formatOfferCard({ ...BASE, chain: "base", network: "mainnet", asset: "USDT", quote_units: "1000000" }, { now: NOW });
+  assert.equal(baseUsdt.ok, false);
+  assert.equal(baseUsdt.code, "unsupported-asset");
+
+  // Polygon > 5,000 POL, BSC > 5 BNB, BSC > 2,500 18-dec USDT must fail closed
+  assert.equal(formatOfferCard({ ...BASE, chain: "polygon", network: "mainnet", asset: "POL", quote_units: "5000000000000000000001" }, { now: NOW }).code, "amount-out-of-range");
+  assert.equal(formatOfferCard({ ...BASE, chain: "bsc", network: "mainnet", asset: "BNB", quote_units: "5000000000000000001" }, { now: NOW }).code, "amount-out-of-range");
+  assert.equal(formatOfferCard({ ...BASE, chain: "bsc", network: "mainnet", asset: "USDT", quote_units: "2500000000000000000001" }, { now: NOW }).code, "amount-out-of-range");
+
+  // New EVM testnets are completely absent (unsupported-network)
+  for (const [chain, network] of [
+    ["base", "sepolia"],
+    ["optimism", "sepolia"],
+    ["arbitrum", "sepolia"],
+    ["polygon", "amoy"],
+    ["bsc", "testnet"],
+  ]) {
+    const r = formatOfferCard({ ...BASE, chain, network, asset: "ETH" }, { now: NOW });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, "unsupported-network");
+  }
+});

@@ -154,6 +154,11 @@ export function formatOfferAlert(offer) {
     `Implied rate: ${rateText}`,
     `Expires: ${formatExpiry(offer.expiresAtUtc)}`,
   ];
+  if (f.network === "bsc" && (asset === "USDT" || asset === "USDC")) {
+    lines.push(
+      `Warning: ${asset} on BNB Smart Chain is a Binance-Peg bridged token custodied by Binance (custody, bridge, freeze, and depeg risk).`,
+    );
+  }
   const note = sanitizeAlertText(offer.note, MAX_NOTE_CHARS);
   if (note) lines.push(`Note (untrusted text from the poster): ${note}`);
   const id = typeof offer.eventId === "string" && HEX64_RE.test(offer.eventId) ? offer.eventId.slice(0, 12) : "unknown";

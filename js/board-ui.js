@@ -34,6 +34,8 @@ import {
   getAssetSpec,
   inspectInput,
   isBoardEligible,
+  isEvmMainnetNetwork,
+  nativeAssetForNetwork,
   quotePartyAddress,
   quotePartyKey,
   requirePinnedContract,
@@ -69,12 +71,17 @@ const RAW_JSON_INSPECT_ONLY_MSG =
 const V2_DESKTOP_VERSION_NOTE =
   "Requires No1d Swap v0.3.0+ (v0.2.x desktop builds support native ETH invitations only).";
 
+const MULTI_EVM_DESKTOP_VERSION_NOTE =
+  "Requires No1d Swap v0.5.0+ (Base, Optimism, Arbitrum One, Polygon PoS, and BNB Smart Chain were added in v0.5.0).";
+
 const CHAIN_DESKTOP_NOTE =
   "A Solana offer cannot be launched or funded from this page. Taking one needs a desktop version that supports Solana swaps: check the Download page, then copy the code into the program.";
 
 function assetSlug(asset) {
   if (asset === "USDT") return "usdt";
   if (asset === "USDC") return "usdc";
+  if (asset === "POL") return "pol";
+  if (asset === "BNB") return "bnb";
   if (asset === "SOL") return "sol";
   return "eth";
 }
@@ -82,20 +89,33 @@ function assetSlug(asset) {
 function pairBadgeClass(asset) {
   if (asset === "USDT") return "badge badge-usdt";
   if (asset === "USDC") return "badge badge-usdc";
+  if (asset === "POL") return "badge badge-pair-pol";
+  if (asset === "BNB") return "badge badge-pair-bnb";
   if (asset === "SOL") return "badge badge-pair-sol";
   return "badge badge-pair-eth";
 }
 
-function issuerRiskNote(asset, issuer, chain = "ethereum") {
+function issuerRiskNote(asset, issuer, chain = "ethereum", network = "mainnet") {
+  if (chain === "ethereum" && (network === "bsc" || issuer === "Binance-Peg")) {
+    return `Issuer & bridge risk (Binance-Peg): ${asset} on BNB Smart Chain is a Binance-Peg bridged ERC-20 token custodied by Binance (not native Tether/Circle), carrying custodian, bridge, freeze, and $1 depeg risk.`;
+  }
   const name = issuer || (asset === "USDT" ? "Tether" : asset === "USDC" ? "Circle" : "the issuer");
   const kind = chain === "solana" ? "SPL token" : "ERC-20 token";
   const what = chain === "solana" ? "token accounts" : "addresses";
   return `Issuer risk (${name}): ${asset} is a centralized ${kind}; ${name} can freeze ${what} on-chain and the $1 peg is not guaranteed.`;
 }
 
+function boardChainKey(f) {
+  if (chainOfFields(f) === "solana") return "solana";
+  if (f && f.network && f.network !== "mainnet") return f.network;
+  return "ethereum";
+}
+
 /** Label for Bob's quote-side address, by chain. */
 function quotePartyLabel(f) {
-  return chainOfFields(f) === "solana" ? "Bob's Solana address" : "Bob's Ethereum address";
+  if (chainOfFields(f) === "solana") return "Bob's Solana address";
+  if (f && f.network && f.network !== "mainnet") return "Bob's EVM address";
+  return "Bob's Ethereum address";
 }
 
 /** Rows that describe the on-chain program and token mint of a Solana offer. */
@@ -109,14 +129,16 @@ function chainContractRows(f) {
 }
 
 /**
- * The board lists mainnet offers on Ethereum and Solana only. Test networks and Bitcoin codes
- * decode (the codec keeps parity with the desktop program) but are never listed or handed off.
+ * The board lists mainnet offers on the 6 deployed EVM mainnets (Ethereum, Base, Optimism,
+ * Arbitrum One, Polygon PoS, BNB Smart Chain) and Solana Mainnet only. Test networks and
+ * Bitcoin codes decode (parity with the desktop program) but are never listed or handed off.
  * @param {{ ok: boolean, fields?: object }} decoded
  */
 export function isListable(decoded) {
   if (!decoded || decoded.ok !== true || !decoded.fields || !isBoardEligible(decoded)) return false;
   const chain = chainOfFields(decoded.fields);
-  return (chain === "ethereum" || chain === "solana") && decoded.fields.network === "mainnet";
+  if (chain === "ethereum") return isEvmMainnetNetwork(decoded.fields.network);
+  return chain === "solana" && decoded.fields.network === "mainnet";
 }
 
 /**
@@ -125,6 +147,8 @@ export function isListable(decoded) {
  * Every asset compares its displayed `NOID / <ASSET>` headline rate against
  * the matching reference rate:
  * - `ETH`: `NOID / ETH` against `snap.impliedNoidPerEth` (requires ETH & NOID quotes).
+ * - `POL`: `NOID / POL` against `snap.impliedNoidPerPol` (requires POL & NOID quotes).
+ * - `BNB`: `NOID / BNB` against `snap.impliedNoidPerBnb` (requires BNB & NOID quotes).
  * - `USDT` / `USDC`: `NOID / <ASSET>` against `1 / snap.noidUsd` (`" ($1 peg assumed)"`;
  *   works even when `eth_usd === null`).
  * Returns `null` for non-mainnet offers, stale/expired/muted snapshots, or invalid rates.
@@ -135,7 +159,7 @@ export function isListable(decoded) {
 export function computeOfferReferenceDiffText(fields, snap) {
   if (!fields || typeof fields !== "object") return null;
   if (chainOfFields(fields) !== "ethereum") return null;
-  const asset = fields.asset || "ETH";
+  const asset = fields.asset || nativeAssetForNetwork(fields.network);
   if (!canShowOfferReferenceDiff(snap, fields.network, asset)) {
     return null;
   }
@@ -148,6 +172,14 @@ export function computeOfferReferenceDiffText(fields, snap) {
       snap.impliedNoidPerEth,
       "ETH",
     );
+  }
+  if (asset === "POL") {
+    const decodedOfferNoidPerPol = Number(fields.noid_amount) / Number(quoteAmount);
+    return formatReferenceDiff(decodedOfferNoidPerPol, snap.impliedNoidPerPol, "POL");
+  }
+  if (asset === "BNB") {
+    const decodedOfferNoidPerBnb = Number(fields.noid_amount) / Number(quoteAmount);
+    return formatReferenceDiff(decodedOfferNoidPerBnb, snap.impliedNoidPerBnb, "BNB");
   }
   if (asset === "USDT" || asset === "USDC") {
     const decodedOfferNoidPerQuote =
@@ -515,7 +547,7 @@ function createHandoffModalController() {
       return;
     }
     if (!isListable(decoded)) {
-      showToast("Refused — only Ethereum and Solana mainnet offers can be shown here.");
+      showToast("Refused — only supported mainnet offers can be shown here.");
       return;
     }
     if (chainOfFields(decoded.fields) !== "ethereum") {
@@ -535,8 +567,9 @@ function createHandoffModalController() {
     }
 
     const f = decoded.fields;
-    const asset = f.asset || "ETH";
+    const asset = f.asset || nativeAssetForNetwork(f.network);
     const isErc20 = asset === "USDT" || asset === "USDC";
+    const isMultiEvm = f.network !== "mainnet";
     const quoteAmount = f.quote_amount || f.eth_amount;
     const code = decoded.canonicalCode;
     const uri = uriBuilt.uri;
@@ -573,8 +606,14 @@ function createHandoffModalController() {
       }),
     ]);
 
-    const versionNotice =
-      isErc20 || f.invite_version === 2
+    const versionNotice = isMultiEvm
+      ? el("div", { className: "validation-banner is-warn" }, [
+          el("strong", { text: "Requires No1d Swap v0.5.0+: " }),
+          el("span", {
+            text: `${f.network_label} invitations require No1d Swap v0.5.0 or newer.`,
+          }),
+        ])
+      : isErc20 || f.invite_version === 2
         ? el("div", { className: "validation-banner is-warn" }, [
             el("strong", { text: "Requires No1d Swap v0.3.0+: " }),
             el("span", {
@@ -585,9 +624,11 @@ function createHandoffModalController() {
 
     const fallbackGuide = el("p", {
       id: descId,
-      text: isErc20
-        ? "Copy the no1dinv1: code and paste it into Alice's New Swap form in No1d Swap v0.3.0+ (no link handler is registered, so there is no launch button). Verify every amount, token address, HTLC contract, cap, and the 4×4 check line inside the desktop app."
-        : `Copy the no1dinv1: code and paste it into Alice's New Swap form in the desktop program (target release ${APP_VERSION}; this release has no link handler, so there is no launch button). Verify every amount, address, cap, and the 4×4 check line inside the desktop app.`,
+      text: isMultiEvm
+        ? `Copy the no1dinv1: code and paste it into Alice's New Swap form in No1d Swap v0.5.0+ (no link handler is registered, so there is no launch button). Verify the network (${f.network_label}), amounts, contract, cap, and the 4×4 check line inside the desktop app.`
+        : isErc20
+          ? "Copy the no1dinv1: code and paste it into Alice's New Swap form in No1d Swap v0.3.0+ (no link handler is registered, so there is no launch button). Verify every amount, token address, HTLC contract, cap, and the 4×4 check line inside the desktop app."
+          : `Copy the no1dinv1: code and paste it into Alice's New Swap form in the desktop program (target release ${APP_VERSION}; this release has no link handler, so there is no launch button). Verify every amount, address, cap, and the 4×4 check line inside the desktop app.`,
     });
 
     const summaryRows = [
@@ -649,7 +690,7 @@ function createHandoffModalController() {
       summaryRows.push(
         el("div", { className: "kv-row" }, [
           el("dt", { text: "Issuer risk" }),
-          el("dd", { text: issuerRiskNote(asset, f.issuer) }),
+          el("dd", { text: issuerRiskNote(asset, f.issuer, "ethereum", f.network) }),
         ]),
       );
     }
@@ -883,6 +924,8 @@ export function mountBoardWidgets(options = {}) {
       { id: "ETH", label: "NOID / ETH" },
       { id: "USDT", label: "NOID / USDT" },
       { id: "USDC", label: "NOID / USDC" },
+      { id: "POL", label: "NOID / POL" },
+      { id: "BNB", label: "NOID / BNB" },
       { id: "SOL", label: "NOID / SOL" },
     ];
 
@@ -907,7 +950,7 @@ export function mountBoardWidgets(options = {}) {
       pairSegGroup.appendChild(btn);
     }
 
-    // Chain filter: the same stablecoin pair exists on Ethereum and on Solana
+    // Chain filter: all 7 deployed mainnets (Ethereum L1, Base, Optimism, Arbitrum One, Polygon PoS, BSC, Solana)
     const chainFilterButtons = new Map();
     const chainSegGroup = el("div", {
       className: "seg",
@@ -917,6 +960,11 @@ export function mountBoardWidgets(options = {}) {
     for (const opt of [
       { id: "all", label: "All" },
       { id: "ethereum", label: "Ethereum" },
+      { id: "base", label: "Base" },
+      { id: "optimism", label: "Optimism" },
+      { id: "arbitrum", label: "Arbitrum" },
+      { id: "polygon", label: "Polygon" },
+      { id: "bsc", label: "BSC" },
       { id: "solana", label: "Solana" },
     ]) {
       const btn = el("button", {
@@ -1105,7 +1153,8 @@ export function mountBoardWidgets(options = {}) {
       const f = decoded.fields;
       const chain = chainOfFields(f);
       const isSolana = chain === "solana";
-      const asset = f.asset || "ETH";
+      const isMultiEvm = !isSolana && f.network !== "mainnet";
+      const asset = f.asset || nativeAssetForNetwork(f.network);
       const hasIssuer = asset === "USDT" || asset === "USDC";
       const isErc20 = !isSolana && hasIssuer;
       const quoteAmount = f.quote_amount || f.eth_amount;
@@ -1131,7 +1180,10 @@ export function mountBoardWidgets(options = {}) {
               });
 
       const badges = [
-        el("span", { className: "badge badge-mainnet", text: isSolana ? f.network_label : "Mainnet" }),
+        el("span", {
+          className: "badge badge-mainnet",
+          text: isSolana || isMultiEvm ? f.network_label : "Mainnet",
+        }),
         el("span", {
           className: pairBadgeClass(asset),
           text: `NOID / ${asset}`,
@@ -1145,6 +1197,14 @@ export function mountBoardWidgets(options = {}) {
             className: "badge badge-neutral",
             title: CHAIN_DESKTOP_NOTE,
             text: "Copy-only",
+          }),
+        );
+      } else if (isMultiEvm) {
+        badges.push(
+          el("span", {
+            className: "badge badge-neutral",
+            title: MULTI_EVM_DESKTOP_VERSION_NOTE,
+            text: "v0.5.0+",
           }),
         );
       } else if (isErc20 || f.invite_version === 2) {
@@ -1366,7 +1426,7 @@ export function mountBoardWidgets(options = {}) {
           el("div", { className: "offer-addr-row" }, [
             el("span", {
               className: "offer-addr-label",
-              text: `Allowlisted ERC-20 token contract (${asset}, 6 decimals)`,
+              text: `Allowlisted ERC-20 token contract (${asset}, ${f.quote_decimals} decimals)`,
             }),
             el("span", { className: "offer-addr-val", text: f.token }),
           ]),
@@ -1396,10 +1456,18 @@ export function mountBoardWidgets(options = {}) {
       }
 
       if (isErc20) {
+        const verNote = isMultiEvm ? MULTI_EVM_DESKTOP_VERSION_NOTE : V2_DESKTOP_VERSION_NOTE;
         detailRows.push(
           el("span", {
             className: "form-hint",
-            text: `${issuerRiskNote(asset, f.issuer)} ${V2_DESKTOP_VERSION_NOTE}`,
+            text: `${issuerRiskNote(asset, f.issuer, "ethereum", f.network)} ${verNote}`,
+          }),
+        );
+      } else if (isMultiEvm) {
+        detailRows.push(
+          el("span", {
+            className: "form-hint",
+            text: MULTI_EVM_DESKTOP_VERSION_NOTE,
           }),
         );
       } else if (isSolana) {
@@ -1562,10 +1630,10 @@ export function mountBoardWidgets(options = {}) {
 
       const filtered = all.filter((entry) => {
         const f = entry.decoded.fields;
-        if (state.chainFilter !== "all" && chainOfFields(f) !== state.chainFilter) {
+        if (state.chainFilter !== "all" && boardChainKey(f) !== state.chainFilter) {
           return false;
         }
-        if (state.pairFilter !== "all" && (f.asset || "ETH") !== state.pairFilter) {
+        if (state.pairFilter !== "all" && (f.asset || nativeAssetForNetwork(f.network)) !== state.pairFilter) {
           return false;
         }
         return true;
@@ -1997,7 +2065,7 @@ export function mountBoardWidgets(options = {}) {
           el("div", { className: "validation-banner is-neutral" }, [
             el("span", {
               text:
-                "Paste an invitation code above (or click Inspect on a listing) to decode its fields, checksum, pinned contract, and caps locally. A listing is not a check. The program checks the terms; the miner limit still applies to whoever sells the other coin (ETH, USDT, USDC or SOL).",
+                "Paste an invitation code above (or click Inspect on a listing) to decode its fields, checksum, pinned contract, and caps locally. A listing is not a check. The program checks the terms; the miner limit still applies to whoever sells the other coin (ETH, POL, BNB, USDT, USDC or SOL).",
             }),
           ]),
         );
@@ -2035,9 +2103,9 @@ export function mountBoardWidgets(options = {}) {
         inspectResultBox.appendChild(
           el("div", { className: "board-shell" }, [
             el("div", { className: "validation-banner is-invalid" }, [
-              el("strong", { text: "Refused — not an Ethereum or Solana mainnet invitation: " }),
+              el("strong", { text: "Refused — not a supported mainnet invitation: " }),
               el("span", {
-                text: "This page checks Ethereum and Solana mainnet invitation codes only. Check any other code in the desktop program.",
+                text: "This page checks Ethereum, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, and Solana mainnet invitation codes only. Check any other code in the desktop program.",
               }),
             ]),
             el("p", { className: "form-hint", text: BOARD_WARNING }),
@@ -2068,8 +2136,9 @@ export function mountBoardWidgets(options = {}) {
 
       inspectTextarea.removeAttribute("aria-invalid");
       const f = res.fields;
-      const asset = f.asset || "ETH";
+      const asset = f.asset || nativeAssetForNetwork(f.network);
       const isErc20 = asset === "USDT" || asset === "USDC";
+      const isMultiEvm = f.network !== "mainnet";
       const quoteAmount = f.quote_amount || f.eth_amount;
       const slug = assetSlug(asset);
       const spec = NETWORK_SPECS[f.network];
@@ -2088,7 +2157,16 @@ export function mountBoardWidgets(options = {}) {
         el("div", { className: "validation-banner is-neutral", text: bannerMsg }),
       );
 
-      if (isErc20 || f.invite_version === 2) {
+      if (isMultiEvm) {
+        wrapper.appendChild(
+          el("div", { className: "validation-banner is-warn" }, [
+            el("strong", { text: "Requires No1d Swap v0.5.0+: " }),
+            el("span", {
+              text: `${f.network_label} invitations require No1d Swap v0.5.0 or newer.`,
+            }),
+          ]),
+        );
+      } else if (isErc20 || f.invite_version === 2) {
         wrapper.appendChild(
           el("div", { className: "validation-banner is-warn" }, [
             el("strong", { text: "Requires No1d Swap v0.3.0+: " }),
@@ -2184,7 +2262,7 @@ export function mountBoardWidgets(options = {}) {
           el("dd", { className: "num break-all", text: f.bob_noid }),
         ]),
         el("div", { className: "kv-row" }, [
-          el("dt", { text: "Bob's Ethereum address" }),
+          el("dt", { text: quotePartyLabel(f) }),
           el("dd", { className: "num break-all", text: f.bob_eth }),
         ]),
       ];
@@ -2232,7 +2310,7 @@ export function mountBoardWidgets(options = {}) {
         kvRows.push(
           el("div", { className: "kv-row" }, [
             el("dt", { text: "Issuer risk" }),
-            el("dd", { text: issuerRiskNote(asset, f.issuer) }),
+            el("dd", { text: issuerRiskNote(asset, f.issuer, "ethereum", f.network) }),
           ]),
         );
       }

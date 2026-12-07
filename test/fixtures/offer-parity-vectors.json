@@ -69,6 +69,131 @@
      }
     }
    },
+   "base/mainnet": {
+    "chain": "base",
+    "network": "mainnet",
+    "label": "Base Mainnet",
+    "enabled": true,
+    "testnet": false,
+    "noidMin": "10000",
+    "noidMax": "20000000000",
+    "assets": {
+     "ETH": {
+      "decimals": 18,
+      "min": "1",
+      "max": "1000000000000000000"
+     },
+     "USDC": {
+      "decimals": 6,
+      "min": "1",
+      "max": "2500000000"
+     }
+    }
+   },
+   "optimism/mainnet": {
+    "chain": "optimism",
+    "network": "mainnet",
+    "label": "Optimism Mainnet",
+    "enabled": true,
+    "testnet": false,
+    "noidMin": "10000",
+    "noidMax": "20000000000",
+    "assets": {
+     "ETH": {
+      "decimals": 18,
+      "min": "1",
+      "max": "1000000000000000000"
+     },
+     "USDC": {
+      "decimals": 6,
+      "min": "1",
+      "max": "2500000000"
+     },
+     "USDT": {
+      "decimals": 6,
+      "min": "1",
+      "max": "2500000000"
+     }
+    }
+   },
+   "arbitrum/mainnet": {
+    "chain": "arbitrum",
+    "network": "mainnet",
+    "label": "Arbitrum One",
+    "enabled": true,
+    "testnet": false,
+    "noidMin": "10000",
+    "noidMax": "20000000000",
+    "assets": {
+     "ETH": {
+      "decimals": 18,
+      "min": "1",
+      "max": "1000000000000000000"
+     },
+     "USDC": {
+      "decimals": 6,
+      "min": "1",
+      "max": "2500000000"
+     },
+     "USDT": {
+      "decimals": 6,
+      "min": "1",
+      "max": "2500000000"
+     }
+    }
+   },
+   "polygon/mainnet": {
+    "chain": "polygon",
+    "network": "mainnet",
+    "label": "Polygon PoS",
+    "enabled": true,
+    "testnet": false,
+    "noidMin": "10000",
+    "noidMax": "20000000000",
+    "assets": {
+     "POL": {
+      "decimals": 18,
+      "min": "1",
+      "max": "5000000000000000000000"
+     },
+     "USDC": {
+      "decimals": 6,
+      "min": "1",
+      "max": "2500000000"
+     },
+     "USDT": {
+      "decimals": 6,
+      "min": "1",
+      "max": "2500000000"
+     }
+    }
+   },
+   "bsc/mainnet": {
+    "chain": "bsc",
+    "network": "mainnet",
+    "label": "BNB Smart Chain",
+    "enabled": true,
+    "testnet": false,
+    "noidMin": "10000",
+    "noidMax": "20000000000",
+    "assets": {
+     "BNB": {
+      "decimals": 18,
+      "min": "1",
+      "max": "5000000000000000000"
+     },
+     "USDT": {
+      "decimals": 18,
+      "min": "1",
+      "max": "2500000000000000000000"
+     },
+     "USDC": {
+      "decimals": 18,
+      "min": "1",
+      "max": "2500000000000000000000"
+     }
+    }
+   },
    "eth/sepolia": {
     "chain": "eth",
     "network": "sepolia",

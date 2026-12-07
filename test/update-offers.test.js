@@ -2785,7 +2785,7 @@ import { CHAIN_FIXTURES } from "./chain-fixtures.mjs";
 const CHAIN_NOW_CTX = { nowSec: BASE_NOW_SEC, minPowBits: 8 };
 
 test("ALLOWED_NETWORKS is mainnet only: no test network, no Bitcoin", () => {
-  assert.deepEqual([...ALLOWED_NETWORKS], ["mainnet"]);
+  assert.deepEqual([...ALLOWED_NETWORKS], ["mainnet", "base", "optimism", "arbitrum", "polygon", "bsc"]);
   assert.equal(Object.isFrozen(ALLOWED_NETWORKS), true);
 });
 
@@ -2949,3 +2949,86 @@ function chainCode(obj) {
   const csum = Buffer.from(sha256(payload).subarray(0, 4));
   return `no1dinv1:${Buffer.concat([payload, csum]).toString("base64url")}`;
 }
+
+test("v0.5.0 multi-EVM crawler: accepts all 5 new EVM mainnets (including 18-dec BSC USDT/USDC), refuses Base USDT, unpinned contracts, and all testnets", () => {
+  const bobNoid = encodeBech32m(new Uint8Array(32).fill(0x61), "o");
+  const bobEth = toChecksumAddress("0x6100000000000000000000000000000000000061");
+  const multiNativePin = "0xa37960E5Fc51A90CA397c5221BFB7422EBC77733";
+  const multiErc20Pin = "0x7a39A989e423a34Fe9f000dbad90A66Da6A7afE8";
+
+  const validOffers = [
+    encodeInvite({ network: "base", asset: "ETH", noidAmount: "100", quoteAmount: "0.05", bobNoid, bobEth }),
+    encodeInvite({ network: "base", asset: "USDC", noidAmount: "100", tokenAmount: "50", bobNoid, bobEth }),
+    encodeInvite({ network: "optimism", asset: "USDT", noidAmount: "100", tokenAmount: "50", bobNoid, bobEth }),
+    encodeInvite({ network: "arbitrum", asset: "USDC", noidAmount: "100", tokenAmount: "50", bobNoid, bobEth }),
+    encodeInvite({ network: "polygon", asset: "POL", noidAmount: "500", quoteAmount: "2500", bobNoid, bobEth }),
+    encodeInvite({ network: "polygon", asset: "USDT", noidAmount: "100", tokenAmount: "50", bobNoid, bobEth }),
+    encodeInvite({ network: "bsc", asset: "BNB", noidAmount: "500", quoteAmount: "2.5", bobNoid, bobEth }),
+    encodeInvite({ network: "bsc", asset: "USDT", noidAmount: "500", tokenAmount: "250", bobNoid, bobEth }),
+    encodeInvite({ network: "bsc", asset: "USDC", noidAmount: "500", tokenAmount: "250", bobNoid, bobEth }),
+  ];
+
+  for (const [idx, enc] of validOffers.entries()) {
+    assert.equal(enc.ok, true, `encode #${idx}: ${enc.error || ""}`);
+    const ev = makeSignedOfferEvent({
+      code: enc.canonicalCode,
+      d: `b${idx}00112233445566778899aabbccddee`.slice(0, 32),
+    });
+    const res = validateOfferEvent(ev, CHAIN_NOW_CTX);
+    assert.equal(res.ok, true, `validate #${idx} (${enc.fields.network}/${enc.fields.asset}): ${res.reason || ""}`);
+    if (enc.fields.network === "bsc" && (enc.fields.asset === "USDT" || enc.fields.asset === "USDC")) {
+      assert.equal(res.offer.decoded.fields.quote_decimals, 18);
+      assert.equal(res.offer.decoded.fields.issuer, "Binance-Peg");
+    }
+  }
+
+  // Unpinned contract on Optimism/BSC/Polygon must be refused
+  const unpinnedCode = chainCode({
+    kind: "no1d-swap-invitation",
+    v: 1,
+    network: "polygon",
+    contract: "0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70", // L1 pin instead of multi-EVM pin
+    contract_version: 1,
+    noid_micronoid: "100000000",
+    eth_wei: "1000000000000000000",
+    bob_noid: bobNoid,
+    bob_eth: bobEth,
+  });
+  assert.equal(validateOfferEvent(makeSignedOfferEvent({ code: unpinnedCode }), CHAIN_NOW_CTX).ok, false);
+
+  // Base USDT must be refused
+  const baseUsdtCode = chainCode({
+    kind: "no1d-swap-invitation",
+    v: 2,
+    network: "base",
+    asset: "USDT",
+    token: "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+    contract: multiErc20Pin,
+    contract_version: 1,
+    noid_micronoid: "100000000",
+    token_amount: "50000000",
+    bob_noid: bobNoid,
+    bob_eth: bobEth,
+  });
+  assert.equal(validateOfferEvent(makeSignedOfferEvent({ code: baseUsdtCode }), CHAIN_NOW_CTX).ok, false);
+
+  // Even with widened allowedNetworks, every testnet must stay refused
+  for (const net of ["sepolia", "base-sepolia", "optimism-sepolia", "arbitrum-sepolia", "polygon-amoy", "bsc-testnet"]) {
+    const code = chainCode({
+      kind: "no1d-swap-invitation",
+      v: 1,
+      network: net,
+      contract: net === "sepolia" ? "0x48Ce4D6cf3c175737532017e82B9261b51F8E5eF" : multiNativePin,
+      contract_version: 1,
+      noid_micronoid: "1000000",
+      eth_wei: "1000000000000000",
+      bob_noid: bobNoid,
+      bob_eth: bobEth,
+    });
+    const res = validateOfferEvent(makeSignedOfferEvent({ code }), {
+      ...CHAIN_NOW_CTX,
+      allowedNetworks: [...ALLOWED_NETWORKS, net],
+    });
+    assert.equal(res.ok, false, `testnet ${net} must never be accepted`);
+  }
+});

@@ -8,6 +8,9 @@ import { fileURLToPath } from "node:url";
 import {
   ASSET_SPECS,
   ERC20_HTLC_CODE_HASH,
+  ERC20_V2_HTLC_CODE_HASH,
+  MULTI_EVM_ERC20_PIN,
+  MULTI_EVM_NATIVE_PIN,
   NETWORK_SPECS,
   decodeInvite,
   encodeBech32m,
@@ -77,7 +80,7 @@ test("F-21 & L-LOW-10: no visible no1d-invite advertising, stale miner gates, or
   const html = allPagesHtml();
   assert.doesNotMatch(html, /about hourly/i);
   assert.match(html, /every 10 minutes/i);
-  const releaseTagMatches = html.match(/releases\/tag\/v0\.4\.0/g) || [];
+  const releaseTagMatches = html.match(/releases\/tag\/v0\.5\.0/g) || [];
   const wiredLinks = html.match(/data-release-link/g) || [];
   assert.ok(releaseTagMatches.length >= 4);
   assert.equal(wiredLinks.length, releaseTagMatches.length);
@@ -342,7 +345,10 @@ test("v0.3.0 ERC-20 UI: mainnet-only board, pair filter (USDT before USDC), card
       (n) => n.getAttribute("aria-labelledby") === "board-pair-filter-label",
     );
     assert.ok(pairGroup);
-    assert.deepEqual(pairGroup.children.map((b) => b.textContent), ["All", "NOID / ETH", "NOID / USDT", "NOID / USDC", "NOID / SOL"]);
+    assert.deepEqual(
+      pairGroup.children.map((b) => b.textContent),
+      ["All", "NOID / ETH", "NOID / USDT", "NOID / USDC", "NOID / POL", "NOID / BNB", "NOID / SOL"],
+    );
     assert.equal(findOne(boardRoot, (n) => n.getAttribute("aria-labelledby") === "board-network-filter-label"), null);
 
     // 2. The cards carry the Mainnet badge, token contract and Tether/Circle notes, and nothing names a test network
@@ -449,7 +455,7 @@ test("v0.3.0 ERC-20 UI: mainnet-only board, pair filter (USDT before USDC), card
     assert.equal(resolveOfferForDisplay({ code: sepolia.canonicalCode }), null);
     inspectTextarea.value = sepolia.canonicalCode;
     inspectTextarea.dispatch("input");
-    assert.match(inspectRegion.textContent, /Refused — not an Ethereum or Solana mainnet invitation/);
+    assert.match(inspectRegion.textContent, /Refused — not a supported mainnet invitation/);
     assert.equal(findOne(inspectRegion, (n) => n.tagName === "BUTTON"), null);
 
     // 6d. An empty pair shows plain empty copy (not "not yet deployed")
@@ -949,12 +955,12 @@ test("L-14, L-15, L-16, L-18 & M-11 CSS/HTML/README static audit fixes", () => {
   // L-15: the board ships no built-in sample offers and no Sepolia sample lookup
   assert.doesNotMatch(src, /DEMO_OFFERS|firstSepolia|SAMPLE_CANONICAL_CODES/);
 
-  // L-16: zero double-space or stray-space typos around v0.4.0 in index.html
+  // L-16: zero double-space or stray-space typos around v0.5.0 in index.html
   const html = allPagesHtml();
-  assert.doesNotMatch(html, /v0\.4\.0<\/span>\s+\./);
-  assert.doesNotMatch(html, /v0\.4\.0<\/span> {2,}for /);
-  // Live signed v0.4.0 release links active
-  assert.match(html, /releases\/tag\/v0\.4\.0/);
+  assert.doesNotMatch(html, /v0\.5\.0<\/span>\s+\./);
+  assert.doesNotMatch(html, /v0\.5\.0<\/span> {2,}for /);
+  // Live signed v0.5.0 release links active
+  assert.match(html, /releases\/tag\/v0\.5\.0/);
 
   // L-18: assets/fonts/README.md matches Inter-OFL.txt copyright verbatim
   const fontsReadme = readFileSync(path.join(ROOT_DIR, "assets", "fonts", "README.md"), "utf8");
@@ -972,13 +978,14 @@ test("v0.3.0 ERC-20 launch copy: caps, Tether/Circle issuer risks, #contracts Ma
   assert.doesNotMatch(html, /5e9011/i, "index.html must contain zero Sepolia 5E9011 placeholder strings");
   assert.doesNotMatch(html, /Not yet deployed — fail-closed/i, "index.html must not claim Mainnet HTLCPoseidonERC20 is undeployed");
   assert.doesNotMatch(html, /fail-closed until deployed/i, "index.html hero must not claim Mainnet ERC-20 is undeployed");
-  assert.doesNotMatch(html, /releases\/tag\/v0\.2\.1/, "download links must point to signed v0.4.0 release");
-  assert.doesNotMatch(html, /releases\/tag\/v0\.3\.0/, "download links must point to signed v0.4.0 release");
-  assert.match(html, /releases\/tag\/v0\.4\.0/);
+  assert.doesNotMatch(html, /releases\/tag\/v0\.2\.1/, "download links must point to signed v0.5.0 release");
+  assert.doesNotMatch(html, /releases\/tag\/v0\.3\.0/, "download links must point to signed v0.5.0 release");
+  assert.doesNotMatch(html, /releases\/tag\/v0\.4\.0/, "download links must point to signed v0.5.0 release");
+  assert.match(html, /releases\/tag\/v0\.5\.0/);
 
   // USDT listed before USDC in title, hero, caps, stablecoin risks, contracts, and download copy
   assert.match(html, /NOID ↔ ETH, USDT &amp; USDC/);
-  assert.match(html, /v0\.4\.0.*NOID.*USDT.*NOID.*USDC/s);
+  assert.match(html, /v0\.5\.0.*NOID.*USDT.*NOID.*USDC/s);
 
   // Per-swap caps: Mainnet only (20,000 NOID / 1 ETH / 2,500 USDT / 2,500 USDC); the page names no test network
   assert.match(html, /20,000 NOID/);
@@ -1039,6 +1046,12 @@ test("v0.3.0 ERC-20 launch copy: caps, Tether/Circle issuer risks, #contracts Ma
   assert.match(contractsSection, /keccak256/i);
   assert.match(contractsSection, /js\/invite-codec\.js/);
   assert.match(contractsSection, /swap-cli\/src\/params\.rs/);
+  assert.match(contractsSection, new RegExp(MULTI_EVM_NATIVE_PIN));
+  assert.match(contractsSection, new RegExp(MULTI_EVM_ERC20_PIN));
+  assert.match(contractsSection, new RegExp(ERC20_V2_HTLC_CODE_HASH));
+  assert.match(limitsSection, /Binance-Peg/i);
+  assert.match(limitsSection, /5,000 POL/);
+  assert.match(limitsSection, /5 BNB/);
 });
 
 test("social preview metadata: self-hosted 1200x630 og-card.png, Open Graph & Twitter tags, and consistent data-release-version", () => {
@@ -1065,7 +1078,7 @@ test("social preview metadata: self-hosted 1200x630 og-card.png, Open Graph & Tw
   const releaseSpans = [...allPagesHtml().matchAll(/<span data-release-version>([^<]+)<\/span>/g)].map((m) => m[1]);
   assert.ok(releaseSpans.length >= 6, "expected data-release-version spans on the site pages");
   for (const ver of releaseSpans) {
-    assert.equal(ver, "v0.4.0", `stale static data-release-version span: ${ver}`);
+    assert.equal(ver, "v0.5.0", `stale static data-release-version span: ${ver}`);
   }
 });
 
@@ -1178,15 +1191,21 @@ test("Solana mainnet offers render as copy-only cards with a chain filter; devne
     assert.equal(findOne(boardRoot, (n) => n.tagName === "A" && /no1d-invite/.test(n.getAttribute("href") || "")), null);
 
     const chainGroup = findOne(boardRoot, (n) => n.getAttribute("aria-labelledby") === "board-chain-filter-label");
-    assert.deepEqual(chainGroup.children.map((b) => b.textContent), ["All", "Ethereum", "Solana"]);
+    assert.deepEqual(
+      chainGroup.children.map((b) => b.textContent),
+      ["All", "Ethereum", "Base", "Optimism", "Arbitrum", "Polygon", "BSC", "Solana"],
+    );
     const pairGroup = findOne(boardRoot, (n) => n.getAttribute("aria-labelledby") === "board-pair-filter-label");
-    assert.deepEqual(pairGroup.children.map((b) => b.textContent), ["All", "NOID / ETH", "NOID / USDT", "NOID / USDC", "NOID / SOL"]);
+    assert.deepEqual(
+      pairGroup.children.map((b) => b.textContent),
+      ["All", "NOID / ETH", "NOID / USDT", "NOID / USDC", "NOID / POL", "NOID / BNB", "NOID / SOL"],
+    );
 
     chainGroup.children[1].dispatch("click"); // Ethereum: nothing listed
     assert.match(boardRoot.textContent, /Showing 0 of 2 listings/);
-    chainGroup.children[2].dispatch("click"); // Solana
+    chainGroup.children[7].dispatch("click"); // Solana
     assert.match(boardRoot.textContent, /Showing 2 of 2 listings/);
-    pairGroup.children[4].dispatch("click"); // SOL
+    pairGroup.children[6].dispatch("click"); // SOL
     assert.match(boardRoot.textContent, /Showing 1 of 2 listings/);
     assert.doesNotMatch(boardRoot.textContent, /Issuer risk \(Circle\)/);
     pairGroup.children[0].dispatch("click");
@@ -1284,5 +1303,204 @@ test("Solana UI code keeps the CSP invariants and no launch link", () => {
   for (const [name, text] of [["invite-codec.js", codec], ["board-ui.js", src]]) {
     assert.doesNotMatch(text, /\.innerHTML\b|insertAdjacentHTML|document\.write|\beval\s*\(|new\s+Function/, name);
     assert.doesNotMatch(text, /https?:\/\//, `${name} must carry no third-party URL`);
+  }
+});
+
+test("v0.5.0 multi-EVM board & Inspector: Base/Optimism/Arbitrum/Polygon/BSC cards, 18-dec BSC Binance-Peg advisory, POL/BNB calculator, and fail-closed refusals", async () => {
+  const nowMs = Date.parse("2026-11-26T20:30:00Z");
+  const bobNoid = encodeBech32m(new Uint8Array(32).fill(0x88), "o");
+  const bobEth = toChecksumAddress("0x8800000000000000000000000000000000000088");
+
+  const baseUsdc = encodeInvite({ network: "base", asset: "USDC", noidAmount: "100", tokenAmount: "64", bobNoid, bobEth });
+  const optUsdt = encodeInvite({ network: "optimism", asset: "USDT", noidAmount: "100", tokenAmount: "64", bobNoid, bobEth });
+  const arbEth = encodeInvite({ network: "arbitrum", asset: "ETH", noidAmount: "100", ethAmount: "0.02", bobNoid, bobEth });
+  const polyPol = encodeInvite({ network: "polygon", asset: "POL", noidAmount: "100", ethAmount: "120", bobNoid, bobEth });
+  const bscBnb = encodeInvite({ network: "bsc", asset: "BNB", noidAmount: "100", ethAmount: "0.1", bobNoid, bobEth });
+  const bscUsdt = encodeInvite({ network: "bsc", asset: "USDT", noidAmount: "100", tokenAmount: "64", bobNoid, bobEth });
+  assert.equal(baseUsdc.ok && optUsdt.ok && arbEth.ok && polyPol.ok && bscBnb.ok && bscUsdt.ok, true);
+
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  const elementsById = new Map();
+  const boardRoot = new MockNode("div");
+  boardRoot.setAttribute("id", "bulletin-board-root");
+  elementsById.set("bulletin-board-root", boardRoot);
+  const toolRoot = new MockNode("div");
+  toolRoot.setAttribute("id", "invite-tool-root");
+  elementsById.set("invite-tool-root", toolRoot);
+  const marketRoot = new MockNode("div");
+  marketRoot.setAttribute("id", "market-strip-root");
+  elementsById.set("market-strip-root", marketRoot);
+  const body = new MockNode("body");
+  globalThis.window = { setTimeout: () => 1, clearTimeout: () => {} };
+  globalThis.document = {
+    readyState: "complete",
+    body,
+    activeElement: null,
+    createElement: (tag) => new MockNode(tag),
+    createElementNS: (ns, tag) => new MockNode(tag, ns),
+    createTextNode: (txt) => {
+      const n = new MockNode("#text");
+      n._text = String(txt);
+      return n;
+    },
+    getElementById: (id) => elementsById.get(id) || findOne(body, (n) => n.id === id),
+    querySelector: () => null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+
+  try {
+    const multiSnap = parseMarketSnapshot(
+      {
+        v: 1,
+        generated_at: "2026-11-26T20:25:00Z",
+        sources: {
+          eth_usd: "CoinGecko + Kraken",
+          sol_usd: "CoinGecko + Kraken",
+          pol_usd: "CoinGecko + Kraken",
+          bnb_usd: "CoinGecko + Kraken",
+          noid_usd: "Noidium",
+        },
+        eth_usd: 3200,
+        sol_usd: 200,
+        pol_usd: 0.5,
+        bnb_usd: 640,
+        noid_usd: 0.64,
+        noid_usd_venue: "SafeTrade NOID USDT",
+        noid_volume_24h_usd: 15000,
+        noid_price_ts: "2026-11-26T20:25:00Z",
+        noid_price_stale: false,
+        parano1d: { top_producer_share_pct: 40, window_blocks: 144, measured_at: "2026-11-26T20:25:00Z" },
+        eth_gas_gwei: 12,
+      },
+      nowMs,
+    );
+    await mountMarketStrip({ snapshot: multiSnap });
+    assert.match(marketRoot.textContent, /Polygon PoS/);
+    assert.match(marketRoot.textContent, /BNB Smart Chain/);
+    assert.match(marketRoot.textContent, /Solana/);
+    assert.match(marketRoot.textContent, /\$0\.50/);
+    assert.match(marketRoot.textContent, /\$640\.00/);
+    assert.match(marketRoot.textContent, /\$200\.00/);
+    const calcPolBtn = findOne(marketRoot, (n) => n.tagName === "BUTTON" && n.textContent === "NOID / POL");
+    const calcBnbBtn = findOne(marketRoot, (n) => n.tagName === "BUTTON" && n.textContent === "NOID / BNB");
+    assert.ok(calcPolBtn && calcBnbBtn);
+    calcPolBtn.dispatch("click");
+    assert.match(marketRoot.textContent, /100 NOID ≈ 128 POL/);
+    calcBnbBtn.dispatch("click");
+    assert.match(marketRoot.textContent, /100 NOID ≈ 0\.1 BNB/);
+
+    mountBoardWidgets({
+      offersSnapshot: { ok: true, isSample: true, offersVisible: false, offers: [], relays: [] },
+      extraOffers: [
+        { code: baseUsdc.canonicalCode },
+        { code: optUsdt.canonicalCode },
+        { code: arbEth.canonicalCode },
+        { code: polyPol.canonicalCode },
+        { code: bscBnb.canonicalCode },
+        { code: bscUsdt.canonicalCode },
+      ],
+      nowMs,
+    });
+
+    const boardText = boardRoot.textContent;
+    assert.match(boardText, /Showing 6 of 6 listings/);
+    assert.match(boardText, /Base Mainnet/);
+    assert.match(boardText, /Optimism Mainnet/);
+    assert.match(boardText, /Arbitrum One/);
+    assert.match(boardText, /Polygon PoS/);
+    assert.match(boardText, /BNB Smart Chain/);
+    assert.match(boardText, /NOID \/ POL/);
+    assert.match(boardText, /NOID \/ BNB/);
+    assert.match(boardText, /Requires No1d Swap v0\.5\.0\+/);
+    assert.match(boardText, /18 decimals/);
+    assert.match(boardText, /Issuer & bridge risk \(Binance-Peg\)/i);
+    assert.match(boardText, new RegExp(MULTI_EVM_NATIVE_PIN));
+    assert.match(boardText, new RegExp(MULTI_EVM_ERC20_PIN));
+
+    // Chain filter selects Polygon (index 5) and BSC (index 6)
+    const chainGroup = findOne(boardRoot, (n) => n.getAttribute("aria-labelledby") === "board-chain-filter-label");
+    chainGroup.children[5].dispatch("click");
+    assert.match(boardRoot.textContent, /Showing 1 of 6 listings/);
+    assert.match(boardRoot.textContent, /NOID \/ POL/);
+    chainGroup.children[6].dispatch("click");
+    assert.match(boardRoot.textContent, /Showing 2 of 6 listings/);
+    assert.match(boardRoot.textContent, /Issuer & bridge risk \(Binance-Peg\)/i);
+    chainGroup.children[0].dispatch("click");
+
+    // Inspector: BSC 18-dec USDT surfaces Binance-Peg warning and 18 dec, and handoff modal includes Binance-Peg warning
+    const inspectInput = findOne(toolRoot, (n) => n.id === "inspect-code-input");
+    const inspectRegion = findOne(toolRoot, (n) => n.id === "inspect-result-region");
+    const inspect = (value) => {
+      inspectInput.value = value;
+      inspectInput.dispatch("input");
+      return inspectRegion.textContent;
+    };
+
+    const bscText = inspect(bscUsdt.canonicalCode);
+    assert.match(bscText, /BNB Smart Chain/);
+    assert.match(bscText, /Requires No1d Swap v0\.5\.0\+/);
+    assert.match(bscText, /18 dec/);
+    assert.match(bscText, /Issuer & bridge risk \(Binance-Peg\)/i);
+    const handoffBtn = findOne(inspectRegion, (n) => n.tagName === "BUTTON" && n.textContent === "Open in Desktop");
+    assert.ok(handoffBtn);
+    handoffBtn.dispatch("click");
+    assert.match(body.textContent, /Issuer & bridge risk \(Binance-Peg\)/i);
+    assert.match(body.textContent, /Requires No1d Swap v0\.5\.0\+/);
+
+    // Inspector refuses Base USDT, unpinned contract on Base, and all new EVM testnets
+    const baseUsdtFake = chainWireCode({
+      kind: "no1d-swap-invitation",
+      v: 2,
+      network: "base",
+      asset: "USDT",
+      token: ASSET_SPECS.mainnet.USDT.token,
+      contract: MULTI_EVM_ERC20_PIN,
+      contract_version: 1,
+      noid_micronoid: "100000000",
+      token_amount: "64000000",
+      bob_noid: bobNoid,
+      bob_eth: bobEth,
+    });
+    assert.match(inspect(baseUsdtFake), /unsupported asset|not allowlisted|Refused|rejected/i);
+    assert.equal(findOne(inspectRegion, (n) => n.tagName === "BUTTON"), null);
+
+    const baseUnpinned = chainWireCode({
+      kind: "no1d-swap-invitation",
+      v: 2,
+      network: "base",
+      asset: "USDC",
+      token: ASSET_SPECS.base.USDC.token,
+      contract: "0x1111111111111111111111111111111111111111",
+      contract_version: 1,
+      noid_micronoid: "100000000",
+      token_amount: "64000000",
+      bob_noid: bobNoid,
+      bob_eth: bobEth,
+    });
+    assert.match(inspect(baseUnpinned), /Refused|pinned/i);
+    assert.equal(findOne(inspectRegion, (n) => n.tagName === "BUTTON"), null);
+
+    for (const badNet of ["base-sepolia", "optimism-sepolia", "arbitrum-sepolia", "polygon-amoy", "bsc-testnet", "sepolia"]) {
+      const badCode = chainWireCode({
+        kind: "no1d-swap-invitation",
+        v: 1,
+        network: badNet,
+        contract: MULTI_EVM_NATIVE_PIN,
+        contract_version: 1,
+        noid_micronoid: "5000000",
+        eth_wei: "1000000000000000",
+        bob_noid: bobNoid,
+        bob_eth: bobEth,
+      });
+      assert.match(inspect(badCode), /Refused|unsupported network/i, `expected ${badNet} to be refused`);
+      assert.equal(findOne(inspectRegion, (n) => n.tagName === "BUTTON"), null);
+    }
+    setCurrentSnapshot(null);
+  } finally {
+    setCurrentSnapshot(null);
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin;
   }
 });

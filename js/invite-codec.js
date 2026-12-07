@@ -20,8 +20,22 @@ export const MAX_CODE_CHARS = 6144;
 export const CHECKSUM_BYTES = 4;
 export const MAX_JSON_DEPTH = 8;
 
+export const ETH_HTLC_CODE_HASH =
+  "0xf510d2a368c730339fa7cf5e023bcf2429d5732793f043e03025780bb7043ff3";
 export const ERC20_HTLC_CODE_HASH =
   "0xb9237752a1eaca85e0d07a24d9861a63522b74aceb0211268123de1f840dd624";
+export const ERC20_V2_HTLC_CODE_HASH =
+  "0x3d9a5ca21933ca24ec323a6b46f5b6c5c061aa29d5addd3f518ae53326a36fb3";
+export const MULTI_EVM_NATIVE_PIN = "0xa37960E5Fc51A90CA397c5221BFB7422EBC77733";
+export const MULTI_EVM_ERC20_PIN = "0x7a39A989e423a34Fe9f000dbad90A66Da6A7afE8";
+export const EVM_MAINNET_NETWORKS = Object.freeze([
+  "mainnet",
+  "base",
+  "optimism",
+  "arbitrum",
+  "polygon",
+  "bsc",
+]);
 
 export const KEYS = Object.freeze([
   "kind",
@@ -53,8 +67,11 @@ export const NETWORK_SPECS = Object.freeze({
   mainnet: Object.freeze({
     network: "mainnet",
     profile: "production",
+    chain: "eth",
     label: "Ethereum Mainnet",
     chainId: 1,
+    nativeAsset: "ETH",
+    isMainnet: true,
     pinnedContract: "0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70",
     pinnedErc20Contract: "0x921f6A054D99cAf681D74Ca1508476B914F98507",
     allowedContractVersions: Object.freeze([1]),
@@ -62,12 +79,101 @@ export const NETWORK_SPECS = Object.freeze({
     maxEthWei: 1_000_000_000_000_000_000n,
     maxNoid: "20000",
     maxEth: "1",
+    maxNative: "1",
+  }),
+  base: Object.freeze({
+    network: "base",
+    profile: "base",
+    chain: "base",
+    label: "Base Mainnet",
+    chainId: 8453,
+    nativeAsset: "ETH",
+    isMainnet: true,
+    pinnedContract: MULTI_EVM_NATIVE_PIN,
+    pinnedErc20Contract: MULTI_EVM_ERC20_PIN,
+    allowedContractVersions: Object.freeze([1]),
+    maxNoidMicro: 20_000_000_000n,
+    maxEthWei: 1_000_000_000_000_000_000n,
+    maxNoid: "20000",
+    maxEth: "1",
+    maxNative: "1",
+  }),
+  optimism: Object.freeze({
+    network: "optimism",
+    profile: "optimism",
+    chain: "optimism",
+    label: "Optimism Mainnet",
+    chainId: 10,
+    nativeAsset: "ETH",
+    isMainnet: true,
+    pinnedContract: MULTI_EVM_NATIVE_PIN,
+    pinnedErc20Contract: MULTI_EVM_ERC20_PIN,
+    allowedContractVersions: Object.freeze([1]),
+    maxNoidMicro: 20_000_000_000n,
+    maxEthWei: 1_000_000_000_000_000_000n,
+    maxNoid: "20000",
+    maxEth: "1",
+    maxNative: "1",
+  }),
+  arbitrum: Object.freeze({
+    network: "arbitrum",
+    profile: "arbitrum",
+    chain: "arbitrum",
+    label: "Arbitrum One",
+    chainId: 42161,
+    nativeAsset: "ETH",
+    isMainnet: true,
+    pinnedContract: MULTI_EVM_NATIVE_PIN,
+    pinnedErc20Contract: MULTI_EVM_ERC20_PIN,
+    allowedContractVersions: Object.freeze([1]),
+    maxNoidMicro: 20_000_000_000n,
+    maxEthWei: 1_000_000_000_000_000_000n,
+    maxNoid: "20000",
+    maxEth: "1",
+    maxNative: "1",
+  }),
+  polygon: Object.freeze({
+    network: "polygon",
+    profile: "polygon",
+    chain: "polygon",
+    label: "Polygon PoS",
+    chainId: 137,
+    nativeAsset: "POL",
+    isMainnet: true,
+    pinnedContract: MULTI_EVM_NATIVE_PIN,
+    pinnedErc20Contract: MULTI_EVM_ERC20_PIN,
+    allowedContractVersions: Object.freeze([1]),
+    maxNoidMicro: 20_000_000_000n,
+    maxEthWei: 5_000_000_000_000_000_000_000n,
+    maxNoid: "20000",
+    maxEth: "5000",
+    maxNative: "5000",
+  }),
+  bsc: Object.freeze({
+    network: "bsc",
+    profile: "bsc",
+    chain: "bsc",
+    label: "BNB Smart Chain",
+    chainId: 56,
+    nativeAsset: "BNB",
+    isMainnet: true,
+    pinnedContract: MULTI_EVM_NATIVE_PIN,
+    pinnedErc20Contract: MULTI_EVM_ERC20_PIN,
+    allowedContractVersions: Object.freeze([1]),
+    maxNoidMicro: 20_000_000_000n,
+    maxEthWei: 5_000_000_000_000_000_000n,
+    maxNoid: "20000",
+    maxEth: "5",
+    maxNative: "5",
   }),
   sepolia: Object.freeze({
     network: "sepolia",
     profile: "sepolia",
+    chain: "eth",
     label: "Sepolia Testnet",
     chainId: 11155111,
+    nativeAsset: "ETH",
+    isMainnet: false,
     pinnedContract: "0x48Ce4D6cf3c175737532017e82B9261b51F8E5eF",
     pinnedErc20Contract: "0xDD5e29c87DA2465e0Ecf7cc7805a6fBFBf608B33",
     allowedContractVersions: Object.freeze([1, 2]),
@@ -75,6 +181,7 @@ export const NETWORK_SPECS = Object.freeze({
     maxEthWei: 10_000_000_000_000_000n,
     maxNoid: "20",
     maxEth: "0.01",
+    maxNative: "0.01",
   }),
 });
 
@@ -90,7 +197,7 @@ export const ASSET_SPECS = Object.freeze({
       token: null,
       issuer: null,
       pinnedContract: NETWORK_SPECS.mainnet.pinnedContract,
-      codeHash: "0xf510d2a368c730339fa7cf5e023bcf2429d5732793f043e03025780bb7043ff3",
+      codeHash: ETH_HTLC_CODE_HASH,
       maxBaseUnits: NETWORK_SPECS.mainnet.maxEthWei,
       maxAmount: NETWORK_SPECS.mainnet.maxEth,
     }),
@@ -120,6 +227,213 @@ export const ASSET_SPECS = Object.freeze({
       pinnedContract: NETWORK_SPECS.mainnet.pinnedErc20Contract,
       codeHash: ERC20_HTLC_CODE_HASH,
       maxBaseUnits: 2_500_000_000n,
+      maxAmount: "2500",
+    }),
+  }),
+  base: Object.freeze({
+    ETH: Object.freeze({
+      network: "base",
+      asset: "ETH",
+      symbol: "ETH",
+      decimals: 18,
+      isErc20: false,
+      inviteVersion: 1,
+      token: null,
+      issuer: null,
+      pinnedContract: NETWORK_SPECS.base.pinnedContract,
+      codeHash: ETH_HTLC_CODE_HASH,
+      maxBaseUnits: NETWORK_SPECS.base.maxEthWei,
+      maxAmount: NETWORK_SPECS.base.maxEth,
+    }),
+    // Base has NO USDT — fail-closed if requested.
+    USDC: Object.freeze({
+      network: "base",
+      asset: "USDC",
+      symbol: "USDC",
+      decimals: 6,
+      isErc20: true,
+      inviteVersion: 2,
+      token: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      issuer: "Circle",
+      pinnedContract: NETWORK_SPECS.base.pinnedErc20Contract,
+      codeHash: ERC20_V2_HTLC_CODE_HASH,
+      maxBaseUnits: 2_500_000_000n,
+      maxAmount: "2500",
+    }),
+  }),
+  optimism: Object.freeze({
+    ETH: Object.freeze({
+      network: "optimism",
+      asset: "ETH",
+      symbol: "ETH",
+      decimals: 18,
+      isErc20: false,
+      inviteVersion: 1,
+      token: null,
+      issuer: null,
+      pinnedContract: NETWORK_SPECS.optimism.pinnedContract,
+      codeHash: ETH_HTLC_CODE_HASH,
+      maxBaseUnits: NETWORK_SPECS.optimism.maxEthWei,
+      maxAmount: NETWORK_SPECS.optimism.maxEth,
+    }),
+    USDT: Object.freeze({
+      network: "optimism",
+      asset: "USDT",
+      symbol: "USDT",
+      decimals: 6,
+      isErc20: true,
+      inviteVersion: 2,
+      token: "0x94b008aA00579c1307B0EF2c499aD98a8ce58e58",
+      issuer: "Tether",
+      pinnedContract: NETWORK_SPECS.optimism.pinnedErc20Contract,
+      codeHash: ERC20_V2_HTLC_CODE_HASH,
+      maxBaseUnits: 2_500_000_000n,
+      maxAmount: "2500",
+    }),
+    USDC: Object.freeze({
+      network: "optimism",
+      asset: "USDC",
+      symbol: "USDC",
+      decimals: 6,
+      isErc20: true,
+      inviteVersion: 2,
+      token: "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85",
+      issuer: "Circle",
+      pinnedContract: NETWORK_SPECS.optimism.pinnedErc20Contract,
+      codeHash: ERC20_V2_HTLC_CODE_HASH,
+      maxBaseUnits: 2_500_000_000n,
+      maxAmount: "2500",
+    }),
+  }),
+  arbitrum: Object.freeze({
+    ETH: Object.freeze({
+      network: "arbitrum",
+      asset: "ETH",
+      symbol: "ETH",
+      decimals: 18,
+      isErc20: false,
+      inviteVersion: 1,
+      token: null,
+      issuer: null,
+      pinnedContract: NETWORK_SPECS.arbitrum.pinnedContract,
+      codeHash: ETH_HTLC_CODE_HASH,
+      maxBaseUnits: NETWORK_SPECS.arbitrum.maxEthWei,
+      maxAmount: NETWORK_SPECS.arbitrum.maxEth,
+    }),
+    USDT: Object.freeze({
+      network: "arbitrum",
+      asset: "USDT",
+      symbol: "USDT",
+      decimals: 6,
+      isErc20: true,
+      inviteVersion: 2,
+      token: "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9",
+      issuer: "Tether",
+      pinnedContract: NETWORK_SPECS.arbitrum.pinnedErc20Contract,
+      codeHash: ERC20_V2_HTLC_CODE_HASH,
+      maxBaseUnits: 2_500_000_000n,
+      maxAmount: "2500",
+    }),
+    USDC: Object.freeze({
+      network: "arbitrum",
+      asset: "USDC",
+      symbol: "USDC",
+      decimals: 6,
+      isErc20: true,
+      inviteVersion: 2,
+      token: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+      issuer: "Circle",
+      pinnedContract: NETWORK_SPECS.arbitrum.pinnedErc20Contract,
+      codeHash: ERC20_V2_HTLC_CODE_HASH,
+      maxBaseUnits: 2_500_000_000n,
+      maxAmount: "2500",
+    }),
+  }),
+  polygon: Object.freeze({
+    POL: Object.freeze({
+      network: "polygon",
+      asset: "POL",
+      symbol: "POL",
+      decimals: 18,
+      isErc20: false,
+      inviteVersion: 1,
+      token: null,
+      issuer: null,
+      pinnedContract: NETWORK_SPECS.polygon.pinnedContract,
+      codeHash: ETH_HTLC_CODE_HASH,
+      maxBaseUnits: NETWORK_SPECS.polygon.maxEthWei,
+      maxAmount: NETWORK_SPECS.polygon.maxEth,
+    }),
+    USDT: Object.freeze({
+      network: "polygon",
+      asset: "USDT",
+      symbol: "USDT",
+      decimals: 6,
+      isErc20: true,
+      inviteVersion: 2,
+      token: "0xc2132D05D31c914a87C6611C10748AEb04B58e8F",
+      issuer: "Tether",
+      pinnedContract: NETWORK_SPECS.polygon.pinnedErc20Contract,
+      codeHash: ERC20_V2_HTLC_CODE_HASH,
+      maxBaseUnits: 2_500_000_000n,
+      maxAmount: "2500",
+    }),
+    USDC: Object.freeze({
+      network: "polygon",
+      asset: "USDC",
+      symbol: "USDC",
+      decimals: 6,
+      isErc20: true,
+      inviteVersion: 2,
+      token: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
+      issuer: "Circle",
+      pinnedContract: NETWORK_SPECS.polygon.pinnedErc20Contract,
+      codeHash: ERC20_V2_HTLC_CODE_HASH,
+      maxBaseUnits: 2_500_000_000n,
+      maxAmount: "2500",
+    }),
+  }),
+  bsc: Object.freeze({
+    BNB: Object.freeze({
+      network: "bsc",
+      asset: "BNB",
+      symbol: "BNB",
+      decimals: 18,
+      isErc20: false,
+      inviteVersion: 1,
+      token: null,
+      issuer: null,
+      pinnedContract: NETWORK_SPECS.bsc.pinnedContract,
+      codeHash: ETH_HTLC_CODE_HASH,
+      maxBaseUnits: NETWORK_SPECS.bsc.maxEthWei,
+      maxAmount: NETWORK_SPECS.bsc.maxEth,
+    }),
+    USDT: Object.freeze({
+      network: "bsc",
+      asset: "USDT",
+      symbol: "USDT",
+      decimals: 18,
+      isErc20: true,
+      inviteVersion: 2,
+      token: "0x55d398326f99059fF775485246999027B3197955",
+      issuer: "Binance-Peg",
+      pinnedContract: NETWORK_SPECS.bsc.pinnedErc20Contract,
+      codeHash: ERC20_V2_HTLC_CODE_HASH,
+      maxBaseUnits: 2_500n * 10n ** 18n,
+      maxAmount: "2500",
+    }),
+    USDC: Object.freeze({
+      network: "bsc",
+      asset: "USDC",
+      symbol: "USDC",
+      decimals: 18,
+      isErc20: true,
+      inviteVersion: 2,
+      token: "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d",
+      issuer: "Binance-Peg",
+      pinnedContract: NETWORK_SPECS.bsc.pinnedErc20Contract,
+      codeHash: ERC20_V2_HTLC_CODE_HASH,
+      maxBaseUnits: 2_500n * 10n ** 18n,
       maxAmount: "2500",
     }),
   }),
@@ -170,7 +484,8 @@ export const ASSET_SPECS = Object.freeze({
 });
 
 const NOID_MICRO_RE = /^[1-9][0-9]{0,15}$/;
-const TOKEN_AMOUNT_RE = /^[1-9][0-9]{0,15}$/;
+const TOKEN_UNITS_6_RE = /^[1-9][0-9]{0,15}$/;
+const TOKEN_UNITS_18_RE = /^[1-9][0-9]{0,23}$/;
 const ETH_WEI_RE = /^[1-9][0-9]{0,30}$/;
 const ETH_ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
 const ZERO_ETH_ADDRESS = "0x0000000000000000000000000000000000000000";
@@ -260,33 +575,85 @@ export function sanitizeDisplayText(text, maxLen = 140) {
 }
 
 /**
- * Returns the frozen asset spec for `(network, asset)`, or null if unsupported.
- * @param {string} network `"mainnet"` | `"production"` | `"sepolia"`
- * @param {string} [asset="ETH"] `"ETH"` | `"USDT"` | `"USDC"`
+ * Returns true iff `network` is one of the 6 deployed EVM mainnet networks
+ * (`mainnet`, `base`, `optimism`, `arbitrum`, `polygon`, `bsc`). Fails closed
+ * on all testnets, unknown networks, and non-strings.
+ * @param {unknown} network
+ * @returns {boolean}
  */
-export function getAssetSpec(network, asset = "ETH") {
-  if (typeof network !== "string" || typeof asset !== "string") return null;
-  const netKey = network === "production" ? "mainnet" : network;
-  if (!Object.prototype.hasOwnProperty.call(ASSET_SPECS, netKey)) return null;
-  const netAssets = ASSET_SPECS[netKey];
-  if (!Object.prototype.hasOwnProperty.call(netAssets, asset)) return null;
-  return netAssets[asset];
+export function isEvmMainnetNetwork(network) {
+  return typeof network === "string" && EVM_MAINNET_NETWORKS.includes(network);
 }
 
 /**
- * Returns true if `contract` matches the pinned HTLC contract address for `(network, asset)`
- * (`"mainnet"` / `"production"` or `"sepolia"`, asset `"ETH"` | `"USDT"` | `"USDC"`).
+ * Returns the canonical native gas asset ticker for an EVM network
+ * (`"POL"` on Polygon PoS, `"BNB"` on BNB Smart Chain, `"ETH"` elsewhere).
+ * @param {unknown} network
+ * @returns {string}
+ */
+export function nativeAssetForNetwork(network) {
+  if (typeof network !== "string") return "ETH";
+  const netKey = network === "production" ? "mainnet" : network;
+  if (Object.prototype.hasOwnProperty.call(NETWORK_SPECS, netKey)) {
+    return NETWORK_SPECS[netKey].nativeAsset || "ETH";
+  }
+  return "ETH";
+}
+
+/**
+ * Returns the exact integer decimals for `(chainOrNetwork, asset)` on supported mainnets
+ * (`eth`/`mainnet`, `base`, `optimism`, `arbitrum`, `polygon`, `bsc`, `sol`/`solana`),
+ * or `null` fail-closed on unsupported combinations (such as USDT on Base).
+ * @param {string} chainOrNetwork
+ * @param {string} asset
+ * @returns {number|null}
+ */
+export function quoteDecimalsFor(chainOrNetwork, asset) {
+  if (typeof chainOrNetwork !== "string" || typeof asset !== "string") return null;
+  const key = chainOrNetwork.trim().toLowerCase();
+  const sym = asset.trim().toUpperCase();
+  if (key === "sol" || key === "solana") {
+    const solSpec = SOL_ASSET_SPECS.mainnet[sym];
+    return solSpec ? solSpec.decimals : null;
+  }
+  const netKey = key === "eth" || key === "ethereum" || key === "production" ? "mainnet" : key;
+  if (!isEvmMainnetNetwork(netKey)) return null;
+  const evmSpec = getAssetSpec(netKey, sym);
+  return evmSpec ? evmSpec.decimals : null;
+}
+
+/**
+ * Returns the frozen asset spec for `(network, asset)`, or null if unsupported.
+ * When `asset` is omitted, defaults to the network's native asset (`ETH`, `POL`, or `BNB`).
+ * @param {string} network
+ * @param {string} [asset]
+ */
+export function getAssetSpec(network, asset) {
+  if (typeof network !== "string") return null;
+  const netKey = network === "production" ? "mainnet" : network;
+  if (!Object.prototype.hasOwnProperty.call(ASSET_SPECS, netKey)) return null;
+  const resolvedAsset = asset === undefined ? nativeAssetForNetwork(netKey) : asset;
+  if (typeof resolvedAsset !== "string") return null;
+  const netAssets = ASSET_SPECS[netKey];
+  if (!Object.prototype.hasOwnProperty.call(netAssets, resolvedAsset)) return null;
+  return netAssets[resolvedAsset];
+}
+
+/**
+ * Returns true if `contract` matches the pinned HTLC contract address for `(network, asset)`.
  * Fails closed (returns false) whenever the asset's pinned contract is `null` (not deployed).
  * @param {string} network
  * @param {string} contract
- * @param {string} [asset="ETH"]
+ * @param {string} [asset]
  * @returns {boolean}
  */
-export function isPinnedContract(network, contract, asset = "ETH") {
-  if (typeof network !== "string" || typeof contract !== "string" || typeof asset !== "string") {
+export function isPinnedContract(network, contract, asset) {
+  if (typeof network !== "string" || typeof contract !== "string") {
     return false;
   }
-  const assetSpec = getAssetSpec(network, asset);
+  const resolvedAsset = asset === undefined ? nativeAssetForNetwork(network) : asset;
+  if (typeof resolvedAsset !== "string") return false;
+  const assetSpec = getAssetSpec(network, resolvedAsset);
   if (!assetSpec || typeof assetSpec.pinnedContract !== "string" || !assetSpec.pinnedContract) {
     return false;
   }
@@ -313,7 +680,7 @@ export function requirePinnedContract(decoded) {
     };
   }
   const f = decoded.fields;
-  const asset = f && typeof f.asset === "string" ? f.asset : "ETH";
+  const asset = f && typeof f.asset === "string" ? f.asset : nativeAssetForNetwork(f && f.network);
   const assetSpec = f ? getAssetSpec(f.network, asset) : null;
   const pinnedNow = Boolean(
     decoded.contractPinned &&
@@ -1028,7 +1395,7 @@ export const KEYS_V4 = Object.freeze([
 
 /** The networks per chain the public offer board lists (local rehearsal networks are inspect-only). */
 export const BOARD_NETWORKS_BY_CHAIN = Object.freeze({
-  ethereum: Object.freeze(["mainnet", "sepolia"]),
+  ethereum: Object.freeze(["mainnet", "base", "optimism", "arbitrum", "polygon", "bsc", "sepolia"]),
   solana: Object.freeze(["mainnet", "devnet"]),
   bitcoin: Object.freeze(["signet"]),
 });
@@ -2126,7 +2493,7 @@ export function parseInvitationJson(text, meta = {}) {
   if (typeof o.network !== "string" || !Object.prototype.hasOwnProperty.call(NETWORK_SPECS, o.network)) {
     return fail(
       "NETWORK",
-      "Unsupported network. Only Ethereum mainnet (mainnet) and Sepolia (sepolia) invitations are accepted.",
+      "Unsupported network. Only Ethereum mainnet (mainnet), Base (base), Optimism (optimism), Arbitrum One (arbitrum), Polygon PoS (polygon), BNB Smart Chain (bsc), and Sepolia (sepolia) invitations are accepted.",
       "network",
     );
   }
@@ -2166,7 +2533,7 @@ export function parseInvitationJson(text, meta = {}) {
   if (!spec.allowedContractVersions.includes(o.contract_version)) {
     return fail(
       "VERSION",
-      "Ethereum mainnet invitations only allow HTLC contract version 1.",
+      `${spec.label} invitations only allow HTLC contract version 1.`,
       "contract_version",
     );
   }
@@ -2183,14 +2550,15 @@ export function parseInvitationJson(text, meta = {}) {
   const noidAmount = toDecimal(o.noid_micronoid, 6);
 
   if (!isV2) {
+    const nativeAsset = spec.nativeAsset || "ETH";
     if (!ETH_WEI_RE.test(o.eth_wei)) {
-      return fail("VALUE", "ETH amount (wei) must be a positive integer string.", "eth_wei");
+      return fail("VALUE", `${nativeAsset} amount (wei) must be a positive integer string.`, "eth_wei");
     }
     const ethWei = BigInt(o.eth_wei);
     if (ethWei > spec.maxEthWei) {
       return fail(
         "CAPS",
-        `ETH amount exceeds the ${spec.label} per-swap cap of ${spec.maxEth} ETH.`,
+        `${nativeAsset} amount exceeds the ${spec.label} per-swap cap of ${formatGroupedDecimal(spec.maxEth)} ${nativeAsset}.`,
         "eth_wei",
       );
     }
@@ -2208,8 +2576,8 @@ export function parseInvitationJson(text, meta = {}) {
     };
     const built = makeCodeFromRaw(raw);
     const ethAmount = toDecimal(o.eth_wei, 18);
-    const rate = calculateRate(noidMicro, ethWei, 18, "ETH");
-    const contractPinned = isPinnedContract(spec.network, o.contract, "ETH");
+    const rate = calculateRate(noidMicro, ethWei, 18, nativeAsset);
+    const contractPinned = isPinnedContract(spec.network, o.contract, nativeAsset);
 
     return {
       ok: true,
@@ -2223,10 +2591,11 @@ export function parseInvitationJson(text, meta = {}) {
         role: "alice",
         invite_version: 1,
         profile: spec.profile,
+        evm_chain: spec.chain,
         network: spec.network,
         network_label: spec.label,
         chain_id: spec.chainId,
-        asset: "ETH",
+        asset: nativeAsset,
         token: null,
         issuer: null,
         contract_version: String(o.contract_version),
@@ -2304,7 +2673,8 @@ export function parseInvitationJson(text, meta = {}) {
     );
   }
 
-  if (!TOKEN_AMOUNT_RE.test(o.token_amount)) {
+  const tokenRe = assetSpec.decimals > 6 ? TOKEN_UNITS_18_RE : TOKEN_UNITS_6_RE;
+  if (!tokenRe.test(o.token_amount)) {
     return fail(
       "VALUE",
       `${assetSpec.symbol} amount (base units) must be a positive integer string.`,
@@ -2350,6 +2720,7 @@ export function parseInvitationJson(text, meta = {}) {
       role: "alice",
       invite_version: 2,
       profile: spec.profile,
+      evm_chain: spec.chain,
       network: spec.network,
       network_label: spec.label,
       chain_id: spec.chainId,
@@ -2482,19 +2853,29 @@ export function buildInvitationJson(offer) {
   const rawNetwork = typeof offer.network === "string" ? offer.network.trim().toLowerCase() : "";
   const network = rawNetwork === "production" ? "mainnet" : rawNetwork;
   if (!Object.prototype.hasOwnProperty.call(NETWORK_SPECS, network)) {
-    return fail("Choose Ethereum mainnet (mainnet) or Sepolia (sepolia).", "network");
+    return fail(
+      "Choose Ethereum mainnet (mainnet), Base (base), Optimism (optimism), Arbitrum One (arbitrum), Polygon PoS (polygon), BNB Smart Chain (bsc), or Sepolia (sepolia).",
+      "network",
+    );
   }
   const spec = NETWORK_SPECS[network];
 
-  // Asset (default "ETH" for v1 backwards compatibility; "USDT" / "USDC" for v2 ERC-20)
-  let asset = "ETH";
+  // Asset (default native gas asset for the network; "USDT" / "USDC" for v2 ERC-20)
+  const defaultNativeAsset = spec.nativeAsset || "ETH";
+  let asset = defaultNativeAsset;
   if (offer.asset !== undefined && offer.asset !== null && offer.asset !== "") {
     if (typeof offer.asset !== "string") {
-      return fail("Asset must be ETH, USDT, or USDC.", "asset");
+      return fail("Asset must be ETH, POL, BNB, USDT, or USDC.", "asset");
     }
     const trimmedAsset = offer.asset.trim();
-    if (trimmedAsset !== "ETH" && trimmedAsset !== "USDT" && trimmedAsset !== "USDC") {
-      return fail("Choose canonical asset ETH, USDT, or USDC.", "asset");
+    if (
+      trimmedAsset !== "ETH" &&
+      trimmedAsset !== "POL" &&
+      trimmedAsset !== "BNB" &&
+      trimmedAsset !== "USDT" &&
+      trimmedAsset !== "USDC"
+    ) {
+      return fail("Choose canonical asset ETH, POL, BNB, USDT, or USDC.", "asset");
     }
     asset = trimmedAsset;
   }
@@ -2518,7 +2899,7 @@ export function buildInvitationJson(offer) {
       hasVal(offer.tokenBaseUnits) ||
       hasVal(offer.token_base_units)
     ) {
-      return fail("ERC-20 token fields are not allowed for native ETH invitations.", "token");
+      return fail("ERC-20 token fields are not allowed for native invitations.", "token");
     }
   }
 
@@ -2535,7 +2916,7 @@ export function buildInvitationJson(offer) {
     }
   }
   if (!spec.allowedContractVersions.includes(contractVersion)) {
-    return fail("Ethereum mainnet only allows HTLC contract version 1.", "contractVersion");
+    return fail(`${spec.label} only allows HTLC contract version 1.`, "contractVersion");
   }
 
   // Token address (ERC-20 only; defaults to allowlisted EIP-55 token address)
@@ -2630,7 +3011,7 @@ export function buildInvitationJson(offer) {
     }
     if (quoteBaseBig > spec.maxEthWei) {
       return fail(
-        `ETH amount exceeds the ${spec.label} limit of ${spec.maxEth} ETH per swap.`,
+        `${assetSpec.symbol} amount exceeds the ${spec.label} limit of ${formatGroupedDecimal(spec.maxEth)} ${assetSpec.symbol} per swap.`,
         "ethAmount",
       );
     }
@@ -2647,9 +3028,10 @@ export function buildInvitationJson(offer) {
         : offer.quoteAmount !== undefined
           ? offer.quoteAmount
           : offer.quote_amount;
+    const tokenRe = assetSpec.decimals > 6 ? TOKEN_UNITS_18_RE : TOKEN_UNITS_6_RE;
     if (baseInput !== undefined && baseInput !== null && String(baseInput).trim() !== "") {
       const s = String(baseInput).trim();
-      if (!TOKEN_AMOUNT_RE.test(s)) {
+      if (!tokenRe.test(s)) {
         return fail(
           `${assetSpec.symbol} base units must be a positive integer (use tokenAmount or quoteAmount for decimals).`,
           "tokenAmount",

@@ -50,8 +50,9 @@ export const DEFAULT_WINDOW_BLOCKS = 144;
 
 export const ENDPOINTS = Object.freeze({
   noidium: "https://api.noidium.com/v1/overview",
-  coingecko: "https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd",
-  kraken: "https://api.kraken.com/0/public/Ticker?pair=XETHZUSD",
+  coingecko:
+    "https://api.coingecko.com/api/v3/simple/price?ids=ethereum,solana,polygon-ecosystem-token,binancecoin&vs_currencies=usd",
+  kraken: "https://api.kraken.com/0/public/Ticker?pair=XETHZUSD,SOLUSD,POLUSD,BNBUSD",
   noidexplorer: "https://noidexplorer.org/api/premium/miners?range=4h",
   noidiumBlocks: "https://api.noidium.com/v1/blocks?limit=500",
   noidiumBook: "https://api.noidium.com/v1/markets/safetrade/noidusdt/book?limit=50",
@@ -792,15 +793,18 @@ export function parseNoidiumPriceHistory(payload) {
 }
 
 /**
- * Parses CoinGecko simple price response (`ethereum.usd`).
+ * Parses a CoinGecko simple price response for a specific coin id (`payload[coinId].usd`).
  * @param {unknown} payload
+ * @param {string} coinId
  * @returns {number|null}
  */
-export function parseCoinGeckoEthUsd(payload) {
-  if (!isPlainObject(payload) || !isPlainObject(payload.ethereum)) {
+export function parseCoinGeckoAssetUsd(payload, coinId) {
+  if (!isPlainObject(payload) || typeof coinId !== "string" || !Object.prototype.hasOwnProperty.call(payload, coinId)) {
     return null;
   }
-  const usd = payload.ethereum.usd;
+  const entry = payload[coinId];
+  if (!isPlainObject(entry)) return null;
+  const usd = entry.usd;
   if (typeof usd !== "number" || !Number.isFinite(usd) || usd < MIN_POSITIVE_NUM || usd > MAX_USD_PRICE) {
     return null;
   }
@@ -808,17 +812,29 @@ export function parseCoinGeckoEthUsd(payload) {
 }
 
 /**
- * Parses Kraken Ticker response (`result.XETHZUSD.c[0]`). Requires the exact
- * `XETHZUSD` pair key with no fallback to arbitrary keys.
+ * Parses CoinGecko simple price response (`ethereum.usd`).
  * @param {unknown} payload
  * @returns {number|null}
  */
-export function parseKrakenEthUsd(payload) {
-  if (!isPlainObject(payload)) return null;
-  if (Array.isArray(payload.error) && payload.error.length > 0) return null;
-  if (!isPlainObject(payload.result)) return null;
+export function parseCoinGeckoEthUsd(payload) {
+  return parseCoinGeckoAssetUsd(payload, "ethereum");
+}
 
-  const ticker = payload.result.XETHZUSD;
+/**
+ * Parses Kraken Ticker response for an exact pair key (`result[pairKey].c[0]`) with no
+ * fallback to arbitrary keys.
+ * @param {unknown} payload
+ * @param {string} pairKey
+ * @returns {number|null}
+ */
+export function parseKrakenAssetUsd(payload, pairKey) {
+  if (!isPlainObject(payload) || typeof pairKey !== "string") return null;
+  if (Array.isArray(payload.error) && payload.error.length > 0) return null;
+  if (!isPlainObject(payload.result) || !Object.prototype.hasOwnProperty.call(payload.result, pairKey)) {
+    return null;
+  }
+
+  const ticker = payload.result[pairKey];
   if (!isPlainObject(ticker) || !Array.isArray(ticker.c) || ticker.c.length === 0) {
     return null;
   }
@@ -837,11 +853,21 @@ export function parseKrakenEthUsd(payload) {
 }
 
 /**
- * Cross-checks CoinGecko and Kraken ETH/USD quotes. Returns midpoint rounded to
- * 2 decimals and `"CoinGecko + Kraken"` ONLY when both quotes are finite `>= MIN_POSITIVE_NUM`
- * and agree within 2% (`|a - b| / min(a, b) <= 0.02`).
+ * Parses Kraken Ticker response (`result.XETHZUSD.c[0]`). Requires the exact
+ * `XETHZUSD` pair key with no fallback to arbitrary keys.
+ * @param {unknown} payload
+ * @returns {number|null}
  */
-export function crossCheckEthUsd(coinGeckoUsd, krakenUsd) {
+export function parseKrakenEthUsd(payload) {
+  return parseKrakenAssetUsd(payload, "XETHZUSD");
+}
+
+/**
+ * Cross-checks CoinGecko and Kraken USD quotes for any asset. Returns midpoint
+ * rounded to `decimals` places and `"CoinGecko + Kraken"` ONLY when both quotes
+ * are finite `>= MIN_POSITIVE_NUM` and agree within 2%.
+ */
+export function crossCheckAssetUsd(coinGeckoUsd, krakenUsd, decimals = 2) {
   if (
     typeof coinGeckoUsd !== "number" ||
     !Number.isFinite(coinGeckoUsd) ||
@@ -852,21 +878,36 @@ export function crossCheckEthUsd(coinGeckoUsd, krakenUsd) {
     krakenUsd < MIN_POSITIVE_NUM ||
     krakenUsd > MAX_USD_PRICE
   ) {
-    return { ethUsd: null, source: null, agreed: false, diffRatio: null };
+    return { usd: null, source: null, agreed: false, diffRatio: null };
   }
   const diffRatio = Math.abs(coinGeckoUsd - krakenUsd) / Math.min(coinGeckoUsd, krakenUsd);
   if (!Number.isFinite(diffRatio) || diffRatio > ETH_CROSS_CHECK_MAX_DIFF) {
-    return { ethUsd: null, source: null, agreed: false, diffRatio };
+    return { usd: null, source: null, agreed: false, diffRatio };
   }
-  const midpoint = roundTo((coinGeckoUsd + krakenUsd) / 2, 2);
+  const midpoint = roundTo((coinGeckoUsd + krakenUsd) / 2, decimals);
   if (!Number.isFinite(midpoint) || midpoint < MIN_POSITIVE_NUM) {
-    return { ethUsd: null, source: null, agreed: false, diffRatio };
+    return { usd: null, source: null, agreed: false, diffRatio };
   }
   return {
-    ethUsd: midpoint,
+    usd: midpoint,
     source: "CoinGecko + Kraken",
     agreed: true,
     diffRatio,
+  };
+}
+
+/**
+ * Cross-checks CoinGecko and Kraken ETH/USD quotes. Returns midpoint rounded to
+ * 2 decimals and `"CoinGecko + Kraken"` ONLY when both quotes are finite `>= MIN_POSITIVE_NUM`
+ * and agree within 2% (`|a - b| / min(a, b) <= 0.02`).
+ */
+export function crossCheckEthUsd(coinGeckoUsd, krakenUsd) {
+  const checked = crossCheckAssetUsd(coinGeckoUsd, krakenUsd, 2);
+  return {
+    ethUsd: checked.usd,
+    source: checked.source,
+    agreed: checked.agreed,
+    diffRatio: checked.diffRatio,
   };
 }
 
@@ -1253,9 +1294,26 @@ export async function runUpdate({
   if (noidResult && Date.parse(noidResult.ts) > now + MAX_FUTURE_SKEW_MS) {
     noidResult = null;
   }
-  const cgPrice = cgRes.status === "fulfilled" ? parseCoinGeckoEthUsd(cgRes.value) : null;
-  const krakenPrice = krakenRes.status === "fulfilled" ? parseKrakenEthUsd(krakenRes.value) : null;
+  const cgPayload = cgRes.status === "fulfilled" ? cgRes.value : null;
+  const krakenPayload = krakenRes.status === "fulfilled" ? krakenRes.value : null;
+  const cgPrice = parseCoinGeckoEthUsd(cgPayload);
+  const krakenPrice = parseKrakenEthUsd(krakenPayload);
   const ethResult = crossCheckEthUsd(cgPrice, krakenPrice);
+  const solResult = crossCheckAssetUsd(
+    parseCoinGeckoAssetUsd(cgPayload, "solana"),
+    parseKrakenAssetUsd(krakenPayload, "SOLUSD"),
+    2,
+  );
+  const polResult = crossCheckAssetUsd(
+    parseCoinGeckoAssetUsd(cgPayload, "polygon-ecosystem-token"),
+    parseKrakenAssetUsd(krakenPayload, "POLUSD"),
+    4,
+  );
+  const bnbResult = crossCheckAssetUsd(
+    parseCoinGeckoAssetUsd(cgPayload, "binancecoin"),
+    parseKrakenAssetUsd(krakenPayload, "BNBUSD"),
+    2,
+  );
 
   const explorerResult =
     explorerRes.status === "fulfilled" ? parseNoidExplorerMiners(explorerRes.value, now) : null;
@@ -1353,9 +1411,15 @@ export async function runUpdate({
     generated_at: nowIso,
     sources: {
       eth_usd: ethResult.source,
+      sol_usd: solResult.source,
+      pol_usd: polResult.source,
+      bnb_usd: bnbResult.source,
       noid_usd: noidResult ? noidResult.source : null,
     },
     eth_usd: ethResult.ethUsd,
+    sol_usd: solResult.usd,
+    pol_usd: polResult.usd,
+    bnb_usd: bnbResult.usd,
     noid_usd: noidResult ? noidResult.price : null,
     noid_usd_venue: noidResult ? noidResult.venue : null,
     noid_volume_24h_usd: noidResult ? noidResult.volume24hUsd : null,
@@ -1509,6 +1573,9 @@ async function main() {
       ok: true,
       generated_at: result.payload.generated_at,
       eth_usd: result.payload.eth_usd,
+      sol_usd: result.payload.sol_usd,
+      pol_usd: result.payload.pol_usd,
+      bnb_usd: result.payload.bnb_usd,
       noid_usd: result.payload.noid_usd,
       top_producer_share_pct: result.payload.parano1d.top_producer_share_pct,
       share_check: result.shareDiag,

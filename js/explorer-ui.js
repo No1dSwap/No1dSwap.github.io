@@ -272,13 +272,31 @@ function start() {
     refreshCountdown();
     anchor.tickers.push(refreshCountdown);
 
+    const assetColorClass = (sym) => {
+      if (sym === "USDT") return "c-usdt";
+      if (sym === "USDC") return "c-usdc";
+      if (sym === "POL") return "c-pol";
+      if (sym === "BNB") return "c-bnb";
+      return "c-eth";
+    };
     const assetNode = asset.known
       ? el("span", {}, [
-          el("span", { className: asset.symbol === "ETH" ? "c-eth" : asset.symbol === "USDT" ? "c-usdt" : "c-usdc", text: asset.symbol }),
+          el("span", { className: assetColorClass(asset.symbol), text: asset.symbol }),
           asset.token ? el("span", { className: "dim", text: " · token " }) : null,
           asset.token ? mono(asset.token) : null,
         ])
       : el("span", {}, [chip("Token is not on this network's allowlist", "alarm"), mono(String(asset.token))]);
+
+    const binancePegRow =
+      net.key === "bsc" && asset.known && (asset.symbol === "USDT" || asset.symbol === "USDC")
+        ? row(
+            "Binance-Peg risk",
+            chip(
+              `${asset.symbol} on BNB Smart Chain is a Binance-Peg bridged token custodied by Binance (custodian, bridge, freeze, and depeg risk).`,
+              "due",
+            ),
+          )
+        : null;
 
     const code = codeStateView(codeCheck);
 
@@ -291,6 +309,7 @@ function start() {
         row("Sender", mono(lock.sender)),
         row("Receiver", mono(lock.receiver)),
         row("Asset", assetNode),
+        binancePegRow,
         row("Amount", el("strong", { className: "kv-amount", text: formatLockAmount(lock.amount, asset) })),
         asset.known ? null : row("Raw amount", mono(`${lock.amount.toString()} base units`)),
         row("Hashlock (A)", mono(lock.lockAddr)),
@@ -480,7 +499,7 @@ function start() {
       list.appendChild(
         el("li", { className: "events-item" }, [
           chip(ev.event, ev.event === "Locked" ? "due" : ev.event === "Claimed" ? "safe" : "neutral"),
-          el("span", { className: "dim", text: `${ev.kind === "eth" ? "ETH" : "ERC-20"} · block ${ev.blockNumber.toString()}` }),
+          el("span", { className: "dim", text: `${ev.kind === "eth" ? network().nativeSymbol : "ERC-20"} · block ${ev.blockNumber.toString()}` }),
           mono(ev.lockId),
           open,
         ]),
@@ -511,9 +530,64 @@ function start() {
     busy(scanButton, false, "Scan recent events", "Scanning…");
   }
 
-  for (const radio of document.querySelectorAll('input[name="network"]')) {
+  const networkRadios = Array.from(document.querySelectorAll('input[name="network"]'));
+  const networkButtons = Array.from(document.querySelectorAll("button[data-network]"));
+  let networkSelect =
+    document.querySelector('select[name="network"]') ||
+    document.getElementById("network-select") ||
+    document.getElementById("explorer-network");
+
+  if (networkRadios.length === 0 && networkButtons.length === 0 && !networkSelect) {
+    const netFixed = document.getElementById("net-mainnet");
+    if (netFixed && netFixed.parentNode) {
+      const options = Object.values(EXPLORER_NETWORKS).map((net) =>
+        el("option", { text: `${net.label} (chain ${net.chainId})`, attrs: { value: net.key } }),
+      );
+      networkSelect = el(
+        "select",
+        {
+          className: "form-select",
+          attrs: { id: "explorer-network", name: "network", "aria-label": "EVM mainnet network" },
+        },
+        options,
+      );
+      netFixed.hidden = true;
+      netFixed.parentNode.appendChild(networkSelect);
+    }
+  }
+
+  function syncNetworkControls(active) {
+    for (const btn of networkButtons) {
+      btn.setAttribute("aria-pressed", btn.dataset.network === active ? "true" : "false");
+    }
+    if (networkSelect && networkSelect.value !== active) {
+      networkSelect.value = active;
+    }
+  }
+
+  for (const radio of networkRadios) {
     radio.addEventListener("change", () => {
-      if (radio.checked && Object.hasOwn(EXPLORER_NETWORKS, radio.value)) onNetworkChange(radio.value);
+      if (radio.checked && Object.hasOwn(EXPLORER_NETWORKS, radio.value)) {
+        onNetworkChange(radio.value);
+        syncNetworkControls(radio.value);
+      }
+    });
+  }
+  if (networkSelect) {
+    networkSelect.addEventListener("change", () => {
+      if (Object.hasOwn(EXPLORER_NETWORKS, networkSelect.value)) {
+        onNetworkChange(networkSelect.value);
+        syncNetworkControls(networkSelect.value);
+      }
+    });
+  }
+  for (const btn of networkButtons) {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.network;
+      if (next && Object.hasOwn(EXPLORER_NETWORKS, next)) {
+        onNetworkChange(next);
+        syncNetworkControls(next);
+      }
     });
   }
   rpcInput.addEventListener("input", () => {
@@ -529,6 +603,16 @@ function start() {
   verifyButton.addEventListener("click", runVerify);
   scanButton.addEventListener("click", runScan);
 
-  const initial = document.querySelector('input[name="network"]:checked');
-  onNetworkChange(initial && Object.hasOwn(EXPLORER_NETWORKS, initial.value) ? initial.value : "mainnet");
+  const initialRadio = document.querySelector('input[name="network"]:checked');
+  const initialBtn = networkButtons.find((b) => b.getAttribute("aria-pressed") === "true");
+  const initialKey =
+    initialRadio && Object.hasOwn(EXPLORER_NETWORKS, initialRadio.value)
+      ? initialRadio.value
+      : networkSelect && Object.hasOwn(EXPLORER_NETWORKS, networkSelect.value)
+        ? networkSelect.value
+        : initialBtn && Object.hasOwn(EXPLORER_NETWORKS, initialBtn.dataset.network)
+          ? initialBtn.dataset.network
+          : "mainnet";
+  onNetworkChange(initialKey);
+  syncNetworkControls(initialKey);
 }

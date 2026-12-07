@@ -19,6 +19,8 @@
 import {
   ASSET_SPECS,
   ERC20_HTLC_CODE_HASH,
+  ERC20_V2_HTLC_CODE_HASH,
+  ETH_HTLC_CODE_HASH,
   NETWORK_SPECS,
   keccak256,
   toChecksumAddress,
@@ -29,9 +31,8 @@ import {
 // ---------------------------------------------------------------------------
 
 /** keccak256 of the HTLCPoseidonV2 runtime code. The contract has no constructor arguments and
- * no immutables, so the same runtime code can be checked live on mainnet. */
-export const ETH_HTLC_CODE_HASH = ASSET_SPECS.mainnet.ETH.codeHash;
-export { ERC20_HTLC_CODE_HASH };
+ * no immutables, so the same runtime code can be checked live on every deployed EVM mainnet. */
+export { ETH_HTLC_CODE_HASH, ERC20_HTLC_CODE_HASH, ERC20_V2_HTLC_CODE_HASH };
 
 export const SOURCIFY_BASE = "https://repo.sourcify.dev";
 
@@ -40,43 +41,68 @@ export const RPC_DEFAULTS = Object.freeze({
     "https://ethereum-rpc.publicnode.com",
     "https://mainnet.gateway.tenderly.co",
   ]),
+  base: Object.freeze([
+    "https://mainnet.base.org",
+    "https://base-rpc.publicnode.com",
+  ]),
+  optimism: Object.freeze([
+    "https://mainnet.optimism.io",
+    "https://optimism-rpc.publicnode.com",
+  ]),
+  arbitrum: Object.freeze([
+    "https://arb1.arbitrum.io/rpc",
+    "https://arbitrum-one-rpc.publicnode.com",
+  ]),
+  polygon: Object.freeze([
+    "https://polygon.drpc.org",
+    "https://polygon-bor-rpc.publicnode.com",
+  ]),
+  bsc: Object.freeze([
+    "https://bsc-dataseed.binance.org",
+    "https://bsc-rpc.publicnode.com",
+  ]),
 });
 
 function buildNetwork(key) {
   const spec = NETWORK_SPECS[key];
   const assets = ASSET_SPECS[key];
+  const nativeSymbol = spec.nativeAsset || "ETH";
+  const isV1Erc20 = key === "mainnet";
+  const erc20Symbols = ["USDT", "USDC"].filter((s) => Object.prototype.hasOwnProperty.call(assets, s));
+  const tokens = Object.freeze(
+    erc20Symbols.map((symbol) =>
+      Object.freeze({
+        symbol,
+        address: assets[symbol].token,
+        decimals: assets[symbol].decimals,
+        issuer: assets[symbol].issuer,
+      }),
+    ),
+  );
   const contracts = Object.freeze([
     Object.freeze({
       kind: "eth",
       name: "HTLCPoseidonV2",
-      role: "Native ETH",
+      role: `Native ${nativeSymbol}`,
       address: spec.pinnedContract,
       expectedCodeHash: ETH_HTLC_CODE_HASH,
       sourcifyUrl: `${SOURCIFY_BASE}/${spec.chainId}/${spec.pinnedContract}`,
     }),
     Object.freeze({
       kind: "erc20",
-      name: "HTLCPoseidonERC20",
-      role: "USDT / USDC",
+      name: isV1Erc20 ? "HTLCPoseidonERC20" : "HTLCPoseidonERC20V2",
+      role: erc20Symbols.join(" / "),
       address: spec.pinnedErc20Contract,
-      expectedCodeHash: ERC20_HTLC_CODE_HASH,
+      expectedCodeHash: isV1Erc20 ? ERC20_HTLC_CODE_HASH : ERC20_V2_HTLC_CODE_HASH,
       sourcifyUrl: `${SOURCIFY_BASE}/${spec.chainId}/${spec.pinnedErc20Contract}`,
     }),
   ]);
-  const tokens = Object.freeze(
-    ["USDT", "USDC"].map((symbol) =>
-      Object.freeze({
-        symbol,
-        address: assets[symbol].token,
-        decimals: assets[symbol].decimals,
-      }),
-    ),
-  );
   return Object.freeze({
     key,
     label: spec.label,
     chainId: spec.chainId,
-    // README: both mainnet contracts are Sourcify exact_match.
+    nativeSymbol,
+    // README: Ethereum L1 contracts are Sourcify exact_match.
     sourcifyExactMatch: key === "mainnet",
     rpcDefaults: RPC_DEFAULTS[key],
     contracts,
@@ -86,6 +112,11 @@ function buildNetwork(key) {
 
 export const EXPLORER_NETWORKS = Object.freeze({
   mainnet: buildNetwork("mainnet"),
+  base: buildNetwork("base"),
+  optimism: buildNetwork("optimism"),
+  arbitrum: buildNetwork("arbitrum"),
+  polygon: buildNetwork("polygon"),
+  bsc: buildNetwork("bsc"),
 });
 
 export function getNetwork(key) {
@@ -329,15 +360,15 @@ export function groupDecimal(text) {
 
 /**
  * What asset a decoded lock holds.
- * @returns {{symbol: string|null, decimals: number|null, known: boolean, token: string|null}}
+ * @returns {{symbol: string|null, decimals: number|null, known: boolean, token: string|null, issuer?: string|null}}
  */
 export function describeAsset(networkKey, kind, token) {
-  if (kind === "eth") return { symbol: "ETH", decimals: 18, known: true, token: null };
   const net = getNetwork(networkKey);
+  if (kind === "eth") return { symbol: net.nativeSymbol, decimals: 18, known: true, token: null };
   const lower = typeof token === "string" ? token.toLowerCase() : "";
   const hit = net.tokens.find((t) => t.address.toLowerCase() === lower);
   if (!hit) return { symbol: null, decimals: null, known: false, token };
-  return { symbol: hit.symbol, decimals: hit.decimals, known: true, token: hit.address };
+  return { symbol: hit.symbol, decimals: hit.decimals, known: true, token: hit.address, issuer: hit.issuer };
 }
 
 /** Amount text for display. An unrecognised token is shown in raw base units, never guessed. */

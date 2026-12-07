@@ -1109,3 +1109,38 @@ test("termsKey is stable per (poster, slot, canonical terms) and sensitive to ea
   assert.notEqual(termsKey(a), termsKey(parsedOffer(OFFER_A, { d: "7".repeat(32) })));
   assert.match(termsKey(a), /^[0-9a-f]{32}$/);
 });
+
+test("v0.5.0 multi-EVM alerts format Polygon POL and BSC 18-dec Binance-Peg USDT/USDC with warning", () => {
+  const polyPol = encodeInvite({
+    network: "polygon",
+    asset: "POL",
+    noidAmount: "100",
+    ethAmount: "200",
+    bobNoid: encodeBech32m(new Uint8Array(32).fill(0x51), "o"),
+    bobEth: toChecksumAddress("0x5100000000000000000000000000000000000051"),
+  });
+  assert.equal(polyPol.ok, true);
+  const polyAlert = formatOfferAlert(parsedOffer(polyPol.canonicalCode));
+  assert.match(polyAlert, /^New No1d Swap offer: NOID \/ POL$/m);
+  assert.match(polyAlert, /^Network: Polygon PoS$/m);
+  assert.match(polyAlert, /^Bob gives: 200 POL$/m);
+  assert.match(polyAlert, /^Bob wants: 100 NOID$/m);
+  assert.doesNotMatch(polyAlert, /Binance-Peg/);
+  assert.ok(polyAlert.length <= MAX_ALERT_CHARS);
+
+  const bscUsdt = encodeInvite({
+    network: "bsc",
+    asset: "USDT",
+    noidAmount: "100",
+    tokenAmount: "64",
+    bobNoid: encodeBech32m(new Uint8Array(32).fill(0x52), "o"),
+    bobEth: toChecksumAddress("0x5200000000000000000000000000000000000052"),
+  });
+  assert.equal(bscUsdt.ok, true);
+  const bscAlert = formatOfferAlert(parsedOffer(bscUsdt.canonicalCode));
+  assert.match(bscAlert, /^New No1d Swap offer: NOID \/ USDT$/m);
+  assert.match(bscAlert, /^Network: BNB Smart Chain$/m);
+  assert.match(bscAlert, /^Bob gives: 64 USDT$/m);
+  assert.match(bscAlert, /Binance-Peg/);
+  assert.ok(bscAlert.length <= MAX_ALERT_CHARS);
+});

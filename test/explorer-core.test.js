@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { ERC20_HTLC_CODE_HASH, keccak256 } from "../js/invite-codec.js";
 import {
+  ERC20_V2_HTLC_CODE_HASH,
   ETH_HTLC_CODE_HASH,
   EVENT_TOPICS,
   EXPLORER_NETWORKS,
@@ -22,6 +23,7 @@ import {
   formatLockAmount,
   formatUnits,
   formatUtc,
+  getNetwork,
   groupDecimal,
   keccakHex,
   lockStatus,
@@ -36,10 +38,11 @@ import {
 // Pinned values, copied literally from the README of the swap repository.
 const MAINNET_ETH = "0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70";
 const MAINNET_ERC20 = "0x921f6A054D99cAf681D74Ca1508476B914F98507";
-const SEPOLIA_ETH = "0x48Ce4D6cf3c175737532017e82B9261b51F8E5eF";
-const SEPOLIA_ERC20 = "0xDD5e29c87DA2465e0Ecf7cc7805a6fBFBf608B33";
+const MULTI_EVM_NATIVE = "0xa37960E5Fc51A90CA397c5221BFB7422EBC77733";
+const MULTI_EVM_ERC20_V2 = "0x7a39A989e423a34Fe9f000dbad90A66Da6A7afE8";
 const ETH_HASH = "0xf510d2a368c730339fa7cf5e023bcf2429d5732793f043e03025780bb7043ff3";
 const ERC20_HASH = "0xb9237752a1eaca85e0d07a24d9861a63522b74aceb0211268123de1f840dd624";
+const ERC20_V2_HASH = "0x3d9a5ca21933ca24ec323a6b46f5b6c5c061aa29d5addd3f518ae53326a36fb3";
 const USDT = "0xdAC17F958D2ee523a2206206994597C13D831ec7";
 const USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
 
@@ -66,22 +69,58 @@ function encodeErc20Lock({ token = USDT, amount = 2_500_000_000n, ...rest } = {}
 
 test("pinned addresses, token allowlist and runtime code hashes match the README values", () => {
   const main = EXPLORER_NETWORKS.mainnet;
-  assert.deepEqual(Object.keys(EXPLORER_NETWORKS), ["mainnet"], "the explorer reads Ethereum mainnet only");
+  assert.deepEqual(
+    Object.keys(EXPLORER_NETWORKS),
+    ["mainnet", "base", "optimism", "arbitrum", "polygon", "bsc"],
+    "the explorer reads only the 6 deployed EVM mainnets (never testnets)",
+  );
   assert.equal(main.chainId, 1);
   assert.deepEqual(main.contracts.map((c) => c.address), [MAINNET_ETH, MAINNET_ERC20]);
   assert.deepEqual(main.contracts.map((c) => c.expectedCodeHash), [ETH_HASH, ERC20_HASH]);
   assert.equal(ETH_HTLC_CODE_HASH, ETH_HASH);
   assert.equal(ERC20_HTLC_CODE_HASH, ERC20_HASH);
+  assert.equal(ERC20_V2_HTLC_CODE_HASH, ERC20_V2_HASH);
   assert.deepEqual(main.tokens.map((t) => [t.symbol, t.address, t.decimals]), [["USDT", USDT, 6], ["USDC", USDC, 6]]);
   assert.equal(main.contracts[1].sourcifyUrl, `https://repo.sourcify.dev/1/${MAINNET_ERC20}`);
   assert.equal(main.contracts[0].sourcifyUrl, `https://repo.sourcify.dev/1/${MAINNET_ETH}`);
   assert.equal(main.sourcifyExactMatch, true);
   assert.throws(() => EXPLORER_NETWORKS.mainnet.contracts.push({}), TypeError);
+
+  for (const [key, chainId, nativeSym] of [
+    ["base", 8453, "ETH"],
+    ["optimism", 10, "ETH"],
+    ["arbitrum", 42161, "ETH"],
+    ["polygon", 137, "POL"],
+    ["bsc", 56, "BNB"],
+  ]) {
+    const net = EXPLORER_NETWORKS[key];
+    assert.equal(net.chainId, chainId);
+    assert.equal(net.nativeSymbol, nativeSym);
+    assert.deepEqual(net.contracts.map((c) => c.name), ["HTLCPoseidonV2", "HTLCPoseidonERC20V2"]);
+    assert.deepEqual(net.contracts.map((c) => c.address), [MULTI_EVM_NATIVE, MULTI_EVM_ERC20_V2]);
+    assert.deepEqual(net.contracts.map((c) => c.expectedCodeHash), [ETH_HASH, ERC20_V2_HASH]);
+  }
+  assert.deepEqual(EXPLORER_NETWORKS.base.tokens.map((t) => [t.symbol, t.address, t.decimals]), [
+    ["USDC", "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", 6],
+  ]);
+  assert.deepEqual(EXPLORER_NETWORKS.bsc.tokens.map((t) => [t.symbol, t.address, t.decimals, t.issuer]), [
+    ["USDT", "0x55d398326f99059fF775485246999027B3197955", 18, "Binance-Peg"],
+    ["USDC", "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d", 18, "Binance-Peg"],
+  ]);
+  for (const bad of ["sepolia", "base-sepolia", "optimism-sepolia", "arbitrum-sepolia", "polygon-amoy", "bsc-testnet", "devnet", "btc"]) {
+    assert.throws(() => getNetwork(bad), (e) => e instanceof ExplorerError && e.code === "bad-network", bad);
+  }
 });
 
 test("default RPC lists are https and per network", () => {
-  assert.deepEqual(Object.keys(RPC_DEFAULTS), ["mainnet"]);
-  for (const key of ["mainnet"]) {
+  const keys = ["mainnet", "base", "optimism", "arbitrum", "polygon", "bsc"];
+  assert.deepEqual(Object.keys(RPC_DEFAULTS), keys);
+  assert.equal(RPC_DEFAULTS.base[0], "https://mainnet.base.org");
+  assert.equal(RPC_DEFAULTS.optimism[0], "https://mainnet.optimism.io");
+  assert.equal(RPC_DEFAULTS.arbitrum[0], "https://arb1.arbitrum.io/rpc");
+  assert.equal(RPC_DEFAULTS.polygon[0], "https://polygon.drpc.org");
+  assert.equal(RPC_DEFAULTS.bsc[0], "https://bsc-dataseed.binance.org");
+  for (const key of keys) {
     assert.ok(RPC_DEFAULTS[key].length >= 2);
     for (const url of RPC_DEFAULTS[key]) assert.equal(validateRpcUrl(url).ok, true, url);
   }
@@ -511,4 +550,37 @@ test("scanRecentEvents is a bounded window and sorts newest first", async () => 
   await assert.rejects(scanRecentEvents({ networkKey: "mainnet", rpcUrls: ["https://a.example"], fetchImpl: broken }), (e) => e.code === "all-failed");
   const young = await scanRecentEvents({ networkKey: "mainnet", rpcUrls: ["https://a.example"], fetchImpl: mockFetch(({ body, url }) => (body.method === "eth_getLogs" ? rpcResult([]) : body.method === "eth_blockNumber" ? rpcResult("0x10") : chainHandler()({ body, url }))) });
   assert.equal(young.fromBlock, 0n);
+});
+
+test("v0.5.0 multi-EVM explorer: describeAsset and lookupLock handle POL, BNB, 18-dec BSC USDT/USDC, and Base unknown USDT", async () => {
+  assert.deepEqual(describeAsset("polygon", "eth", null), { symbol: "POL", decimals: 18, known: true, token: null });
+  assert.deepEqual(describeAsset("bsc", "eth", null), { symbol: "BNB", decimals: 18, known: true, token: null });
+  const bscUsdt = describeAsset("bsc", "erc20", "0x55d398326f99059fF775485246999027B3197955");
+  assert.equal(bscUsdt.known, true);
+  assert.equal(bscUsdt.symbol, "USDT");
+  assert.equal(bscUsdt.decimals, 18);
+  assert.equal(bscUsdt.issuer, "Binance-Peg");
+  assert.equal(formatLockAmount(25n * 10n ** 18n, bscUsdt), "25 USDT");
+
+  const baseUnknown = describeAsset("base", "erc20", USDT);
+  assert.equal(baseUnknown.known, false);
+  assert.equal(formatLockAmount(1_000_000n, baseUnknown), "1000000 base units");
+
+  const fetchImpl = mockFetch(({ body }) => {
+    if (body.method === "eth_chainId") return rpcResult("0x38"); // 56
+    if (body.method === "eth_getBlockByNumber") return rpcResult({ timestamp: "0x67000000" });
+    if (body.method === "eth_getCode") return rpcResult("0x6001");
+    if (body.method === "eth_call") {
+      if (body.params[0].to.toLowerCase() === MULTI_EVM_ERC20_V2.toLowerCase()) {
+        return rpcResult(encodeErc20Lock({ token: "0x55d398326f99059fF775485246999027B3197955", amount: 125n * 10n ** 17n }));
+      }
+      return { error: { code: 3, message: "execution reverted", data: SELECTORS.lockNotFound } };
+    }
+    throw new Error(`unexpected ${body.method}`);
+  });
+  const out = await lookupLock({ networkKey: "bsc", lockId: LOCK_ID, rpcUrls: ["https://bsc-dataseed.binance.org"], fetchImpl });
+  const erc = out.results.find((r) => r.contract.kind === "erc20");
+  assert.equal(erc.contract.name, "HTLCPoseidonERC20V2");
+  assert.equal(erc.status, STATUS.LOCKED);
+  assert.equal(formatLockAmount(erc.lock.amount, erc.asset), "12.5 USDT");
 });

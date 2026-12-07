@@ -26,6 +26,8 @@ import {
   decodeInvite,
   getAssetSpec,
   isBoardEligible,
+  isEvmMainnetNetwork,
+  nativeAssetForNetwork,
   quotePartyKey,
   sanitizeDisplayText,
 } from "./invite-codec.js";
@@ -219,13 +221,14 @@ function validateOfferEntry(entry, nowMs, minPowBits) {
   const decoded = decodeInvite(trimmedCode);
   if (!decoded.ok) return null;
   if (!isBoardEligible(decoded)) return null;
-  // Mainnet only: Sepolia, Solana devnet and Bitcoin signet codes decode but are never listed.
-  if (decoded.fields.network !== "mainnet") return null;
 
-  // Explicit defense-in-depth cap, token allowlist, pinned contract & version verification
+  // Explicit defense-in-depth cap, token allowlist, pinned contract & version verification.
+  // Mainnet only: Ethereum L1, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, and Solana Mainnet.
+  // All test networks and Bitcoin codes are refused.
   const f = decoded.fields;
   if (chainOfFields(f) === "ethereum") {
-    const asset = f.asset || "ETH";
+    if (!isEvmMainnetNetwork(f.network)) return null;
+    const asset = f.asset || nativeAssetForNetwork(f.network);
     const spec = NETWORK_SPECS[f.network];
     const assetSpec = getAssetSpec(f.network, asset);
     if (!spec || !assetSpec || !assetSpec.pinnedContract) return null;
@@ -241,12 +244,12 @@ function validateOfferEntry(entry, nowMs, minPowBits) {
     const noidMicro = BigInt(f.noid_micronoid);
     if (noidMicro <= 0n || noidMicro > spec.maxNoidMicro) return null;
 
-    if (asset === "ETH") {
+    if (!assetSpec.isErc20) {
       if (decoded.raw.v !== 1 || typeof f.eth_wei !== "string") return null;
-      const ethWei = BigInt(f.eth_wei);
-      if (ethWei <= 0n || ethWei > assetSpec.maxBaseUnits) return null;
+      const nativeWei = BigInt(f.eth_wei);
+      if (nativeWei <= 0n || nativeWei > assetSpec.maxBaseUnits) return null;
     } else {
-      if (decoded.raw.v !== 2 || !assetSpec.isErc20 || !assetSpec.token) return null;
+      if (decoded.raw.v !== 2 || !assetSpec.token) return null;
       if (typeof f.token !== "string" || f.token !== assetSpec.token) return null;
       const tokenLower = f.token.toLowerCase();
       if (contractLower === tokenLower || bobEthLower === tokenLower) return null;
@@ -257,9 +260,9 @@ function validateOfferEntry(entry, nowMs, minPowBits) {
 
     const contractVer = Number(f.contract_version);
     if (!spec.allowedContractVersions.includes(contractVer)) return null;
-  } else if (chainOfferProblem(decoded) !== null) {
-    // Solana devnet (v3) / Bitcoin signet (v4): independent network, mint and cap re-check.
-    return null;
+  } else {
+    if (chainOfFields(f) !== "solana" || f.network !== "mainnet") return null;
+    if (chainOfferProblem(decoded) !== null) return null;
   }
 
   const note = typeof entry.note === "string" ? sanitizeDisplayText(entry.note, 140) : "";

@@ -1472,3 +1472,55 @@ test("A5 buildNoidiumHeaders: valid keys, partner fallback, malformed ignored & 
     },
   );
 });
+
+test("v0.5.0 update-market: cross-checks POL, BNB, and SOL alongside ETH from CoinGecko + Kraken and stays backwards-compatible", async () => {
+  await withTempDir(async (dir) => {
+    const outPath = path.join(dir, "market.json");
+    const res = await runUpdate({
+      outputPath: outPath,
+      nowMs: BASE_NOW_MS,
+      rateLimit: false,
+      fetchImpl: makeMockFetch({
+        [ENDPOINTS.coingecko]: () =>
+          makeJsonResponse({
+            ethereum: { usd: 3200 },
+            solana: { usd: 160 },
+            "polygon-ecosystem-token": { usd: 0.321 },
+            binancecoin: { usd: 640 },
+          }),
+        [ENDPOINTS.kraken]: () =>
+          makeJsonResponse({
+            error: [],
+            result: {
+              XETHZUSD: { c: ["3210", "1"] },
+              SOLUSD: { c: ["161", "1"] },
+              POLUSD: { c: ["0.322", "1"] },
+              BNBUSD: { c: ["642", "1"] },
+            },
+          }),
+        [ENDPOINTS.noidium]: () =>
+          makeJsonResponse({
+            noid_usd: {
+              price_usd: 0.64,
+              volume_24h_usd: 15000,
+              ts: "2026-11-26T13:29:00Z",
+              stale: false,
+              source: "SafeTrade",
+              pair: "NOID/USDT",
+            },
+          }),
+        [ENDPOINTS.noidexplorer]: () => makeJsonResponse(explorerPayload()),
+        [ENDPOINTS.noidiumBlocks]: noidiumBlocksHandler(noidiumChain()),
+      }),
+    });
+    assert.equal(res.ok, true, res.error);
+    assert.equal(res.payload.eth_usd, 3205);
+    assert.equal(res.payload.sol_usd, 160.5);
+    assert.equal(res.payload.pol_usd, 0.3215);
+    assert.equal(res.payload.bnb_usd, 641);
+    assert.equal(res.payload.sources.pol_usd, "CoinGecko + Kraken");
+    assert.equal(res.payload.sources.bnb_usd, "CoinGecko + Kraken");
+    assert.equal(res.snapshot.polUsd, 0.3215);
+    assert.equal(res.snapshot.bnbUsd, 641);
+  });
+});

@@ -883,3 +883,67 @@ test("A1/A2/A3 optional Noidium enrichments: legacy v1 backwards-compat, strict 
   assert.equal(expiredAll.parano1d.reorgs, null);
   assert.equal(expiredAll.noidHistory7d, null);
 });
+
+test("v0.5.0 market-data: supports POL, BNB, and SOL quotes, multi-EVM reference diffs, and per-asset swap estimates while remaining backwards compatible", () => {
+  const now = Date.parse("2026-11-26T13:35:00Z");
+  // Backwards compatibility: snapshot without pol_usd/bnb_usd/sol_usd parses cleanly with nulls
+  const legacy = parseMarketSnapshot(validSampleObj(), now);
+  assert.equal(legacy.ok, true);
+  assert.equal(legacy.polUsd, null);
+  assert.equal(legacy.bnbUsd, null);
+  assert.equal(legacy.solUsd, null);
+
+  // Full snapshot with pol_usd, bnb_usd, sol_usd
+  const multi = parseMarketSnapshot(
+    validSampleObj({
+      sources: {
+        eth_usd: "CoinGecko + Kraken",
+        pol_usd: "CoinGecko + Kraken",
+        bnb_usd: "CoinGecko + Kraken",
+        sol_usd: "CoinGecko + Kraken",
+        noid_usd: "Noidium",
+      },
+      pol_usd: 0.32,
+      bnb_usd: 640,
+      sol_usd: 160,
+      noid_usd: 0.64,
+    }),
+    now,
+  );
+  assert.equal(multi.ok, true);
+  assert.equal(multi.polUsd, 0.32);
+  assert.equal(multi.bnbUsd, 640);
+  assert.equal(multi.solUsd, 160);
+  assert.equal(multi.impliedNoidPerPol, 0.5);
+  assert.equal(multi.impliedNoidPerBnb, 1000);
+  assert.equal(multi.impliedNoidPerSol, 250);
+
+  // Reference diffs allowed on all 6 EVM mainnets, refused on all testnets
+  assert.equal(canShowOfferReferenceDiff(multi, "base", "ETH"), true);
+  assert.equal(canShowOfferReferenceDiff(multi, "optimism", "USDT"), true);
+  assert.equal(canShowOfferReferenceDiff(multi, "arbitrum", "USDC"), true);
+  assert.equal(canShowOfferReferenceDiff(multi, "polygon", "POL"), true);
+  assert.equal(canShowOfferReferenceDiff(multi, "bsc", "BNB"), true);
+  assert.equal(canShowOfferReferenceDiff(multi, "bsc", "USDT"), true);
+  assert.equal(canShowOfferReferenceDiff(multi, "base-sepolia", "ETH"), false);
+  assert.equal(canShowOfferReferenceDiff(multi, "bsc-testnet", "BNB"), false);
+
+  // Malformed pol_usd / bnb_usd fail closed
+  assert.equal(parseMarketSnapshot(validSampleObj({ pol_usd: -1 }), now).ok, false);
+  assert.equal(parseMarketSnapshot(validSampleObj({ bnb_usd: "600" }), now).ok, false);
+
+  // Swap estimator for POL (cap 5,000), BNB (cap 5), SOL (cap 500 NOID / 25 SOL)
+  const polEst = computeSwapEstimate({ amount: "1000", side: "pol", quoteUsd: 0.32, noidUsd: 0.64, asset: "POL" });
+  assert.equal(polEst.ok, true);
+  assert.equal(polEst.noidAmount, 500);
+  assert.equal(polEst.withinMainnetCaps, true);
+  const polOver = computeSwapEstimate({ amount: "5001", side: "pol", quoteUsd: 0.32, noidUsd: 0.64, asset: "POL" });
+  assert.equal(polOver.withinMainnetCaps, false);
+
+  const bnbEst = computeSwapEstimate({ amount: "2", side: "bnb", quoteUsd: 640, noidUsd: 0.64, asset: "BNB" });
+  assert.equal(bnbEst.ok, true);
+  assert.equal(bnbEst.noidAmount, 2000);
+  assert.equal(bnbEst.withinMainnetCaps, true);
+  const bnbOver = computeSwapEstimate({ amount: "5.1", side: "bnb", quoteUsd: 640, noidUsd: 0.64, asset: "BNB" });
+  assert.equal(bnbOver.withinMainnetCaps, false);
+});

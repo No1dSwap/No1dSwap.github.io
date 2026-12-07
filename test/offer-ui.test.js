@@ -603,3 +603,31 @@ test("viewer: importing the module in a non-browser context mounts nothing (no d
   assert.equal(typeof document, "undefined");
   assert.equal(typeof window, "undefined");
 });
+
+test("viewer: v0.5.0 multi-EVM mainnet cards render cleanly including 18-dec BSC USDT with Binance-Peg warning", () => {
+  const bscUsdt = makeCard({
+    chain: "bsc",
+    network: "mainnet",
+    asset: "USDT",
+    noid_micro: "100000000",
+    quote_units: "25000000000000000000",
+  });
+  const h = harness({ hash: `#${bscUsdt.payload}` });
+  const text = h.result.textContent;
+  assert.match(text, /BNB Smart Chain/);
+  assert.match(text, /25 USDT/);
+  assert.match(text, /Binance-Peg/i);
+  assert.match(text, /bridge/i);
+  assert.match(text, /depeg/i);
+
+  const poly = makeCard({
+    chain: "polygon",
+    network: "mainnet",
+    asset: "POL",
+    noid_micro: "50000000",
+    quote_units: "100000000000000000000",
+  });
+  h.navigate(`#${poly.payload}`);
+  assert.match(h.result.textContent, /Polygon PoS/);
+  assert.match(h.result.textContent, /100 POL/);
+});

@@ -9,7 +9,7 @@
        X-Content-Type-Options: nosniff
        Referrer-Policy: no-referrer -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="description" content="How a No1d Swap works, step by step, and why the desktop program does the work instead of a web page.">
+  <meta name="description" content="How a No1d Swap works across 7 live mainnets, step by step, and why the desktop program does the work instead of a web page.">
   <meta name="referrer" content="no-referrer">
   <title>How it works — No1d Swap</title>
   <link rel="canonical" href="https://no1dswap.github.io/how-it-works.html">
@@ -58,7 +58,7 @@
           <span class="section-eyebrow">Step by step</span>
           <h1 class="section-title" id="how-heading">How a swap works</h1>
           <p class="section-lead">
-            <strong>Alice</strong> sells <span class="c-noid">NOID</span> for <span class="c-eth">ETH</span>, <span class="c-usdt">USDT</span>, or <span class="c-usdc">USDC</span>. <strong>Bob</strong> sells <span class="c-eth">ETH</span>, <span class="c-usdt">USDT</span> or <span class="c-usdc">USDC</span> for <span class="c-noid">NOID</span>. The same steps work on Solana, with SOL or USDC. Each person runs the desktop program on their own computer. This site only passes along public invitation text; every check, lock, reveal and refund runs on your own computer, in the app.
+            <strong>Alice</strong> sells <span class="c-noid">NOID</span>. <strong>Bob</strong> sells <span class="c-eth">ETH</span>, <span class="c-usdt">USDT</span>, <span class="c-usdc">USDC</span>, POL, BNB, or SOL across <strong>7 live mainnets</strong>: Ethereum, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, and Solana. Each person runs the desktop program on their own computer. This site only passes along public invitation text; every check, lock, reveal and refund runs on your own computer, in the app.
           </p>
         </div>
 
@@ -71,7 +71,7 @@
             height="432"
           >
           <figcaption class="diagram-caption">
-            Who does what: this website handles public invitation codes only. A code pasted into the desktop app's New swap form only fills it in. Nothing is approved, deposited or sent from the browser.
+            Who does what: this website handles public invitation codes only. A code pasted into the desktop app's New swap form only fills it in. The same trustless hashlock flow settles across all 6 EVM mainnets and Solana, and nothing is ever approved, deposited or sent from the browser.
           </figcaption>
         </figure>
 
@@ -115,7 +115,7 @@
               <span class="badge" id="timeline-detail-actor">Bob · Desktop app</span>
             </div>
             <p class="timeline-detail-body" id="timeline-detail-body">
-              Bob gives the ETH, USDT or USDC and wants NOID, so he makes the swap first. In the app he presses Post an offer, fills in the amounts and his addresses, and presses Prepare the offer. His swap opens with Post to the offers board at the top: he reads the preview and confirms. He can also skip the board and send Alice his invitation code or file himself. Either way the invitation holds public details only. No secret is ever in it.
+              Bob gives the ETH, USDT, USDC, POL, BNB or SOL and wants NOID, so he makes the swap first. In the app he presses Post an offer, fills in the amounts and his addresses, and presses Prepare the offer. His swap opens with Post to the offers board at the top: he reads the preview and confirms. In v0.5.0, takers can also initiate a one-click encrypted Nostr offer-to-swap handshake (kind 32872) with verified check-line codes, or Bob can skip the board and send Alice his invitation code or file himself. Either way the invitation holds public details only. No secret is ever in it.
             </p>
             <div class="timeline-detail-meta" id="timeline-detail-meta">
               <span class="chip chip-safe" id="timeline-detail-meta-1">Public details only, no secrets</span>
@@ -149,14 +149,14 @@
             <div class="explainer-item">
               <h4>2. NOID must lock first</h4>
               <p>
-                Because a Parano1d claim is a zero-knowledge proof, it never shows the secret on-chain. So Parano1d can never be the chain where the secret is revealed. Alice (holding NOID) creates the secret and locks first, with the longer deadline (~6 h 45 m). Bob (holding ETH, USDT or USDC) locks second, with the shorter deadline (~2 h 20 m).
+                Because a Parano1d claim is a zero-knowledge proof, it never shows the secret on-chain. So Parano1d can never be the chain where the secret is revealed. Alice (holding NOID) creates the secret and locks first, with the longer deadline (~6 h 45 m on Ethereum; ~4 h 34 m on Solana). Bob (holding ETH, USDT, USDC, POL, BNB or SOL) locks second, with the shorter deadline (~2 h 20 m on Ethereum; ~1 h on Solana).
               </p>
             </div>
 
             <div class="explainer-item explainer-item-eth">
-              <h4>3. The secret is revealed on Ethereum</h4>
+              <h4>3. The secret is revealed on the other chain</h4>
               <p>
-                The Ethereum contract (<code>HTLCPoseidonV2</code> for ETH, <code>HTLCPoseidonERC20</code> for USDT and USDC) checks the secret itself, with no extra proof needed. When Alice takes Bob's ETH or tokens, the secret becomes public on Ethereum. Bob's app reads it from that transaction and claims his NOID before the deadline. On Solana, the Solana program does the same job.
+                On Ethereum, <code>HTLCPoseidonV2</code> (ETH) and <code>HTLCPoseidonERC20</code> (USDT and USDC) check the secret directly. On Base, Optimism, Arbitrum One, Polygon PoS, and BNB Smart Chain, the pinned <code>HTLCPoseidonV2</code> and <code>HTLCPoseidonERC20V2</code> contracts do the same; on Solana, the immutable Solana swap program checks it. When Alice claims Bob's coins, the secret becomes public on that chain, and Bob's app reads it and claims his NOID before the deadline.
               </p>
             </div>
           </div>
@@ -187,7 +187,7 @@
             <span class="feature-num">02</span>
             <h3 class="feature-title">Keys stay sealed in your OS keystore</h3>
             <p class="feature-body">
-              Swap secrets and fresh per-swap keys never enter a browser. They stay sealed in your operating system's key store, backed by swap files that survive a crash and a paper recovery code shown before any deposit.
+              Swap secrets and fresh per-swap keys never enter a browser. They stay sealed in your operating system's key store, backed by encrypted <code>.no1dbackup</code> files (across EVM and Solana), managed Parano1d swap-wallet support, crash-safe swap files, and a paper recovery code shown before any deposit.
             </p>
           </li>
 
@@ -195,7 +195,7 @@
             <span class="feature-num">03</span>
             <h3 class="feature-title">Reliable multi-hour timelock watching</h3>
             <p class="feature-body">
-              Swaps span hours across two blockchains, and a suspended browser tab can miss a claim deadline. The desktop app watches both chains continuously and keeps your computer awake while coins sit in a contract.
+              Swaps span hours across two blockchains, and a suspended browser tab can miss a claim deadline. The desktop app watches both chains from one unified swap list with inline deposit QR codes, live finality progress bars, a Solana deposit calculator, autopilot, and fail-closed SOL/SPL sweeps, keeping your computer awake while coins sit in a contract.
             </p>
           </li>
 
@@ -211,7 +211,7 @@
             <span class="feature-num">05</span>
             <h3 class="feature-title">No central server to censor or take offline</h3>
             <p class="feature-body">
-              The desktop program runs on your computer and listens on no network port. Even if this website vanishes mid-swap, your swap settles or refunds directly on the blockchains.
+              The desktop program runs on your computer and listens on no network port. Offers can hand off through an optional one-click encrypted Nostr handshake (<code>kind 32872</code>) with verified check-line codes—and even if this website or relays vanish mid-swap, your swap settles or refunds directly on the blockchains.
             </p>
           </li>
         </ol>
@@ -242,7 +242,7 @@
       </nav>
 
       <nav class="footer-links" aria-label="Repository links">
-        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.4.0" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.5.0" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
         <a href="https://github.com/00Para/noid-swap/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>
         <a href="https://github.com/00Para/noid-swap" target="_blank" rel="noopener noreferrer">Source Repository</a>
       </nav>
