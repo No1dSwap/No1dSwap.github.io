@@ -115,11 +115,11 @@ test("pinned addresses, token allowlist and runtime code hashes match the README
 test("default RPC lists are https and per network", () => {
   const keys = ["mainnet", "base", "optimism", "arbitrum", "polygon", "bsc"];
   assert.deepEqual(Object.keys(RPC_DEFAULTS), keys);
-  assert.equal(RPC_DEFAULTS.base[0], "https://mainnet.base.org");
+  assert.equal(RPC_DEFAULTS.base[0], "https://base-rpc.publicnode.com");
   assert.equal(RPC_DEFAULTS.optimism[0], "https://mainnet.optimism.io");
   assert.equal(RPC_DEFAULTS.arbitrum[0], "https://arb1.arbitrum.io/rpc");
-  assert.equal(RPC_DEFAULTS.polygon[0], "https://polygon.drpc.org");
-  assert.equal(RPC_DEFAULTS.bsc[0], "https://bsc-dataseed.binance.org");
+  assert.equal(RPC_DEFAULTS.polygon[0], "https://polygon-bor-rpc.publicnode.com");
+  assert.equal(RPC_DEFAULTS.bsc[0], "https://bsc-rpc.publicnode.com");
   for (const key of keys) {
     assert.ok(RPC_DEFAULTS[key].length >= 2);
     for (const url of RPC_DEFAULTS[key]) assert.equal(validateRpcUrl(url).ok, true, url);

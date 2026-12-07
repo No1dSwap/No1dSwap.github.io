@@ -42,8 +42,8 @@ export const RPC_DEFAULTS = Object.freeze({
     "https://mainnet.gateway.tenderly.co",
   ]),
   base: Object.freeze([
-    "https://mainnet.base.org",
     "https://base-rpc.publicnode.com",
+    "https://base.gateway.tenderly.co",
   ]),
   optimism: Object.freeze([
     "https://mainnet.optimism.io",
@@ -51,15 +51,15 @@ export const RPC_DEFAULTS = Object.freeze({
   ]),
   arbitrum: Object.freeze([
     "https://arb1.arbitrum.io/rpc",
-    "https://arbitrum-one-rpc.publicnode.com",
+    "https://arbitrum.gateway.tenderly.co",
   ]),
   polygon: Object.freeze([
-    "https://polygon.drpc.org",
     "https://polygon-bor-rpc.publicnode.com",
+    "https://polygon.gateway.tenderly.co",
   ]),
   bsc: Object.freeze([
-    "https://bsc-dataseed.binance.org",
     "https://bsc-rpc.publicnode.com",
+    "https://bnb.gateway.tenderly.co",
   ]),
 });
 
