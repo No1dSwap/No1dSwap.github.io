@@ -51,8 +51,8 @@ export const DEFAULT_WINDOW_BLOCKS = 144;
 export const ENDPOINTS = Object.freeze({
   noidium: "https://api.noidium.com/v1/overview",
   coingecko:
-    "https://api.coingecko.com/api/v3/simple/price?ids=ethereum,solana,polygon-ecosystem-token,binancecoin&vs_currencies=usd",
-  kraken: "https://api.kraken.com/0/public/Ticker?pair=XETHZUSD,SOLUSD,POLUSD,BNBUSD",
+    "https://api.coingecko.com/api/v3/simple/price?ids=ethereum,solana,polygon-ecosystem-token,binancecoin,bitcoin&vs_currencies=usd",
+  kraken: "https://api.kraken.com/0/public/Ticker?pair=XETHZUSD,SOLUSD,POLUSD,BNBUSD,XXBTZUSD",
   noidexplorer: "https://noidexplorer.org/api/premium/miners?range=4h",
   noidiumBlocks: "https://api.noidium.com/v1/blocks?limit=500",
   noidiumBook: "https://api.noidium.com/v1/markets/safetrade/noidusdt/book?limit=50",
@@ -1314,6 +1314,11 @@ export async function runUpdate({
     parseKrakenAssetUsd(krakenPayload, "BNBUSD"),
     2,
   );
+  const btcResult = crossCheckAssetUsd(
+    parseCoinGeckoAssetUsd(cgPayload, "bitcoin"),
+    parseKrakenAssetUsd(krakenPayload, "XXBTZUSD"),
+    2,
+  );
 
   const explorerResult =
     explorerRes.status === "fulfilled" ? parseNoidExplorerMiners(explorerRes.value, now) : null;
@@ -1414,12 +1419,14 @@ export async function runUpdate({
       sol_usd: solResult.source,
       pol_usd: polResult.source,
       bnb_usd: bnbResult.source,
+      btc_usd: btcResult.source,
       noid_usd: noidResult ? noidResult.source : null,
     },
     eth_usd: ethResult.ethUsd,
     sol_usd: solResult.usd,
     pol_usd: polResult.usd,
     bnb_usd: bnbResult.usd,
+    btc_usd: btcResult.usd,
     noid_usd: noidResult ? noidResult.price : null,
     noid_usd_venue: noidResult ? noidResult.venue : null,
     noid_volume_24h_usd: noidResult ? noidResult.volume24hUsd : null,
@@ -1576,6 +1583,7 @@ async function main() {
       sol_usd: result.payload.sol_usd,
       pol_usd: result.payload.pol_usd,
       bnb_usd: result.payload.bnb_usd,
+      btc_usd: result.payload.btc_usd,
       noid_usd: result.payload.noid_usd,
       top_producer_share_pct: result.payload.parano1d.top_producer_share_pct,
       share_check: result.shareDiag,

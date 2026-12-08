@@ -1473,7 +1473,7 @@ test("A5 buildNoidiumHeaders: valid keys, partner fallback, malformed ignored & 
   );
 });
 
-test("v0.5.0 update-market: cross-checks POL, BNB, and SOL alongside ETH from CoinGecko + Kraken and stays backwards-compatible", async () => {
+test("v0.6.0 update-market: cross-checks POL, BNB, SOL, and BTC alongside ETH from CoinGecko + Kraken and stays backwards-compatible", async () => {
   await withTempDir(async (dir) => {
     const outPath = path.join(dir, "market.json");
     const res = await runUpdate({
@@ -1487,6 +1487,7 @@ test("v0.5.0 update-market: cross-checks POL, BNB, and SOL alongside ETH from Co
             solana: { usd: 160 },
             "polygon-ecosystem-token": { usd: 0.321 },
             binancecoin: { usd: 640 },
+            bitcoin: { usd: 96000 },
           }),
         [ENDPOINTS.kraken]: () =>
           makeJsonResponse({
@@ -1496,6 +1497,7 @@ test("v0.5.0 update-market: cross-checks POL, BNB, and SOL alongside ETH from Co
               SOLUSD: { c: ["161", "1"] },
               POLUSD: { c: ["0.322", "1"] },
               BNBUSD: { c: ["642", "1"] },
+              XXBTZUSD: { c: ["96200", "1"] },
             },
           }),
         [ENDPOINTS.noidium]: () =>
@@ -1518,9 +1520,13 @@ test("v0.5.0 update-market: cross-checks POL, BNB, and SOL alongside ETH from Co
     assert.equal(res.payload.sol_usd, 160.5);
     assert.equal(res.payload.pol_usd, 0.3215);
     assert.equal(res.payload.bnb_usd, 641);
+    assert.equal(res.payload.btc_usd, 96100);
     assert.equal(res.payload.sources.pol_usd, "CoinGecko + Kraken");
     assert.equal(res.payload.sources.bnb_usd, "CoinGecko + Kraken");
+    assert.equal(res.payload.sources.btc_usd, "CoinGecko + Kraken");
     assert.equal(res.snapshot.polUsd, 0.3215);
     assert.equal(res.snapshot.bnbUsd, 641);
+    assert.equal(res.snapshot.btcUsd, 96100);
+    assert.equal(res.snapshot.hasBtcPrice, true);
   });
 });

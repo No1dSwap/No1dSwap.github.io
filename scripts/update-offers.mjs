@@ -14,9 +14,9 @@
  *   future clock skew, and `no1dinv1:` invitation decoding via `decodeInvite()`.
  * - Refuses any offer whose HTLC contract is not pinned, exceeds network caps
  *   (1 ETH / 20,000 NOID mainnet), or uses a disallowed contract version.
- * - Lists mainnet offers only: Ethereum (v: 1 and 2) and Solana (v: 3, pinned program).
- *   Test networks (Sepolia, devnet, signet, localnet, regtest) are refused, and Bitcoin
- *   (v: 4) is refused entirely (Bitcoin mainnet fails closed with MAINNET_DISABLED).
+ * - Lists mainnet offers only: EVM mainnets (v: 1 and 2, pinned contracts), Solana mainnet
+ *   (v: 3, pinned program), and Bitcoin mainnet (v: 4, P2WSH SegWit v0, capped at 500 NOID /
+ *   0.25 BTC). Test networks (Sepolia, devnet, signet, localnet, regtest) are refused.
  * - Tracks signed maker liveness heartbeats (kind 32872) and flags duplicate /
  *   copied `canonicalCode` payloads across pubkeys plus repeated Bob addresses.
  * - Enforces a 10-minute rate limit based on existing `offers.json`'s
@@ -77,7 +77,7 @@ export const OFFER_STATUSES = Object.freeze(["open", "taken", "closed"]);
 export const HEARTBEAT_STATUSES = Object.freeze(["online", "paused", "offline"]);
 // Mainnet only: Ethereum L1 (`mainnet`), Base (`base`), Optimism (`optimism`), Arbitrum One
 // (`arbitrum`), Polygon PoS (`polygon`), BNB Smart Chain (`bsc`), plus Solana mainnet (which uses
-// `network: "mainnet"` + `chain: "solana"` and pinned program). All testnets and Bitcoin fail closed.
+// `network: "mainnet"` + `chain: "solana"` (pinned program) or `chain: "bitcoin"` (P2WSH SegWit v0)). All testnets fail closed.
 export const ALLOWED_NETWORKS = Object.freeze([...EVM_MAINNET_NETWORKS]);
 
 export const RATE_LIMIT_MS = 10 * 60 * 1000; // 10 minutes
@@ -970,9 +970,10 @@ export function validateOfferEvent(
   if (!allowedNetworks.includes(f.network)) {
     return reject(`network ${f.network} not allowed`);
   }
-  if (chainOfFields(f) !== "ethereum") {
-    // Defense in depth: only Solana mainnet with pinned program is listed; never testnets or Bitcoin.
-    if (chainOfFields(f) !== "solana" || f.network !== "mainnet") {
+  const chain = chainOfFields(f);
+  if (chain !== "ethereum") {
+    // Defense in depth: only Solana mainnet (pinned program) and Bitcoin mainnet are listed; never testnets.
+    if ((chain !== "solana" && chain !== "bitcoin") || f.network !== "mainnet") {
       return reject(`network ${f.network} is a test network or unsupported chain and is not listed`);
     }
     if (!isBoardEligible(decoded)) return reject("non-EVM invite is not listed on the board");

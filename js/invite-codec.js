@@ -602,7 +602,7 @@ export function nativeAssetForNetwork(network) {
 
 /**
  * Returns the exact integer decimals for `(chainOrNetwork, asset)` on supported mainnets
- * (`eth`/`mainnet`, `base`, `optimism`, `arbitrum`, `polygon`, `bsc`, `sol`/`solana`),
+ * (`eth`/`mainnet`, `base`, `optimism`, `arbitrum`, `polygon`, `bsc`, `sol`/`solana`, `btc`/`bitcoin`),
  * or `null` fail-closed on unsupported combinations (such as USDT on Base).
  * @param {string} chainOrNetwork
  * @param {string} asset
@@ -612,6 +612,9 @@ export function quoteDecimalsFor(chainOrNetwork, asset) {
   if (typeof chainOrNetwork !== "string" || typeof asset !== "string") return null;
   const key = chainOrNetwork.trim().toLowerCase();
   const sym = asset.trim().toUpperCase();
+  if (key === "btc" || key === "bitcoin") {
+    return sym === "BTC" ? 8 : null;
+  }
   if (key === "sol" || key === "solana") {
     const solSpec = SOL_ASSET_SPECS.mainnet[sym];
     return solSpec ? solSpec.decimals : null;
@@ -676,7 +679,7 @@ export function requirePinnedContract(decoded) {
       code: "TESTNET_ONLY",
       field: "contract",
       error:
-        "Refused: Solana and Bitcoin invitations are test-network only and have no pinned launch contract; copy the code into the desktop program instead.",
+        "Refused: Solana and Bitcoin invitations are copy-only and have no launch URI; copy the code into the desktop program instead.",
     };
   }
   const f = decoded.fields;
@@ -1350,13 +1353,13 @@ export function calculateRate(noidMicro, quoteBaseUnits, quoteDecimals = 18, quo
 }
 
 // ---------------------------------------------------------------------------
-// Solana (`v: 3`) and Bitcoin (`v: 4`) test-network invitations
+// Solana (`v: 3`) and Bitcoin (`v: 4`) invitations
 // ---------------------------------------------------------------------------
 //
 // Wire-format parity with the desktop program's Solana (`sol-invitation.js`) and Bitcoin
 // (`btc-invitation.js`) codecs. Solana mainnet is pinned to its live immutable HTLC program
-// (`SOL_MAINNET_PINNED_PROGRAM`), while Bitcoin mainnet remains fail-closed
-// (`BTC_MAINNET_ENABLED === false`, refused with `MAINNET_DISABLED`).
+// (`SOL_MAINNET_PINNED_PROGRAM`), and Bitcoin mainnet is enabled (`BTC_MAINNET_ENABLED === true`)
+// using pinned P2WSH SegWit v0 HTLC scripts and the pinned Bitcoin mainnet genesis hash.
 
 export const SOL_INVITE_VERSION = 3;
 export const BTC_INVITE_VERSION = 4;
@@ -1364,7 +1367,7 @@ export const SOL_CHAIN = "solana";
 export const BTC_CHAIN = "bitcoin";
 export const MAX_CHAIN_INVITE_BYTES = 2048;
 export const SOL_MAINNET_PINNED_PROGRAM = "28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW";
-export const BTC_MAINNET_ENABLED = false;
+export const BTC_MAINNET_ENABLED = true;
 
 export const KEYS_V3 = Object.freeze([
   "kind",
@@ -1397,7 +1400,7 @@ export const KEYS_V4 = Object.freeze([
 export const BOARD_NETWORKS_BY_CHAIN = Object.freeze({
   ethereum: Object.freeze(["mainnet", "base", "optimism", "arbitrum", "polygon", "bsc", "sepolia"]),
   solana: Object.freeze(["mainnet", "devnet"]),
-  bitcoin: Object.freeze(["signet"]),
+  bitcoin: Object.freeze(["mainnet", "signet"]),
 });
 
 const CHAIN_MAX_JSON_DEPTH = 4;
@@ -1877,8 +1880,8 @@ export function decodeBtcBech32Address(addr) {
 }
 
 /**
- * Bitcoin address check with the mainnet fail-closed gate (`BTC_MAINNET_ENABLED === false`
- * refuses every `bc1...` address and every mainnet expectation with `MAINNET_DISABLED`).
+ * Bitcoin address check with the `BTC_MAINNET_ENABLED` gate (when enabled, validates `bc1...`
+ * mainnet addresses alongside signet/regtest; when disabled, refuses mainnet with `MAINNET_DISABLED`).
  * @param {unknown} addr
  * @param {"signet"|"regtest"|"mainnet"} [expectedNetwork]
  */
@@ -2192,7 +2195,7 @@ function validateBtcInvitation(o) {
     );
   }
   if (typeof o.network !== "string" || !Object.prototype.hasOwnProperty.call(BTC_NETWORK_SPECS, o.network)) {
-    return chainFail("INVALID_NETWORK", "Invitation network must be signet or regtest (mainnet is disabled).");
+    return chainFail("INVALID_NETWORK", "Invitation network must be mainnet, signet, or regtest.");
   }
   const net = BTC_NETWORK_SPECS[o.network];
   if (net.network === "mainnet" && !BTC_MAINNET_ENABLED) {
@@ -2266,7 +2269,8 @@ function validateBtcInvitation(o) {
 
 /**
  * Validates a parsed `v: 3` (Solana) or `v: 4` (Bitcoin) invitation object and builds its
- * canonical `no1dinv1:` code and display fields. Never throws. Mainnet is always refused.
+ * canonical `no1dinv1:` code and display fields. Never throws. Mainnet requires the pinned
+ * Solana program (`v: 3`) or enabled Bitcoin P2WSH mainnet caps (`v: 4`); non-EVM invites stay copy-only (`uri: null`).
  * @param {object} o
  * @param {{checksumValid?:boolean|null, source?:string}} [meta]
  */
@@ -2293,10 +2297,13 @@ export function validateChainInvitationObject(o, meta = {}) {
     return fail("TOO_LARGE", `Canonical invitation code exceeds ${MAX_CHAIN_INVITE_BYTES} bytes.`);
   }
   const isPinnedMainnet =
-    checked.fields.chain === SOL_CHAIN &&
-    checked.fields.network === "mainnet" &&
-    SOL_MAINNET_PINNED_PROGRAM !== null &&
-    ordered.program === SOL_MAINNET_PINNED_PROGRAM;
+    (checked.fields.chain === SOL_CHAIN &&
+      checked.fields.network === "mainnet" &&
+      SOL_MAINNET_PINNED_PROGRAM !== null &&
+      ordered.program === SOL_MAINNET_PINNED_PROGRAM) ||
+    (checked.fields.chain === BTC_CHAIN &&
+      checked.fields.network === "mainnet" &&
+      BTC_MAINNET_ENABLED);
   return {
     ok: true,
     source: meta.source || "json",
@@ -2320,9 +2327,9 @@ export function validateChainInvitationObject(o, meta = {}) {
 }
 
 /**
- * Encodes public Solana/Bitcoin test-network swap terms (the exact `v: 3` or `v: 4` wire object)
+ * Encodes public Solana/Bitcoin swap terms (the exact `v: 3` or `v: 4` wire object)
  * into a canonical invitation, re-verified through `decodeInvite`. Used by tests and tooling;
- * the public builder UI stays Sepolia-only.
+ * the desktop app builds Solana and Bitcoin invitations directly.
  * @param {object} invite
  */
 export function encodeChainInvite(invite) {
@@ -2335,8 +2342,8 @@ export function encodeChainInvite(invite) {
 
 /**
  * Independent defense-in-depth re-check of a decoded `v: 3` / `v: 4` invitation against the pinned
- * network, mint, and per-swap caps. Returns a short problem string, or `null` when it holds.
- * Always refuses mainnet and any network the public board does not list.
+ * network, program/mint, and per-swap caps. Returns a short problem string, or `null` when it holds.
+ * Refuses any network the public board does not list (including test networks).
  * @param {object|null} decoded
  * @returns {string|null}
  */
@@ -2373,9 +2380,9 @@ export function chainOfferProblem(decoded) {
 }
 
 /**
- * True when a decoded invitation may appear on the public offer board: Ethereum v1/v2 only when
- * the HTLC contract is pinned; Solana v3 only on devnet and Bitcoin v4 only on signet (both are
- * labelled test networks and are never launchable from the page).
+ * True when a decoded invitation may appear on the public offer board: EVM mainnet v1/v2 only when
+ * the HTLC contract is pinned; Solana mainnet v3 only with the pinned program; and Bitcoin mainnet v4
+ * when `BTC_MAINNET_ENABLED` is true (Solana and Bitcoin invitations remain copy-only with `uri: null`).
  * @param {object|null} decoded
  */
 export function isBoardEligible(decoded) {
@@ -2460,7 +2467,7 @@ export function parseInvitationJson(text, meta = {}) {
     return fail("DAMAGED", "Invitation must be a JSON object.");
   }
 
-  // Solana (v3) and Bitcoin (v4) test-network invitations use their own strict 2048-byte schema.
+  // Solana (v3) and Bitcoin (v4) invitations use their own strict 2048-byte schema.
   if (o.v === SOL_INVITE_VERSION || o.v === BTC_INVITE_VERSION) {
     if (utf8ByteLength(text) > MAX_CHAIN_INVITE_BYTES) {
       return fail("TOO_LARGE", `Invitation payload is too large (limit is ${MAX_CHAIN_INVITE_BYTES} bytes).`);
@@ -3217,7 +3224,7 @@ export function parseInviteUri(uri) {
   return {
     ...decoded,
     source: "uri",
-    uri: decoded.contractPinned ? `${URI_PREFIX}${encodeURIComponent(decoded.canonicalCode)}` : null,
+    uri: chainOfFields(decoded.fields) === "ethereum" && decoded.contractPinned ? `${URI_PREFIX}${encodeURIComponent(decoded.canonicalCode)}` : null,
   };
 }
 

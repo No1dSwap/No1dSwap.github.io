@@ -568,10 +568,10 @@ test("implied rate calculation and grouping", () => {
 });
 
 test("PROTOCOL_CONSTANTS satisfy all security & accuracy invariants and the site ships no sample offers", () => {
-  assert.equal(PROTOCOL_CONSTANTS.version, "0.5.1");
+  assert.equal(PROTOCOL_CONSTANTS.version, "0.6.0");
   assert.equal(PROTOCOL_CONSTANTS.releaseStatus, "released");
-  assert.equal(PROTOCOL_CONSTANTS.installers.macosArm64, "No1d-Swap-0.5.1-mac-arm64.dmg");
-  assert.equal(PROTOCOL_CONSTANTS.installers.windows, "No1d-Swap-0.5.1-win-x64.exe");
+  assert.equal(PROTOCOL_CONSTANTS.installers.macosArm64, "No1d-Swap-0.6.0-mac-arm64.dmg");
+  assert.equal(PROTOCOL_CONSTANTS.installers.windows, "No1d-Swap-0.6.0-win-x64.exe");
   assert.equal(PROTOCOL_CONSTANTS.releaseKey.publicKeyB64, "Thg9nhwwvqoKG4yOqiZM/PBeqT5LcrFFa7cKAHuqYxk=");
   assert.equal(PROTOCOL_CONSTANTS.mainnet.contract, "0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70");
   assert.equal(
@@ -592,7 +592,7 @@ test("PROTOCOL_CONSTANTS satisfy all security & accuracy invariants and the site
   assert.equal(PROTOCOL_CONSTANTS.minerConcentration.bobApprovalCeilingPct, undefined);
   assert.equal(
     PROTOCOL_CONSTANTS.minerConcentration.boardWarning,
-    "A listing is not a check. The program checks the terms; the miner limit still applies to whoever sells the other coin (ETH, POL, BNB, USDT, USDC or SOL).",
+    "A listing is not a check. The program checks the terms; the miner limit still applies to whoever sells the other coin (ETH, POL, BNB, USDT, USDC, SOL or BTC).",
   );
 
   // Zero stale version or third-party RPC host strings
@@ -611,7 +611,7 @@ test("PROTOCOL_CONSTANTS satisfy all security & accuracy invariants and the site
   assert.equal(PROTOCOL_CONSTANTS.erc20.mainnet.maxUsdt, "2500");
   assert.equal(PROTOCOL_CONSTANTS.erc20.mainnet.maxUsdc, "2500");
 
-  // v0.5.0 multi-EVM V2 & 7-mainnet specs
+  // v0.6.0 8-mainnet specs (6 EVM + Solana + Bitcoin)
   assert.equal(PROTOCOL_CONSTANTS.erc20V2.codeHash, ERC20_V2_HTLC_CODE_HASH);
   assert.equal(PROTOCOL_CONSTANTS.erc20V2.contract, MULTI_EVM_ERC20_PIN);
   assert.equal(PROTOCOL_CONSTANTS.erc20V2.nativeContract, MULTI_EVM_NATIVE_PIN);
@@ -624,7 +624,21 @@ test("PROTOCOL_CONSTANTS satisfy all security & accuracy invariants and the site
     "polygon",
     "bsc",
     "sol",
+    "btc",
   ]);
+  assert.equal(PROTOCOL_CONSTANTS.networks.btc.nativeAsset, "BTC");
+  assert.equal(PROTOCOL_CONSTANTS.networks.btc.nativeDecimals, 8);
+  assert.equal(PROTOCOL_CONSTANTS.networks.btc.maxNoid, "500");
+  assert.equal(PROTOCOL_CONSTANTS.networks.btc.maxNative, "0.25");
+  assert.equal(PROTOCOL_CONSTANTS.networks.btc.minLockSats, "10000");
+  assert.equal(PROTOCOL_CONSTANTS.networks.btc.maxLockSats, "25000000");
+  assert.equal(PROTOCOL_CONSTANTS.networks.btc.bech32Prefix, "bc1q");
+  assert.equal(
+    PROTOCOL_CONSTANTS.networks.btc.genesisHash,
+    "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f",
+  );
+  assert.equal(PROTOCOL_CONSTANTS.networks.btc.scriptType, "P2WSH SegWit v0");
+  assert.equal(PROTOCOL_CONSTANTS.networks.btc.explorerUrl, "https://mempool.space");
   assert.equal(PROTOCOL_CONSTANTS.networks.base.tokens.USDT, undefined);
   assert.equal(PROTOCOL_CONSTANTS.networks.bsc.tokens.USDT.decimals, 18);
   assert.equal(PROTOCOL_CONSTANTS.networks.bsc.tokens.USDC.decimals, 18);
@@ -1352,9 +1366,12 @@ test("exact BigInt formatting helpers for lamports and satoshis", () => {
   assert.equal(impliedNoidPerUnit(10_000n, 890_880n, 9), "11.224856");
 });
 
-test("Solana mainnet enforces pinned immutable program while Bitcoin mainnet stays fail-closed with MAINNET_DISABLED", () => {
+test("Solana mainnet enforces pinned immutable program and Bitcoin mainnet is enabled with P2WSH caps & alias rejection", () => {
   assert.equal(SOL_MAINNET_PINNED_PROGRAM, "28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW");
-  assert.equal(BTC_MAINNET_ENABLED, false);
+  assert.equal(BTC_MAINNET_ENABLED, true);
+  assert.equal(quoteDecimalsFor("btc", "BTC"), 8);
+  assert.equal(quoteDecimalsFor("bitcoin", "BTC"), 8);
+  assert.equal(quoteDecimalsFor("btc", "ETH"), null);
 
   // Solana mainnet with wrong program ID is strictly refused with PROGRAM_PIN_MISMATCH.
   const solMainWrong = fx(SOL_SOL, { network: "mainnet" });
@@ -1392,31 +1409,58 @@ test("Solana mainnet enforces pinned immutable program while Bitcoin mainnet sta
     assert.equal(chainOfferProblem(dec), null);
   }
 
-  // Bitcoin mainnet stays unconditionally fail-closed with MAINNET_DISABLED.
-  const btcMain = [
-    fx(BTC_SIG, { network: "mainnet" }),
+  // Bitcoin mainnet encodes, decodes as pinned live mainnet (copy-only, uri === null), and is board-eligible.
+  const btcMainObj = fx(BTC_SIG, { network: "mainnet", btc_sats: "100000", noid_micronoid: "5000000" });
+  const btcMainEnc = encodeChainInvite(btcMainObj);
+  assert.equal(btcMainEnc.ok, true, btcMainEnc.error);
+  const btcMainDec = decodeInvite(btcMainEnc.canonicalCode);
+  assert.equal(btcMainDec.ok, true, btcMainDec.error);
+  assert.equal(btcMainDec.contractPinned, true);
+  assert.equal(btcMainDec.testnetOnly, false);
+  assert.equal(btcMainDec.checks.matchesPinnedContract, true);
+  assert.equal(btcMainDec.checks.testnetOnly, false);
+  assert.equal(btcMainDec.uri, null);
+  assert.equal(btcMainDec.fields.network_label, "Bitcoin Mainnet");
+  assert.equal(btcMainDec.fields.bech32_hrp, "bc");
+  assert.equal(
+    btcMainDec.fields.genesis_hash,
+    "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f",
+  );
+  assert.equal(isBoardEligible(btcMainDec), true);
+  assert.equal(chainOfferProblem(btcMainDec), null);
+  // Copy-only invariant: buildInviteUri & requirePinnedContract still refuse launch URIs for Bitcoin mainnet.
+  assert.equal(buildInviteUri(btcMainEnc.canonicalCode).ok, false);
+  assert.equal(buildInviteUri(btcMainEnc.canonicalCode).code, "TESTNET_ONLY");
+  assert.equal(requirePinnedContract(btcMainDec).ok, false);
+  assert.equal(requirePinnedContract(btcMainDec).code, "TESTNET_ONLY");
+
+  // Bitcoin mainnet aliases and out-of-range caps fail closed.
+  const btcBadAliases = [
     fx(BTC_SIG, { network: "btc-mainnet" }),
     fx(BTC_SIG, { network: "bitcoin" }),
     fx(BTC_SIG, { network: " Mainnet " }),
   ];
-  for (const obj of btcMain) {
+  for (const obj of btcBadAliases) {
     for (const input of [JSON.stringify(obj), chainEnvelope(obj)]) {
       const res = decodeInvite(input);
       assert.equal(res.ok, false);
-      assert.equal(res.code, "MAINNET_DISABLED", JSON.stringify(obj.network));
+      assert.equal(res.code, "INVALID_NETWORK", JSON.stringify(obj.network));
       const viaInspector = inspectInput(input);
       assert.equal(viaInspector.ok, false);
-      assert.equal(viaInspector.code, "MAINNET_DISABLED");
+      assert.equal(viaInspector.code, "INVALID_NETWORK");
     }
     assert.equal(encodeChainInvite(obj).ok, false);
   }
+  assert.equal(encodeChainInvite(fx(BTC_SIG, { network: "mainnet", btc_sats: "9999" })).code, "BELOW_MIN_LOCK");
+  assert.equal(encodeChainInvite(fx(BTC_SIG, { network: "mainnet", btc_sats: "25000001" })).code, "OVER_CAP");
+  assert.equal(encodeChainInvite(fx(BTC_SIG, { network: "mainnet", noid_micronoid: "500000001" })).code, "OVER_CAP");
 
-  // Bitcoin mainnet addresses are refused by the address gate as well.
+  // Bitcoin mainnet bc1q address validates cleanly while wrong-network expectations are refused.
   const mainAddr = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
-  assert.equal(validateBtcAddress(mainAddr).code, "MAINNET_DISABLED");
-  assert.equal(validateBtcAddress("tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx", "mainnet").code, "MAINNET_DISABLED");
-  assert.equal(validateBtcAddress("tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx", "btc-mainnet").code, "MAINNET_DISABLED");
-  assert.equal(decodeBtcBech32Address(mainAddr).network, "mainnet"); // structural decode only
+  assert.equal(validateBtcAddress(mainAddr).ok, true);
+  assert.equal(validateBtcAddress(mainAddr, "mainnet").ok, true);
+  assert.equal(validateBtcAddress("tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx", "mainnet").code, "WRONG_NETWORK_ADDRESS");
+  assert.equal(decodeBtcBech32Address(mainAddr).network, "mainnet");
 });
 
 test("localnet and regtest decode for inspection but are never board-eligible", () => {
@@ -1431,7 +1475,7 @@ test("localnet and regtest decode for inspection but are never board-eligible", 
   assert.match(chainOfferProblem(local), /not listed/);
   assert.match(chainOfferProblem(regtest), /not listed/);
   assert.deepEqual(BOARD_NETWORKS_BY_CHAIN.solana, ["mainnet", "devnet"]);
-  assert.deepEqual(BOARD_NETWORKS_BY_CHAIN.bitcoin, ["signet"]);
+  assert.deepEqual(BOARD_NETWORKS_BY_CHAIN.bitcoin, ["mainnet", "signet"]);
 
   for (const name of [SOL_SOL, SOL_USDC, BTC_SIG]) {
     const d = decodeInvite(CHAIN_FIXTURES[name].code);
@@ -1639,8 +1683,38 @@ test("v3/v4 invitations never produce a no1d-invite: launch URI", () => {
     assert.equal(parsed.ok, true);
     assert.equal(parsed.source, "uri");
     assert.equal(parsed.uri, null);
+    assert.equal(inspectInput(`no1d-invite://invite?code=${encodeURIComponent(code)}`).uri, null);
     assert.equal(inspectInput(code).uri, null);
     assert.equal(encodeChainInvite(CHAIN_FIXTURES[name].invite).uri, null);
+  }
+
+  // Regression [MEDIUM-1]: mainnet Solana (v: 3) and Bitcoin (v: 4) have contractPinned === true,
+  // yet parseInviteUri(...) and inspectInput(...) MUST still return uri === null (EVM-only launch URIs).
+  const solMainnetEnc = encodeChainInvite(
+    fx(SOL_SOL, { network: "mainnet", program: SOL_MAINNET_PINNED_PROGRAM }),
+  );
+  const btcMainnetEnc = encodeChainInvite(
+    fx(BTC_SIG, { network: "mainnet", btc_sats: "100000", noid_micronoid: "5000000" }),
+  );
+  for (const [label, enc] of [
+    ["solana-mainnet-v3", solMainnetEnc],
+    ["bitcoin-mainnet-v4", btcMainnetEnc],
+  ]) {
+    assert.equal(enc.ok, true, label);
+    assert.equal(enc.contractPinned, true, label);
+    assert.equal(enc.uri, null, label);
+    const wrappedUri = `no1d-invite://invite?code=${encodeURIComponent(enc.canonicalCode)}`;
+    const parsed = parseInviteUri(wrappedUri);
+    assert.equal(parsed.ok, true, label);
+    assert.equal(parsed.source, "uri", label);
+    assert.equal(parsed.uri, null, `${label}: parseInviteUri must return uri === null`);
+    const inspectedUri = inspectInput(wrappedUri);
+    assert.equal(inspectedUri.ok, true, label);
+    assert.equal(inspectedUri.source, "uri", label);
+    assert.equal(inspectedUri.uri, null, `${label}: inspectInput(uri) must return uri === null`);
+    const inspectedCode = inspectInput(enc.canonicalCode);
+    assert.equal(inspectedCode.ok, true, label);
+    assert.equal(inspectedCode.uri, null, `${label}: inspectInput(code) must return uri === null`);
   }
 });
 

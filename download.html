@@ -55,19 +55,19 @@
     <section class="section section-alt" id="download" aria-labelledby="download-heading">
       <div class="container">
         <div class="section-head reveal">
-          <span class="section-eyebrow">Desktop program · <span data-release-version>v0.5.1</span></span>
+          <span class="section-eyebrow">Desktop program · <span data-release-version>v0.6.0</span></span>
           <h1 class="section-title" id="download-heading">Download and check before you open</h1>
           <p class="section-lead">
-            The release page, and the account that hosts it, are not the proof. The proof is the signature on the file <code>release.json</code>, made offline with the project's release key. If the signature or the SHA-256 check does not pass, do not install. Release <span data-release-version>v0.5.1</span> is the current signed release for <strong>7 live mainnets</strong>—<span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span>, <span class="c-noid">NOID</span> ↔ <span class="c-usdt">USDT</span>, and <span class="c-noid">NOID</span> ↔ <span class="c-usdc">USDC</span> on Ethereum, Optimism, and Arbitrum One; ETH and USDC on Base; POL, USDT, and USDC on Polygon PoS; BNB and Binance-Peg USDT/USDC on BNB Smart Chain; and SOL and USDC on Solana.
+            The release page, and the account that hosts it, are not the proof. The proof is the signature on the file <code>release.json</code>, made offline with the project's release key. If the signature or the SHA-256 check does not pass, do not install. Release <span data-release-version>v0.6.0</span> is the current signed release for <strong>8 live mainnets</strong>—<span class="c-noid">NOID</span> ↔ <span class="c-eth">ETH</span>, <span class="c-noid">NOID</span> ↔ <span class="c-usdt">USDT</span>, and <span class="c-noid">NOID</span> ↔ <span class="c-usdc">USDC</span> on Ethereum, Optimism, and Arbitrum One; ETH and USDC on Base; POL, USDT, and USDC on Polygon PoS; BNB and Binance-Peg USDT/USDC on BNB Smart Chain; SOL and USDC on Solana; and native <span class="c-btc">BTC</span> on Bitcoin (P2WSH SegWit v0).
           </p>
         </div>
 
-        <div class="callout reveal" role="note" aria-label="What is in v0.5.1">
-          <span class="callout-title">What is in v0.5.1</span>
+        <div class="callout reveal" role="note" aria-label="What is in v0.6.0">
+          <span class="callout-title">What is in v0.6.0</span>
           <ul class="post-steps">
-            <li><strong>7 live mainnets:</strong> Ethereum, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, and Solana—all pinned to immutable contracts and checked by exact code hash.</li>
+            <li><strong>8 live mainnets (Bitcoin Mainnet added):</strong> native <span class="c-btc">BTC</span> atomic swaps via P2WSH SegWit v0 HTLC scripts (<code>bc1q…</code>, pinned genesis hash, up to 500 NOID / 0.25 BTC) alongside Ethereum, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, and Solana.</li>
             <li><strong>Cleaner swap workspace:</strong> unified swap list across chains, inline deposit QR codes, and live finality progress bars.</li>
-            <li><strong>Full Solana parity:</strong> Solana deposit calculator, autopilot, encrypted <code>.no1dbackup</code> parity, managed Parano1d swap-wallet parity, and fail-closed SOL/SPL sweep.</li>
+            <li><strong>Full Solana &amp; Bitcoin parity:</strong> deposit calculators, autopilot, encrypted <code>.no1dbackup</code> parity, managed Parano1d swap-wallet parity, and fail-closed sweeps.</li>
             <li><strong>Encrypted Nostr handshake:</strong> one-click encrypted Nostr offer-to-swap handshake (<code>kind 32872</code>) with verified 4×4 check-line codes.</li>
           </ul>
         </div>
@@ -100,19 +100,19 @@
           <div class="download-body" role="tabpanel" id="panel-macos" aria-labelledby="tab-macos">
             <div class="download-cta-row">
               <div>
-                <h3>No1d Swap <span data-release-version>v0.5.1</span> for macOS (Apple Silicon)</h3>
+                <h3>No1d Swap <span data-release-version>v0.6.0</span> for macOS (Apple Silicon)</h3>
                 <p class="muted">
-                  Disk image: <code data-installer-mac>No1d-Swap-0.5.1-mac-arm64.dmg</code> · Also download <code>release.json</code> and <code>release.json.sig</code> from the same release and check the filename inside <code>release.json</code>.
+                  Disk image: <code data-installer-mac>No1d-Swap-0.6.0-mac-arm64.dmg</code> · Also download <code>release.json</code> and <code>release.json.sig</code> from the same release and check the filename inside <code>release.json</code>.
                 </p>
               </div>
               <a
                 class="btn btn-primary"
                 data-release-link
                 data-release-cta
-                href="https://github.com/00Para/noid-swap/releases/tag/v0.5.1"
+                href="https://github.com/00Para/noid-swap/releases/tag/v0.6.0"
                 target="_blank"
                 rel="noopener noreferrer"
-              >Open the v0.5.1 release</a>
+              >Open the v0.6.0 release</a>
             </div>
 
             <div class="pubkey-box">
@@ -158,11 +158,11 @@
                       type="button"
                       class="btn btn-copy"
                       data-copy-cmd="macSha256"
-                      data-copy-text="shasum -a 256 No1d-Swap-0.5.1-mac-arm64.dmg"
+                      data-copy-text="shasum -a 256 No1d-Swap-0.6.0-mac-arm64.dmg"
                       data-copy-label="macOS SHA-256 command"
                     >Copy</button>
                   </div>
-                  <pre><code data-cmd-text="macSha256">shasum -a 256 No1d-Swap-0.5.1-mac-arm64.dmg</code></pre>
+                  <pre><code data-cmd-text="macSha256">shasum -a 256 No1d-Swap-0.6.0-mac-arm64.dmg</code></pre>
                 </div>
               </li>
 
@@ -175,11 +175,11 @@
                       type="button"
                       class="btn btn-copy"
                       data-copy-cmd="macAttestation"
-                      data-copy-text="gh attestation verify No1d-Swap-0.5.1-mac-arm64.dmg --repo 00Para/noid-swap"
+                      data-copy-text="gh attestation verify No1d-Swap-0.6.0-mac-arm64.dmg --repo 00Para/noid-swap"
                       data-copy-label="macOS attestation command"
                     >Copy</button>
                   </div>
-                  <pre><code data-cmd-text="macAttestation">gh attestation verify No1d-Swap-0.5.1-mac-arm64.dmg --repo 00Para/noid-swap</code></pre>
+                  <pre><code data-cmd-text="macAttestation">gh attestation verify No1d-Swap-0.6.0-mac-arm64.dmg --repo 00Para/noid-swap</code></pre>
                 </div>
               </li>
             </ol>
@@ -187,7 +187,7 @@
             <div class="callout callout-due" role="note">
               <span class="callout-title">Unsigned macOS installer note</span>
               <p class="callout-body">
-                The disk image is not notarized or code-signed for Apple because this project has no legal name to put on a certificate. macOS will refuse to open it at first: open <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>—only after Steps 1 and 2 pass. Both <code>v0.5.1</code> installers (macOS Apple Silicon and Windows x64) are built by GitHub Actions with GitHub build provenance attestations verifiable via <code>gh attestation verify</code> (Step 3) alongside the signed <code>release.json</code> and <code>release.json.sig</code> on the <code>v0.5.1</code> release page (Steps 1 and 2). On first launch, write down the <strong>paper recovery code</strong> before depositing anything.
+                The disk image is not notarized or code-signed for Apple because this project has no legal name to put on a certificate. macOS will refuse to open it at first: open <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>—only after Steps 1 and 2 pass. Both <code>v0.6.0</code> installers (macOS Apple Silicon and Windows x64) are built by GitHub Actions with GitHub build provenance attestations verifiable via <code>gh attestation verify</code> (Step 3) alongside the signed <code>release.json</code> and <code>release.json.sig</code> on the <code>v0.6.0</code> release page (Steps 1 and 2). On first launch, write down the <strong>paper recovery code</strong> before depositing anything.
               </p>
             </div>
           </div>
@@ -196,19 +196,19 @@
           <div class="download-body" role="tabpanel" id="panel-windows" aria-labelledby="tab-windows" hidden>
             <div class="download-cta-row">
               <div>
-                <h3>No1d Swap <span data-release-version>v0.5.1</span> for Windows (x64)</h3>
+                <h3>No1d Swap <span data-release-version>v0.6.0</span> for Windows (x64)</h3>
                 <p class="muted">
-                  Installer: <code data-installer-win>No1d-Swap-0.5.1-win-x64.exe</code> · Also download <code>release.json</code> and <code>release.json.sig</code> from the same release and check the filename inside <code>release.json</code>.
+                  Installer: <code data-installer-win>No1d-Swap-0.6.0-win-x64.exe</code> · Also download <code>release.json</code> and <code>release.json.sig</code> from the same release and check the filename inside <code>release.json</code>.
                 </p>
               </div>
               <a
                 class="btn btn-primary"
                 data-release-link
                 data-release-cta
-                href="https://github.com/00Para/noid-swap/releases/tag/v0.5.1"
+                href="https://github.com/00Para/noid-swap/releases/tag/v0.6.0"
                 target="_blank"
                 rel="noopener noreferrer"
-              >Open the v0.5.1 release</a>
+              >Open the v0.6.0 release</a>
             </div>
 
             <div class="pubkey-box">
@@ -254,11 +254,11 @@
                       type="button"
                       class="btn btn-copy"
                       data-copy-cmd="winSha256"
-                      data-copy-text="Get-FileHash No1d-Swap-0.5.1-win-x64.exe"
+                      data-copy-text="Get-FileHash No1d-Swap-0.6.0-win-x64.exe"
                       data-copy-label="Windows SHA-256 command"
                     >Copy</button>
                   </div>
-                  <pre><code data-cmd-text="winSha256">Get-FileHash No1d-Swap-0.5.1-win-x64.exe</code></pre>
+                  <pre><code data-cmd-text="winSha256">Get-FileHash No1d-Swap-0.6.0-win-x64.exe</code></pre>
                 </div>
               </li>
 
@@ -271,11 +271,11 @@
                       type="button"
                       class="btn btn-copy"
                       data-copy-cmd="winAttestation"
-                      data-copy-text="gh attestation verify No1d-Swap-0.5.1-win-x64.exe --repo 00Para/noid-swap"
+                      data-copy-text="gh attestation verify No1d-Swap-0.6.0-win-x64.exe --repo 00Para/noid-swap"
                       data-copy-label="Windows attestation command"
                     >Copy</button>
                   </div>
-                  <pre><code data-cmd-text="winAttestation">gh attestation verify No1d-Swap-0.5.1-win-x64.exe --repo 00Para/noid-swap</code></pre>
+                  <pre><code data-cmd-text="winAttestation">gh attestation verify No1d-Swap-0.6.0-win-x64.exe --repo 00Para/noid-swap</code></pre>
                 </div>
               </li>
             </ol>
@@ -283,7 +283,7 @@
             <div class="callout callout-due" role="note">
               <span class="callout-title">Unsigned Windows installer note</span>
               <p class="callout-body">
-                The installer is not code-signed for Windows because this project has no legal name to put on a certificate. SmartScreen will show <strong>"Windows protected your PC"</strong>: choose <strong>More info</strong>, then <strong>Run anyway</strong>—only after Steps 1 and 2 pass. Both <code>v0.5.1</code> installers are built by GitHub Actions with GitHub build provenance attestations verifiable via <code>gh attestation verify</code> (Step 3) alongside the signed <code>release.json</code> and <code>release.json.sig</code> on the <code>v0.5.1</code> release page. On first launch, write down the <strong>paper recovery code</strong> before depositing anything.
+                The installer is not code-signed for Windows because this project has no legal name to put on a certificate. SmartScreen will show <strong>"Windows protected your PC"</strong>: choose <strong>More info</strong>, then <strong>Run anyway</strong>—only after Steps 1 and 2 pass. Both <code>v0.6.0</code> installers are built by GitHub Actions with GitHub build provenance attestations verifiable via <code>gh attestation verify</code> (Step 3) alongside the signed <code>release.json</code> and <code>release.json.sig</code> on the <code>v0.6.0</code> release page. On first launch, write down the <strong>paper recovery code</strong> before depositing anything.
               </p>
             </div>
           </div>
@@ -315,7 +315,7 @@
       </nav>
 
       <nav class="footer-links" aria-label="Repository links">
-        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.5.1" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.6.0" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
         <a href="https://github.com/00Para/noid-swap/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>
         <a href="https://github.com/00Para/noid-swap" target="_blank" rel="noopener noreferrer">Source Repository</a>
       </nav>

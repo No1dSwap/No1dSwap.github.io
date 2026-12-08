@@ -358,7 +358,10 @@ test("fields: every term is checked against the board's lists and limits", () =>
   bad({ asset: "DAI" }, "unsupported-asset");
   bad({ asset: "SOL" }, "unsupported-asset");
   bad({ chain: "sol", network: "mainnet", asset: "SOL", quote_units: "890880" }, "network-disabled");
-  bad({ chain: "btc", network: "mainnet", asset: "BTC", quote_units: "10000" }, "network-disabled");
+  assert.ok(parse(enc(canonical({ chain: "btc", network: "mainnet", asset: "BTC", quote_units: "10000" }))).ok);
+  bad({ chain: "btc", network: "mainnet", asset: "BTC", quote_units: "9999" }, "amount-out-of-range");
+  bad({ chain: "btc", network: "mainnet", asset: "BTC", quote_units: "25000001" }, "amount-out-of-range");
+  bad({ chain: "btc", network: "mainnet", asset: "BTC", noid_micro: "500000001", quote_units: "10000" }, "amount-out-of-range");
   bad({ noid_micro: "9999" }, "amount-out-of-range");
   bad({ noid_micro: "20000001" }, "amount-out-of-range");
   bad({ quote_units: "10000000000000001" }, "amount-out-of-range");

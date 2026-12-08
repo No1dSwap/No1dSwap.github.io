@@ -734,6 +734,12 @@ section[tabindex="-1"]:focus {
   color: var(--sol);
 }
 
+.badge-pair-btc {
+  border-color: var(--btc-rule);
+  background: var(--btc-bg);
+  color: var(--btc);
+}
+
 .badge-local {
   border-color: var(--due-rule);
   background: var(--due-bg);
@@ -2759,6 +2765,16 @@ section[tabindex="-1"]:focus {
   border-color: var(--sol-rule);
   border-left-color: var(--sol);
   box-shadow: var(--shadow-panel-hover), 0 0 22px rgba(195, 162, 255, 0.09);
+}
+
+.offer-card-bitcoin {
+  border-left-color: var(--btc);
+}
+
+.offer-card-bitcoin:hover {
+  border-color: var(--btc-rule);
+  border-left-color: var(--btc);
+  box-shadow: var(--shadow-panel-hover), 0 0 22px rgba(255, 184, 107, 0.09);
 }
 
 .offer-card-local {

@@ -106,8 +106,7 @@ const NETWORKS = nullMap(
       ["SOL", 9, 890_880n, 500_000_000n],
       ["USDC", 6, 1n, 25_000_000n],
     ]),
-    // refused while Bitcoin mainnet is not enabled
-    networkRow("btc", "mainnet", "Bitcoin Mainnet", false, 500_000_000n, [["BTC", 8, 10_000n, 25_000_000n]]),
+    networkRow("btc", "mainnet", "Bitcoin Mainnet", true, 500_000_000n, [["BTC", 8, 10_000n, 25_000_000n]]),
     networkRow("btc", "signet", "Bitcoin Signet (testnet)", true, 20_000_000n, [["BTC", 8, 5_000n, 2_000_000n]]),
     networkRow("btc", "regtest", "Bitcoin Regtest (rehearsal)", true, 20_000_000n, [["BTC", 8, 5_000n, 50_000_000n]]),
   ]),

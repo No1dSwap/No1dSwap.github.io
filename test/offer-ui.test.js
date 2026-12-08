@@ -331,7 +331,7 @@ test("viewer: a card in the #fragment is read on load and shown as mainnet / rea
   assert.deepEqual(rows.slice(0, 3), [["Side", "Buy NOID"], ["Asset", "ETH"], ["NOID amount", "5 NOID"]]);
 });
 
-test("viewer: a test-network or Bitcoin card is turned away with one plain sentence and no terms", () => {
+test("viewer: a test-network card is turned away with one plain sentence and no terms; Bitcoin Mainnet card renders cleanly", () => {
   const REASON = /This website shows mainnet offers only/;
   const cards = [
     makeCard({ network: "sepolia", noid_micro: "5000000", quote_units: "1000000000000000" }),
@@ -352,6 +352,15 @@ test("viewer: a test-network or Bitcoin card is turned away with one plain sente
     assert.equal(pasted.pasteError.hidden, false);
     assert.equal(pasted.env.intervals.size, 0);
   }
+
+  // Bitcoin Mainnet card renders with the mainnet real-funds banner.
+  const btcMain = makeCard({ chain: "btc", network: "mainnet", asset: "BTC", noid_micro: "5000000", quote_units: "100000" });
+  const btcView = harness({ hash: `#${btcMain.payload}` });
+  assert.match(btcView.text(), /Mainnet — real funds/);
+  assert.match(btcView.text(), /Bitcoin Mainnet/);
+  assert.match(btcView.text(), /0\.001 BTC/);
+  assert.equal(btcView.result.find((n) => n.className.includes("offer-net-mainnet")).length, 1);
+  assert.equal(btcView.env.intervals.size, 1);
 });
 
 test("viewer: a mainnet card gets the loud real-funds badge", () => {

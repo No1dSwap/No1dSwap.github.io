@@ -57,21 +57,21 @@
         <div class="section-head">
           <span class="section-eyebrow">Offers board · Done in the desktop app</span>
           <h1 class="section-title" id="post-heading">How to post an offer</h1>
-          <p class="section-lead">This website cannot post for you. It never signs and holds no keys. You post from the desktop program <span data-release-version>v0.5.1</span> if you have <span class="c-eth">ETH</span>, <span class="c-usdt">USDT</span>, <span class="c-usdc">USDC</span>, POL, BNB or SOL across any of the 7 live mainnets and want NOID, and your offer then shows up on the <a href="./index.html#bulletin-board">offers board</a>.</p>
+          <p class="section-lead">This website cannot post for you. It never signs and holds no keys. You post from the desktop program <span data-release-version>v0.6.0</span> if you have <span class="c-eth">ETH</span>, <span class="c-usdt">USDT</span>, <span class="c-usdc">USDC</span>, POL, BNB, SOL or <span class="c-btc">BTC</span> across any of the 8 live mainnets and want NOID, and your offer then shows up on the <a href="./index.html#bulletin-board">offers board</a>.</p>
         </div>
         <ol class="post-steps">
-          <li>Open No1d Swap. On the unified <strong>Your swaps</strong> screen, press <strong>Post an offer</strong> and choose one of the 7 live mainnets (Ethereum, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, or Solana).</li>
+          <li>Open No1d Swap. On the unified <strong>Your swaps</strong> screen, press <strong>Post an offer</strong> and choose one of the 8 live mainnets (Ethereum, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, Solana, or Bitcoin).</li>
           <li>Fill in what you give, what you want, and your addresses, then press <strong>Prepare the offer</strong>. Nothing is posted yet and no coins move.</li>
           <li>Your swap opens with <strong>Post to the offers board</strong> at the top. Press it and read the preview. It shows exactly what will be published: the public details of your offer, an optional note of at most 140 characters, and an expiry of 24 hours. It is sent to three public relays (nos.lol, relay.primal.net and relay.snort.social). No secret is sent, and every offer uses a fresh posting key.</li>
-          <li>Confirm. Your offer appears on the offers board at the next refresh. The board is set to refresh every 10 minutes, but it can run late, so allow up to an hour. When a taker clicks to accept inside the desktop app, <code>v0.5.1</code> runs a one-click encrypted Nostr offer-to-swap handshake (<code>kind 32872</code>) and shows the 4×4 check line for both people to verify out of band before approving.</li>
+          <li>Confirm. Your offer appears on the offers board at the next refresh. The board is set to refresh every 10 minutes, but it can run late, so allow up to an hour. When a taker clicks to accept inside the desktop app, <code>v0.6.0</code> runs a one-click encrypted Nostr offer-to-swap handshake (<code>kind 32872</code>) and shows the 4×4 check line for both people to verify out of band before approving.</li>
           <li>The offer is marked taken by itself once the program sees the other person's funding (a tick box, on by default). Press <strong>Withdraw offer</strong> to close it earlier.</li>
         </ol>
-        <p class="post-alice"><strong>Have NOID and want ETH, USDT, USDC, POL, BNB or SOL?</strong> You do not post anything. Open the Offers screen in the desktop app to take an offer with the encrypted Nostr handshake, or copy an offer's code from the offers board and paste it into the <strong>New swap</strong> form of the app.</p>
-        <div class="callout" role="note" aria-label="Supported chains and Solana parity">
-          <p class="callout-body"><strong>All 7 mainnets in v0.5.1:</strong> Ethereum, Optimism, and Arbitrum One support ETH, USDT, and USDC; Base supports ETH and USDC (no USDT); Polygon PoS supports POL, USDT, and USDC; BNB Smart Chain supports BNB and Binance-Peg USDT/USDC (18 decimals, carrying Binance custodial/bridge risk); and Solana supports SOL and USDC with full desktop parity—deposit calculator, autopilot, encrypted <code>.no1dbackup</code>, managed Parano1d swap-wallet support, and fail-closed SOL/SPL sweep. See <a href="./limits.html">Limits &amp; risks</a> for caps and pinned contracts.</p>
+        <p class="post-alice"><strong>Have NOID and want ETH, USDT, USDC, POL, BNB, SOL or BTC?</strong> You do not post anything. Open the Offers screen in the desktop app to take an offer with the encrypted Nostr handshake, or copy an offer's code from the offers board and paste it into the <strong>New swap</strong> form of the app.</p>
+        <div class="callout" role="note" aria-label="Supported chains and desktop parity">
+          <p class="callout-body"><strong>All 8 mainnets in v0.6.0:</strong> Ethereum, Optimism, and Arbitrum One support ETH, USDT, and USDC; Base supports ETH and USDC (no USDT); Polygon PoS supports POL, USDT, and USDC; BNB Smart Chain supports BNB and Binance-Peg USDT/USDC (18 decimals, carrying Binance custodial/bridge risk); Solana supports SOL and USDC; and Bitcoin supports native BTC via P2WSH SegWit v0 HTLC scripts (<code>bc1q…</code>, up to 500 NOID / 0.25 BTC)—all with full desktop parity including deposit calculators, autopilot, encrypted <code>.no1dbackup</code>, managed Parano1d swap-wallet support, and fail-closed sweeps. See <a href="./limits.html">Limits &amp; risks</a> for caps and pinned contracts.</p>
         </div>
         <div class="callout callout-due" role="note" aria-label="Warnings before posting">
-          <p class="callout-body"><strong>Mining risk:</strong> about 82% of recent Parano1d blocks came from one producer (27 November 2026 UTC). Above half, a miner who is the other person can take the ETH, USDT, USDC, POL, BNB or SOL you locked on any of the 7 mainnets. The program warns about this but does not refuse, so keep amounts very small and swap with someone you trust.</p>
+          <p class="callout-body"><strong>Mining risk:</strong> about 82% of recent Parano1d blocks came from one producer (27 November 2026 UTC). Above half, a miner who is the other person can take the ETH, USDT, USDC, POL, BNB, SOL or BTC you locked on any of the 8 mainnets. The program warns about this but does not refuse, so keep amounts very small and swap with someone you trust.</p>
         </div>
       </div>
     </section>
@@ -100,7 +100,7 @@
       </nav>
 
       <nav class="footer-links" aria-label="Repository links">
-        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.5.1" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.6.0" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
         <a href="https://github.com/00Para/noid-swap/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>
         <a href="https://github.com/00Para/noid-swap" target="_blank" rel="noopener noreferrer">Source Repository</a>
       </nav>

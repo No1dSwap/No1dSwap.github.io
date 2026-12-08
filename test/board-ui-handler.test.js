@@ -80,7 +80,7 @@ test("F-21 & L-LOW-10: no visible no1d-invite advertising, stale miner gates, or
   const html = allPagesHtml();
   assert.doesNotMatch(html, /about hourly/i);
   assert.match(html, /every 10 minutes/i);
-  const releaseTagMatches = html.match(/releases\/tag\/v0\.5\.1/g) || [];
+  const releaseTagMatches = html.match(/releases\/tag\/v0\.6\.0/g) || [];
   const wiredLinks = html.match(/data-release-link/g) || [];
   assert.ok(releaseTagMatches.length >= 4);
   assert.equal(wiredLinks.length, releaseTagMatches.length);
@@ -347,7 +347,7 @@ test("v0.3.0 ERC-20 UI: mainnet-only board, pair filter (USDT before USDC), card
     assert.ok(pairGroup);
     assert.deepEqual(
       pairGroup.children.map((b) => b.textContent),
-      ["All", "NOID / ETH", "NOID / USDT", "NOID / USDC", "NOID / POL", "NOID / BNB", "NOID / SOL"],
+      ["All", "NOID / ETH", "NOID / USDT", "NOID / USDC", "NOID / POL", "NOID / BNB", "NOID / SOL", "NOID / BTC"],
     );
     assert.equal(findOne(boardRoot, (n) => n.getAttribute("aria-labelledby") === "board-network-filter-label"), null);
 
@@ -955,12 +955,12 @@ test("L-14, L-15, L-16, L-18 & M-11 CSS/HTML/README static audit fixes", () => {
   // L-15: the board ships no built-in sample offers and no Sepolia sample lookup
   assert.doesNotMatch(src, /DEMO_OFFERS|firstSepolia|SAMPLE_CANONICAL_CODES/);
 
-  // L-16: zero double-space or stray-space typos around v0.5.0 in index.html
+  // L-16: zero double-space or stray-space typos around v0.6.0 in index.html
   const html = allPagesHtml();
-  assert.doesNotMatch(html, /v0\.5\.1<\/span>\s+\./);
-  assert.doesNotMatch(html, /v0\.5\.1<\/span> {2,}for /);
-  // Live signed v0.5.0 release links active
-  assert.match(html, /releases\/tag\/v0\.5\.1/);
+  assert.doesNotMatch(html, /v0\.6\.0<\/span>\s+\./);
+  assert.doesNotMatch(html, /v0\.6\.0<\/span> {2,}for /);
+  // Live signed v0.6.0 release links active
+  assert.match(html, /releases\/tag\/v0\.6\.0/);
 
   // L-18: assets/fonts/README.md matches Inter-OFL.txt copyright verbatim
   const fontsReadme = readFileSync(path.join(ROOT_DIR, "assets", "fonts", "README.md"), "utf8");
@@ -978,14 +978,15 @@ test("v0.3.0 ERC-20 launch copy: caps, Tether/Circle issuer risks, #contracts Ma
   assert.doesNotMatch(html, /5e9011/i, "index.html must contain zero Sepolia 5E9011 placeholder strings");
   assert.doesNotMatch(html, /Not yet deployed — fail-closed/i, "index.html must not claim Mainnet HTLCPoseidonERC20 is undeployed");
   assert.doesNotMatch(html, /fail-closed until deployed/i, "index.html hero must not claim Mainnet ERC-20 is undeployed");
-  assert.doesNotMatch(html, /releases\/tag\/v0\.2\.1/, "download links must point to signed v0.5.0 release");
-  assert.doesNotMatch(html, /releases\/tag\/v0\.3\.0/, "download links must point to signed v0.5.0 release");
-  assert.doesNotMatch(html, /releases\/tag\/v0\.4\.0/, "download links must point to signed v0.5.0 release");
-  assert.match(html, /releases\/tag\/v0\.5\.1/);
+  assert.doesNotMatch(html, /releases\/tag\/v0\.2\.1/, "download links must point to signed v0.6.0 release");
+  assert.doesNotMatch(html, /releases\/tag\/v0\.3\.0/, "download links must point to signed v0.6.0 release");
+  assert.doesNotMatch(html, /releases\/tag\/v0\.4\.0/, "download links must point to signed v0.6.0 release");
+  assert.doesNotMatch(html, /releases\/tag\/v0\.5\.1/, "download links must point to signed v0.6.0 release");
+  assert.match(html, /releases\/tag\/v0\.6\.0/);
 
   // USDT listed before USDC in title, hero, caps, stablecoin risks, contracts, and download copy
-  assert.match(html, /NOID ↔ ETH, USDT &amp; USDC/);
-  assert.match(html, /v0\.5\.1.*NOID.*USDT.*NOID.*USDC/s);
+  assert.match(html, /NOID ↔ ETH, USDT, USDC &amp; BTC/);
+  assert.match(html, /v0\.6\.0.*NOID.*USDT.*NOID.*USDC/s);
 
   // Per-swap caps: Mainnet only (20,000 NOID / 1 ETH / 2,500 USDT / 2,500 USDC); the page names no test network
   assert.match(html, /20,000 NOID/);
@@ -1078,7 +1079,7 @@ test("social preview metadata: self-hosted 1200x630 og-card.png, Open Graph & Tw
   const releaseSpans = [...allPagesHtml().matchAll(/<span data-release-version>([^<]+)<\/span>/g)].map((m) => m[1]);
   assert.ok(releaseSpans.length >= 6, "expected data-release-version spans on the site pages");
   for (const ver of releaseSpans) {
-    assert.equal(ver, "v0.5.1", `stale static data-release-version span: ${ver}`);
+    assert.equal(ver, "v0.6.0", `stale static data-release-version span: ${ver}`);
   }
 });
 
@@ -1102,6 +1103,8 @@ const solMainSolCode = () =>
   chainWireCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet", program: SOL_PROGRAM });
 const solMainUsdcCode = () =>
   chainWireCode({ ...CHAIN_FIXTURES.solDevnetUsdc.invite, network: "mainnet", program: SOL_PROGRAM, mint: SOL_USDC_MINT });
+const btcMainCode = () =>
+  chainWireCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" });
 
 function makeChainSnapshot(nowMs) {
   const entry = (n, code) => ({
@@ -1186,19 +1189,19 @@ test("Solana mainnet offers render as copy-only cards with a chain filter; devne
     assert.match(text, /Solana HTLC program \(mainnet, pinned\)/);
     assert.match(text, new RegExp(SOL_PROGRAM));
     assert.match(text, /Issuer risk \(Circle\): USDC is a centralized SPL token/);
-    assert.doesNotMatch(text, /devnet|signet|bitcoin|test network|Real NOID · Test|sepolia/i);
+    assert.doesNotMatch(text, /devnet|signet|regtest|test network|Real NOID · Test|sepolia/i);
     assert.doesNotMatch(text, /no1d-invite/);
     assert.equal(findOne(boardRoot, (n) => n.tagName === "A" && /no1d-invite/.test(n.getAttribute("href") || "")), null);
 
     const chainGroup = findOne(boardRoot, (n) => n.getAttribute("aria-labelledby") === "board-chain-filter-label");
     assert.deepEqual(
       chainGroup.children.map((b) => b.textContent),
-      ["All", "Ethereum", "Base", "Optimism", "Arbitrum", "Polygon", "BSC", "Solana"],
+      ["All", "Ethereum", "Base", "Optimism", "Arbitrum", "Polygon", "BSC", "Solana", "Bitcoin"],
     );
     const pairGroup = findOne(boardRoot, (n) => n.getAttribute("aria-labelledby") === "board-pair-filter-label");
     assert.deepEqual(
       pairGroup.children.map((b) => b.textContent),
-      ["All", "NOID / ETH", "NOID / USDT", "NOID / USDC", "NOID / POL", "NOID / BNB", "NOID / SOL"],
+      ["All", "NOID / ETH", "NOID / USDT", "NOID / USDC", "NOID / POL", "NOID / BNB", "NOID / SOL", "NOID / BTC"],
     );
 
     chainGroup.children[1].dispatch("click"); // Ethereum: nothing listed
@@ -1225,9 +1228,9 @@ test("Solana mainnet offers render as copy-only cards with a chain filter; devne
   });
 });
 
-test("Inspector reads Solana mainnet codes and refuses Bitcoin, test networks, unpinned programs and secrets", () => {
+test("Inspector reads Solana & Bitcoin mainnet codes and refuses test networks, aliases, unpinned programs and secrets", () => {
   const nowMs = Date.parse("2026-11-26T20:30:00Z");
-  withMockDocument(({ toolRoot }) => {
+  withMockDocument(({ toolRoot, body }) => {
     mountBoardWidgets({ offersSnapshot: makeChainSnapshot(nowMs), nowMs });
     const input = findOne(toolRoot, (n) => n.id === "inspect-code-input");
     const region = findOne(toolRoot, (n) => n.id === "inspect-result-region");
@@ -1259,6 +1262,27 @@ test("Inspector reads Solana mainnet codes and refuses Bitcoin, test networks, u
     assert.doesNotMatch(solSol, /Issuer risk/);
     assert.equal(hasHandoff(), true);
 
+    // Bitcoin Mainnet (v4) inspects cleanly with BTC_NETWORK_SPECS caps, P2WSH script, pinned genesis hash, and copy-only handoff.
+    const btcMain = inspect(btcMainCode());
+    assert.match(btcMain, /v4 Bitcoin/);
+    assert.match(btcMain, /Bitcoin offer:/);
+    assert.match(btcMain, /Bitcoin Mainnet/);
+    assert.match(btcMain, /NOID \/ BTC/);
+    assert.match(btcMain, /\(100000 sats · 8 dec\)/);
+    assert.match(btcMain, /P2WSH SegWit v0/);
+    assert.match(btcMain, /000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f/);
+    assert.match(btcMain, /Bob's Bitcoin public key/);
+    assert.match(btcMain, /Within Bitcoin Mainnet caps \(≤ 500 NOID, 0\.0001–0\.25 BTC\)/);
+    assert.equal(hasCopy(), true);
+    assert.equal(hasLink(), false);
+    assert.equal(hasHandoff(), true);
+    const btcHandoffBtn = findOne(region, (n) => n.tagName === "BUTTON" && n.textContent === "How to take this");
+    btcHandoffBtn.dispatch("click");
+    assert.match(body.textContent, /Bitcoin offer: copy the code/);
+    assert.match(body.textContent, /Bitcoin offers are copy-only/);
+    assert.equal(findOne(body, (n) => n.tagName === "A"), null);
+    assert.doesNotMatch(body.textContent, /no1d-invite/);
+
     // Raw JSON and URI forms are inspection-only.
     const jsonText = inspect(JSON.stringify({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet", program: SOL_PROGRAM }));
     assert.match(jsonText, /inspection only/);
@@ -1271,10 +1295,11 @@ test("Inspector reads Solana mainnet codes and refuses Bitcoin, test networks, u
       CHAIN_FIXTURES.solLocalnetSol.code,
       CHAIN_FIXTURES.btcSignet.code,
       CHAIN_FIXTURES.btcRegtest.code,
-      chainWireCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" }),
+      chainWireCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "btc-mainnet" }),
+      chainWireCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet", btc_sats: "25000001" }),
     ]) {
       const t = inspect(code);
-      assert.match(t, /Refused/);
+      assert.match(t, /Refused|Invalid|exceeds|Unsupported/i);
       assert.equal(hasCopy(), false);
       assert.equal(hasHandoff(), false);
       assert.doesNotMatch(t, /Copy no1dinv1/);
@@ -1505,8 +1530,8 @@ test("v0.5.0 multi-EVM board & Inspector: Base/Optimism/Arbitrum/Polygon/BSC car
   }
 });
 
-test("self-hosted 7-mainnet chain SVG logos are CSP-safe and wired across index.html, limits.html, board-ui.js, and explorer-ui.js", () => {
-  const chains = ["ethereum", "base", "optimism", "arbitrum", "polygon", "bsc", "solana"];
+test("self-hosted 8-mainnet chain SVG logos are CSP-safe and wired across index.html, limits.html, board-ui.js, and explorer-ui.js", () => {
+  const chains = ["ethereum", "base", "optimism", "arbitrum", "polygon", "bsc", "solana", "bitcoin"];
   for (const slug of chains) {
     const svgPath = path.join(ROOT_DIR, "assets", "chains", `${slug}.svg`);
     assert.equal(existsSync(svgPath), true, `missing assets/chains/${slug}.svg`);
@@ -1519,7 +1544,7 @@ test("self-hosted 7-mainnet chain SVG logos are CSP-safe and wired across index.
     assert.deepEqual(nonXmlnsUrls, [], `${slug}.svg must contain zero external URLs`);
   }
 
-  // index.html hero 7-chain strip
+  // index.html hero 8-chain strip
   const indexHtml = readPage("index.html");
   const heroStrip = indexHtml.match(/<ul class="hero-chains"[\s\S]*?<\/ul>/)?.[0];
   assert.ok(heroStrip, "index.html must include .hero-chains strip");
@@ -1540,7 +1565,7 @@ test("self-hosted 7-mainnet chain SVG logos are CSP-safe and wired across index.
     assert.ok(contractsPart.includes(`src="${expected}"`), `limits.html #contracts missing ${expected}`);
   }
 
-  // board-ui.js renders 16px chain SVG icons in chain filter pills, offer cards, and Inspector across all 7 mainnets
+  // board-ui.js renders 16px chain SVG icons in chain filter pills, offer cards, and Inspector across all 8 mainnets
   const nowMs = Date.parse("2026-11-26T20:30:00Z");
   const bobNoid = encodeBech32m(new Uint8Array(32).fill(0x91), "o");
   const bobEth = toChecksumAddress("0x9100000000000000000000000000000000000091");
@@ -1552,6 +1577,7 @@ test("self-hosted 7-mainnet chain SVG logos are CSP-safe and wired across index.
     encodeInvite({ network: "polygon", asset: "POL", noidAmount: "50", ethAmount: "60", bobNoid, bobEth }).canonicalCode,
     encodeInvite({ network: "bsc", asset: "BNB", noidAmount: "50", ethAmount: "0.05", bobNoid, bobEth }).canonicalCode,
     solMainSolCode(),
+    btcMainCode(),
   ];
 
   withMockDocument(({ boardRoot, toolRoot }) => {
@@ -1582,18 +1608,80 @@ test("self-hosted 7-mainnet chain SVG logos are CSP-safe and wired across index.
       assert.equal(img.getAttribute("height"), "16");
     }
 
+    // Clicking Bitcoin chain filter shows only the Bitcoin card
+    chainGroup.children[8].dispatch("click");
+    assert.match(boardRoot.textContent, /Showing 1 of 8 listings/);
+    assert.match(boardRoot.textContent, /Bitcoin Mainnet/);
+    assert.match(boardRoot.textContent, /NOID \/ BTC/);
+    chainGroup.children[0].dispatch("click");
+
     const inspectInput = findOne(toolRoot, (n) => n.id === "inspect-code-input");
     const inspectRegion = findOne(toolRoot, (n) => n.id === "inspect-result-region");
-    inspectInput.value = offers[1]; // Base
+    inspectInput.value = offers[7]; // Bitcoin
     inspectInput.dispatch("input");
     const inspectImg = findOne(inspectRegion, (n) => n.tagName === "IMG" && n.className === "chain-logo");
     assert.ok(inspectImg);
-    assert.equal(inspectImg.getAttribute("src"), "./assets/chains/base.svg");
+    assert.equal(inspectImg.getAttribute("src"), "./assets/chains/bitcoin.svg");
   });
 
-  // explorer-ui.js maps every EVM mainnet to ./assets/chains/*.svg
+  // market-ui.js renders BTC reference card & NOID / BTC calculator button
+  const mRoot = new MockNode("div");
+  mRoot.setAttribute("id", "market-strip-root");
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    readyState: "complete",
+    createElement: (tag) => new MockNode(tag),
+    createElementNS: (ns, tag) => new MockNode(tag, ns),
+    createTextNode: (txt) => {
+      const n = new MockNode("#text");
+      n._text = String(txt);
+      return n;
+    },
+    getElementById: (id) => (id === "market-strip-root" ? mRoot : null),
+  };
+  try {
+    const snap = parseMarketSnapshot(
+      {
+        v: 1,
+        generated_at: "2026-11-26T20:25:00Z",
+        sources: {
+          eth_usd: "CoinGecko + Kraken",
+          btc_usd: "CoinGecko + Kraken",
+          noid_usd: "Noidium",
+        },
+        eth_usd: 3200,
+        btc_usd: 96000,
+        noid_usd: 0.64,
+        noid_usd_venue: "SafeTrade",
+        noid_volume_24h_usd: 15000,
+        noid_price_ts: "2026-11-26T20:24:00Z",
+        noid_price_stale: false,
+        parano1d: {
+          top_producer_share_pct: 52.5,
+          window_blocks: 200,
+          measured_at: "2026-11-26T20:24:00Z",
+        },
+        eth_gas_gwei: null,
+      },
+      nowMs,
+    );
+    mountMarketStrip({ snapshot: snap, nowMs });
+    assert.match(mRoot.textContent, /Bitcoin/);
+    assert.match(mRoot.textContent, /\$96,000\.00/);
+    assert.match(mRoot.textContent, /P2WSH SegWit v0 HTLC/);
+    assert.match(mRoot.textContent, /0\.25 BTC/);
+    const btcCalcBtn = findOne(mRoot, (n) => n.tagName === "BUTTON" && n.textContent === "NOID / BTC");
+    assert.ok(btcCalcBtn, "market-ui.js must include NOID / BTC calculator button");
+    btcCalcBtn.dispatch("click");
+    assert.match(mRoot.textContent, /Local BTC reference \(USD\)/);
+    assert.match(mRoot.textContent, /500 NOID \/ 0\.25 BTC/);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+
+  // explorer-ui.js maps every mainnet chain to ./assets/chains/*.svg
   const explorerUi = readFileSync(path.join(ROOT_DIR, "js", "explorer-ui.js"), "utf8");
-  for (const slug of ["ethereum", "base", "optimism", "arbitrum", "polygon", "bsc"]) {
+  for (const slug of chains) {
     assert.ok(explorerUi.includes(`"${slug}.svg"`), `explorer-ui.js missing ${slug}.svg`);
   }
 });

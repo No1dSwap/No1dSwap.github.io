@@ -748,14 +748,15 @@ test("max-alerts bounds a poll and the rest are announced on later polls", async
   });
 });
 
-test("the poller's output is re-validated: forged, test-network, Solana, Bitcoin, local, and expired offers are never alerted", async () => {
+test("the poller's output is re-validated: forged, test-network, alias, over-cap, local, and expired offers are never alerted", async () => {
   await withTempDir(async (dir) => {
-    const forgedMainnet = chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" });
+    const forgedMainnetAlias = chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "btc-mainnet" });
+    const overCapBtc = chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet", btc_sats: "25000001" });
     const flipped =
       OFFER_B.slice(0, -1) + (OFFER_B.endsWith("A") ? "B" : "A");
     const offers = [
       rawOffer(1, OFFER_A),
-      rawOffer(2, forgedMainnet),
+      rawOffer(2, forgedMainnetAlias),
       rawOffer(3, CHAIN_FIXTURES.btcRegtest.code),
       rawOffer(4, CHAIN_FIXTURES.solLocalnetSol.code),
       rawOffer(5, flipped),
@@ -765,6 +766,7 @@ test("the poller's output is re-validated: forged, test-network, Solana, Bitcoin
       rawOffer(8, mainnetCode("ETH", 4, "0.005", "sepolia")),
       rawOffer(9, CHAIN_FIXTURES.solDevnetSol.code),
       rawOffer(10, CHAIN_FIXTURES.btcSignet.code),
+      rawOffer(11, overCapBtc),
     ];
     const io = collector();
     const res = await pollOnce({
@@ -871,8 +873,8 @@ test("end to end: only signature-verified, proof-of-work-checked relay events ar
       code: OFFER_B,
       mutate: (ev) => ({ ...ev, tags: ev.tags.map((t) => (t[0] === "note" ? ["note", "x"] : t)).concat([["note", "forged"]]) }),
     }),
-    // Valid signature, but a mainnet Bitcoin invitation (fail-closed) and a local rehearsal network.
-    signedOffer({ sk: SK_3, d: "a3000000000000000000000000000003", code: chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" }) }),
+    // Valid signature, but a Bitcoin Signet test-network invitation and a local rehearsal network.
+    signedOffer({ sk: SK_3, d: "a3000000000000000000000000000003", code: CHAIN_FIXTURES.btcSignet.code }),
     signedOffer({ sk: SK_3, d: "a4000000000000000000000000000004", code: CHAIN_FIXTURES.solLocalnetSol.code }),
     // Not even an event.
     { id: "x", kind: OFFER_KIND },

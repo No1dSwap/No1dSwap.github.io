@@ -1,6 +1,6 @@
 /**
- * Verified No1d Swap protocol constants for the public site (7 mainnets only:
- * Ethereum L1, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, Solana).
+ * Verified No1d Swap protocol constants for the public site (8 mainnets only:
+ * Ethereum L1, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, Solana, Bitcoin).
  *
  * Security rule: this static file holds ZERO invitation codes: the site shows no
  * made-up or sample offers, only what the offers snapshot really lists.
@@ -8,6 +8,7 @@
 
 import {
   ASSET_SPECS,
+  BTC_NETWORK_SPECS,
   CHECKSUM_BYTES,
   CODE_PREFIX,
   ERC20_HTLC_CODE_HASH,
@@ -29,7 +30,7 @@ import {
 } from "./invite-codec.js";
 
 const RELEASE_PUBKEY_B64 = "Thg9nhwwvqoKG4yOqiZM/PBeqT5LcrFFa7cKAHuqYxk=";
-const VERSION = "0.5.1";
+const VERSION = "0.6.0";
 const REPO = "00Para/noid-swap";
 
 const BINANCE_PEG_WARNING =
@@ -40,7 +41,7 @@ export const PROTOCOL_CONSTANTS = Object.freeze({
   version: VERSION,
   releaseStatus: "released",
   releaseNote:
-    "Version 0.5.1 is published — verify the installer filenames, SHA-256 digests, and signature against the signed release.json on the release page.",
+    "Version 0.6.0 is published — verify the installer filenames, SHA-256 digests, and signature against the signed release.json on the release page.",
   repo: REPO,
   releaseKey: Object.freeze({
     algorithm: "Ed25519",
@@ -108,7 +109,7 @@ export const PROTOCOL_CONSTANTS = Object.freeze({
     loudWarnPct: 50,
     refusesOnHighShare: false,
     boardWarning:
-      "A listing is not a check. The program checks the terms; the miner limit still applies to whoever sells the other coin (ETH, POL, BNB, USDT, USDC or SOL).",
+      "A listing is not a check. The program checks the terms; the miner limit still applies to whoever sells the other coin (ETH, POL, BNB, USDT, USDC, SOL or BTC).",
   }),
   trackRecord: Object.freeze({
     version: VERSION,
@@ -290,6 +291,22 @@ export const PROTOCOL_CONSTANTS = Object.freeze({
         USDC: Object.freeze({ mint: SOL_ASSET_SPECS.mainnet.USDC.mint, decimals: 6, issuer: "Circle" }),
       }),
       explorerUrl: "https://explorer.solana.com",
+    }),
+    btc: Object.freeze({
+      chain: "btc",
+      network: "mainnet",
+      chainId: null,
+      label: BTC_NETWORK_SPECS.mainnet.label,
+      nativeAsset: "BTC",
+      nativeDecimals: 8,
+      maxNoid: "500",
+      maxNative: "0.25",
+      minLockSats: BTC_NETWORK_SPECS.mainnet.minLockSats.toString(),
+      maxLockSats: BTC_NETWORK_SPECS.mainnet.maxLockSats.toString(),
+      bech32Prefix: "bc1q",
+      genesisHash: BTC_NETWORK_SPECS.mainnet.genesisHash,
+      scriptType: "P2WSH SegWit v0",
+      explorerUrl: "https://mempool.space",
     }),
   }),
   inviteFormat: Object.freeze({

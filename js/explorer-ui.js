@@ -97,6 +97,8 @@ const CHAIN_LOGO_FILES = Object.freeze({
   bsc: "bsc.svg",
   sol: "solana.svg",
   solana: "solana.svg",
+  btc: "bitcoin.svg",
+  bitcoin: "bitcoin.svg",
 });
 
 function chainLogoSrc(networkKey) {

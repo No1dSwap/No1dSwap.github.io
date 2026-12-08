@@ -1009,19 +1009,32 @@ test("a Solana mainnet offer with an unpinned program is dropped", () => {
   assert.equal(snap.droppedCount, 1);
 });
 
-test("offers snapshot drops Solana/Bitcoin localnet, regtest, mainnet, tampered, and cross-chain offers", () => {
-  const mainnetSol = chainEnvelopeCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet" });
+test("offers snapshot accepts Bitcoin Mainnet offers and drops localnet, regtest, signet, unpinned Solana, aliases, over-cap, tampered, and raw JSON offers", () => {
   const mainnetBtc = chainEnvelopeCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" });
+  const goodSnap = parseOffersSnapshot(makeRawSnapshot({ offers: [chainRawOffer(1, mainnetBtc)] }), BASE_NOW_MS);
+  assert.equal(goodSnap.ok, true);
+  assert.equal(goodSnap.offers.length, 1);
+  assert.equal(goodSnap.droppedCount, 0);
+  assert.equal(goodSnap.offers[0].decoded.fields.chain, "bitcoin");
+  assert.equal(goodSnap.offers[0].decoded.fields.network, "mainnet");
+  assert.equal(goodSnap.offers[0].decoded.fields.asset, "BTC");
+  assert.equal(goodSnap.offers[0].decoded.uri, null);
+
+  const unpinnedSol = chainEnvelopeCode({ ...CHAIN_FIXTURES.solDevnetSol.invite, network: "mainnet" });
   const mainnetBtcAlias = chainEnvelopeCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "btc-mainnet" });
+  const overCapMainBtc = chainEnvelopeCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet", btc_sats: "25000001" });
+  const badPubkeyMainBtc = chainEnvelopeCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet", bob_btc_pubkey: "04" + "11".repeat(32) });
   const overCap = chainEnvelopeCode({ ...CHAIN_FIXTURES.btcSignet.invite, btc_sats: "2000001" });
   const wrongKeys = chainEnvelopeCode({ ...CHAIN_FIXTURES.btcSignet.invite, bob_sol: "x" });
   const flipped = CHAIN_FIXTURES.btcSignet.code.slice(0, -1) + (CHAIN_FIXTURES.btcSignet.code.endsWith("A") ? "B" : "A");
   const codes = [
     CHAIN_FIXTURES.solLocalnetSol.code,
     CHAIN_FIXTURES.btcRegtest.code,
-    mainnetSol,
-    mainnetBtc,
+    CHAIN_FIXTURES.btcSignet.code,
+    unpinnedSol,
     mainnetBtcAlias,
+    overCapMainBtc,
+    badPubkeyMainBtc,
     overCap,
     wrongKeys,
     flipped,

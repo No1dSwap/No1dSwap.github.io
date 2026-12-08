@@ -334,9 +334,9 @@ export async function mountMarketStrip(options = {}) {
     snapshot: null,
     loading: false,
     calcAsset: "ETH",
-    userEditedQuoteUsd: { ETH: false, POL: false, BNB: false, SOL: false },
+    userEditedQuoteUsd: { ETH: false, POL: false, BNB: false, SOL: false, BTC: false },
     userEditedNoidUsd: false,
-    savedQuoteUsdInputs: { ETH: "", POL: "", BNB: "", SOL: "" },
+    savedQuoteUsdInputs: { ETH: "", POL: "", BNB: "", SOL: "", BTC: "" },
   };
 
   clearNode(root);
@@ -436,6 +436,7 @@ export async function mountMarketStrip(options = {}) {
     { id: "POL", label: "NOID / POL" },
     { id: "BNB", label: "NOID / BNB" },
     { id: "SOL", label: "NOID / SOL" },
+    { id: "BTC", label: "NOID / BTC" },
   ]) {
     const pBtn = el("button", {
       type: "button",
@@ -545,6 +546,7 @@ export async function mountMarketStrip(options = {}) {
     POL: "Caps: 20,000 NOID / 5,000 POL mainnet",
     BNB: "Caps: 20,000 NOID / 5 BNB mainnet",
     SOL: "Caps: 500 NOID / 25 SOL mainnet",
+    BTC: "Caps: 500 NOID / 0.25 BTC mainnet",
     USDT: "Caps: 20,000 NOID / 2,500 USDT mainnet",
     USDC: "Caps: 20,000 NOID / 2,500 USDC mainnet",
   });
@@ -576,7 +578,7 @@ export async function mountMarketStrip(options = {}) {
       }
       calcSecondary.textContent = `Indicative value ${formatUsd(est.usdValue)} ($1 peg assumed) · 1 ${asset} ≈ ${formatQuoteNumber(est.impliedNoidPerQuote, 4)} NOID`;
     } else {
-      const quoteDigits = asset === "POL" ? 4 : 6;
+      const quoteDigits = asset === "BTC" ? 8 : asset === "POL" ? 4 : 6;
       if (est.side === "noid") {
         calcPrimary.textContent = `${formatQuoteNumber(est.noidAmount, 6)} NOID ≈ ${formatQuoteNumber(est.quoteAmount, quoteDigits)} ${asset}`;
       } else {
@@ -866,7 +868,7 @@ export async function mountMarketStrip(options = {}) {
     assetGrid.appendChild(noidCard);
     assetGrid.appendChild(ethCard);
 
-    // Optional reference cards for POL (Polygon PoS), BNB (BNB Smart Chain), and SOL (Solana)
+    // Optional reference cards for POL (Polygon PoS), BNB (BNB Smart Chain), SOL (Solana), and BTC (Bitcoin)
     const buildExtraAssetCard = ({
       symbol,
       slug,
@@ -882,7 +884,7 @@ export async function mountMarketStrip(options = {}) {
       const usdText = formatUsd(usd);
       const subText =
         impliedQuotePerNoid !== null
-          ? `1 NOID ≈ ${formatQuoteNumber(impliedQuotePerNoid, symbol === "POL" ? 4 : 6)} ${symbol}`
+          ? `1 NOID ≈ ${formatQuoteNumber(impliedQuotePerNoid, symbol === "BTC" ? 8 : symbol === "POL" ? 4 : 6)} ${symbol}`
           : `Implied NOID/${symbol} unavailable (no NOID quote)`;
       const src = sourceLabel || (snap && snap.sources ? snap.sources.ethUsd : null) || "Reference";
       return el("article", { className: `asset-card asset-card-${slug}${staleCls}` }, [
@@ -943,6 +945,17 @@ export async function mountMarketStrip(options = {}) {
           capText: "25 SOL",
           addrPrefix: "Base58",
           contractText: "Pinned immutable program",
+        },
+        {
+          symbol: "BTC",
+          slug: "btc",
+          chainName: "Bitcoin",
+          usd: snap.btcUsd,
+          impliedQuotePerNoid: snap.impliedBtcPerNoid,
+          sourceLabel: snap.sources && snap.sources.btcUsd,
+          capText: "0.25 BTC",
+          addrPrefix: "bc1q…",
+          contractText: "P2WSH SegWit v0 HTLC",
         },
       ];
       for (const spec of extraSpecs) {
@@ -1028,8 +1041,9 @@ export async function mountMarketStrip(options = {}) {
       POL: snap && snap.ok && snap.pricesVisible && snap.polUsd !== null ? String(snap.polUsd) : "",
       BNB: snap && snap.ok && snap.pricesVisible && snap.bnbUsd !== null ? String(snap.bnbUsd) : "",
       SOL: snap && snap.ok && snap.pricesVisible && snap.solUsd !== null ? String(snap.solUsd) : "",
+      BTC: snap && snap.ok && snap.pricesVisible && snap.btcUsd !== null ? String(snap.btcUsd) : "",
     };
-    for (const sym of ["ETH", "POL", "BNB", "SOL"]) {
+    for (const sym of ["ETH", "POL", "BNB", "SOL", "BTC"]) {
       if (!state.userEditedQuoteUsd[sym]) {
         state.savedQuoteUsdInputs[sym] = liveQuotes[sym];
         if (state.calcAsset === sym) {
@@ -1083,7 +1097,7 @@ export async function mountMarketStrip(options = {}) {
   }
 
   refreshBtn.addEventListener("click", () => {
-    state.userEditedQuoteUsd = { ETH: false, POL: false, BNB: false, SOL: false };
+    state.userEditedQuoteUsd = { ETH: false, POL: false, BNB: false, SOL: false, BTC: false };
     state.userEditedNoidUsd = false;
     fetchAndRender();
   });

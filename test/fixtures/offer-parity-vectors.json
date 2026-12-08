@@ -292,7 +292,7 @@
     "chain": "btc",
     "network": "mainnet",
     "label": "Bitcoin Mainnet",
-    "enabled": false,
+    "enabled": true,
     "testnet": false,
     "noidMin": "10000",
     "noidMax": "500000000",
@@ -6468,9 +6468,68 @@
    "input": "eyJ2IjoxLCJ0Ijoibm8xZC1vZmZlci1jYXJkIiwic2lkZSI6ImJ1eS1ub2lkIiwiY2hhaW4iOiJidGMiLCJuZXR3b3JrIjoibWFpbm5ldCIsImFzc2V0IjoiQlRDIiwibm9pZF9taWNybyI6IjUwMDAwMDAiLCJxdW90ZV91bml0cyI6IjEwMDAwIiwiZXhwaXJhdGlvbiI6MTgwMDAwMzYwMCwiZCI6IjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIn0",
    "opts": null,
    "parse": {
-    "ok": false,
-    "code": "network-disabled",
-    "reason": "This network is not enabled yet."
+    "ok": true,
+    "offer": {
+     "side": "buy-noid",
+     "chain": "btc",
+     "network": "mainnet",
+     "asset": "BTC",
+     "noid_micro": "5000000",
+     "quote_units": "10000",
+     "expiration": 1800003600,
+     "d": "0123456789abcdef0123456789abcdef",
+     "id": null
+    },
+    "source": "payload",
+    "payload": "eyJ2IjoxLCJ0Ijoibm8xZC1vZmZlci1jYXJkIiwic2lkZSI6ImJ1eS1ub2lkIiwiY2hhaW4iOiJidGMiLCJuZXR3b3JrIjoibWFpbm5ldCIsImFzc2V0IjoiQlRDIiwibm9pZF9taWNybyI6IjUwMDAwMDAiLCJxdW90ZV91bml0cyI6IjEwMDAwIiwiZXhwaXJhdGlvbiI6MTgwMDAwMzYwMCwiZCI6IjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIn0",
+    "url": "https://no1dswap.github.io/offer.html#eyJ2IjoxLCJ0Ijoibm8xZC1vZmZlci1jYXJkIiwic2lkZSI6ImJ1eS1ub2lkIiwiY2hhaW4iOiJidGMiLCJuZXR3b3JrIjoibWFpbm5ldCIsImFzc2V0IjoiQlRDIiwibm9pZF9taWNybyI6IjUwMDAwMDAiLCJxdW90ZV91bml0cyI6IjEwMDAwIiwiZXhwaXJhdGlvbiI6MTgwMDAwMzYwMCwiZCI6IjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIn0",
+    "review": {
+     "readOnly": true,
+     "verified": false,
+     "title": "Offer card (unverified, read-only)",
+     "summary": "Buy 5 NOID for 0.0001 BTC on Bitcoin Mainnet",
+     "lines": [
+      {
+       "k": "Side",
+       "v": "Buy NOID"
+      },
+      {
+       "k": "Asset",
+       "v": "BTC"
+      },
+      {
+       "k": "NOID amount",
+       "v": "5 NOID"
+      },
+      {
+       "k": "Quote amount",
+       "v": "0.0001 BTC"
+      },
+      {
+       "k": "Rate",
+       "v": "0.00002 BTC per NOID"
+      },
+      {
+       "k": "Network",
+       "v": "Bitcoin Mainnet"
+      },
+      {
+       "k": "Expires",
+       "v": "2027-01-15 09:00:00 UTC"
+      },
+      {
+       "k": "Offer ID",
+       "v": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "warnings": [
+      "This card is not signed: anyone can write one. Take an offer only from the board, where it is checked.",
+      "This offer is on a mainnet: real funds."
+     ],
+     "notice": "Nothing was started, signed, locked or sent. This is only what the card says.",
+     "expiresInS": 3600,
+     "testnet": false
+    }
    }
   },
   {

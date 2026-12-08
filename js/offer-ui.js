@@ -194,8 +194,8 @@ export function mountOfferViewer(env) {
     if (!r.ok) return { r };
     // This site shows mainnet offers only. The shared reader still understands test-network cards (it is a
     // copy of the desktop program's), so they are turned away here, with one fixed sentence.
-    if (r.review.testnet || r.offer.chain === "btc") {
-      return { r: Object.freeze({ ok: false, code: "not-listed", reason: "This website shows mainnet offers only. A test-network or Bitcoin card cannot be shown here." }) };
+    if (r.review.testnet) {
+      return { r: Object.freeze({ ok: false, code: "not-listed", reason: "This website shows mainnet offers only. A test-network card cannot be shown here." }) };
     }
     // Rebuild the card from the parsed terms, and refuse to go on if the two writers ever disagree.
     const built = formatOfferCard(r.offer, { now });

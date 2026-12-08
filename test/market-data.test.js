@@ -946,4 +946,88 @@ test("v0.5.0 market-data: supports POL, BNB, and SOL quotes, multi-EVM reference
   assert.equal(bnbEst.withinMainnetCaps, true);
   const bnbOver = computeSwapEstimate({ amount: "5.1", side: "bnb", quoteUsd: 640, noidUsd: 0.64, asset: "BNB" });
   assert.equal(bnbOver.withinMainnetCaps, false);
+
+  // v0.6.0 Bitcoin Mainnet quote, reference diff, and swap estimate (500 NOID / 0.25 BTC cap)
+  assert.equal(legacy.btcUsd, null);
+  assert.equal(legacy.hasBtcPrice, false);
+  assert.equal(legacy.impliedNoidPerBtc, null);
+  assert.equal(legacy.impliedBtcPerNoid, null);
+
+  const withBtc = parseMarketSnapshot(
+    validSampleObj({
+      sources: {
+        eth_usd: "CoinGecko + Kraken",
+        btc_usd: "CoinGecko + Kraken",
+        noid_usd: "Noidium",
+      },
+      btc_usd: 96000,
+      noid_usd: 0.64,
+    }),
+    now,
+  );
+  assert.equal(withBtc.ok, true);
+  assert.equal(withBtc.btcUsd, 96000);
+  assert.equal(withBtc.hasBtcPrice, true);
+  assert.equal(withBtc.sources.btcUsd, "CoinGecko + Kraken");
+  assert.equal(withBtc.impliedNoidPerBtc, 150000);
+  assert.equal(withBtc.impliedBtcPerNoid, 0.64 / 96000);
+  assert.equal(canShowOfferReferenceDiff(withBtc, "mainnet", "BTC"), true);
+  assert.equal(canShowOfferReferenceDiff(legacy, "mainnet", "BTC"), false);
+  assert.equal(parseMarketSnapshot(validSampleObj({ btc_usd: -5 }), now).ok, false);
+
+  // Regression [LOW-2]: btc_usd without sources.btc_usd is nulled out so UI never misattributes it to ethUsd
+  const btcMissingSource = parseMarketSnapshot(
+    validSampleObj({
+      sources: { eth_usd: "CoinGecko + Kraken", noid_usd: "Noidium" },
+      btc_usd: 96000,
+    }),
+    now,
+  );
+  assert.equal(btcMissingSource.ok, true);
+  assert.equal(btcMissingSource.btcUsd, null);
+  assert.equal(btcMissingSource.hasBtcPrice, false);
+  assert.equal(btcMissingSource.impliedNoidPerBtc, null);
+  assert.equal(btcMissingSource.impliedBtcPerNoid, null);
+  assert.equal(canShowOfferReferenceDiff(btcMissingSource, "mainnet", "BTC"), false);
+
+  const btcNullSource = parseMarketSnapshot(
+    validSampleObj({
+      sources: { eth_usd: "CoinGecko + Kraken", btc_usd: null, noid_usd: "Noidium" },
+      btc_usd: 96000,
+    }),
+    now,
+  );
+  assert.equal(btcNullSource.ok, true);
+  assert.equal(btcNullSource.btcUsd, null);
+  assert.equal(btcNullSource.hasBtcPrice, false);
+
+  // Sample detection includes optional btc_usd / sol_usd / pol_usd / bnb_usd sources
+  for (const [key, priceField, priceVal] of [
+    ["btc_usd", "btc_usd", 96000],
+    ["sol_usd", "sol_usd", 160],
+    ["pol_usd", "pol_usd", 0.32],
+    ["bnb_usd", "bnb_usd", 640],
+  ]) {
+    const sampleOpt = parseMarketSnapshot(
+      validSampleObj({
+        sample: false,
+        sources: { eth_usd: "CoinGecko + Kraken", noid_usd: "Noidium", [key]: "Sample feed" },
+        [priceField]: priceVal,
+        noid_usd_venue: "SafeTrade",
+      }),
+      now,
+    );
+    assert.equal(sampleOpt.ok, true, key);
+    assert.equal(sampleOpt.isSample, true, `${key}: sample source must mark snapshot isSample`);
+    assert.equal(sampleOpt.status, "sample", key);
+  }
+
+  const btcEst = computeSwapEstimate({ amount: "320", side: "noid", quoteUsd: 96000, noidUsd: 0.64, asset: "BTC" });
+  assert.equal(btcEst.ok, true);
+  assert.equal(btcEst.asset, "BTC");
+  assert.equal(btcEst.withinMainnetCaps, true);
+  const btcOverNoid = computeSwapEstimate({ amount: "501", side: "noid", quoteUsd: 96000, noidUsd: 0.64, asset: "BTC" });
+  assert.equal(btcOverNoid.withinMainnetCaps, false);
+  const btcOverBtc = computeSwapEstimate({ amount: "0.26", side: "btc", quoteUsd: 96000, noidUsd: 0.64, asset: "BTC" });
+  assert.equal(btcOverBtc.withinMainnetCaps, false);
 });

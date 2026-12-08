@@ -2821,15 +2821,23 @@ test("validateOfferEvent accepts Solana mainnet offers only with the pinned prog
   assert.match(res.reason, /PROGRAM_PIN_MISMATCH|not listed|unpinned/i);
 });
 
-test("validateOfferEvent refuses every test-network offer and every Bitcoin offer", () => {
+test("validateOfferEvent accepts Bitcoin Mainnet and refuses every test-network, alias, and over-cap offer", () => {
+  const btcMainnet = chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" });
+  const btcOk = validateOfferEvent(makeSignedOfferEvent({ code: btcMainnet }), CHAIN_NOW_CTX);
+  assert.equal(btcOk.ok, true, btcOk.reason);
+  assert.equal(btcOk.offer.decoded.fields.chain, "bitcoin");
+  assert.equal(btcOk.offer.decoded.fields.network, "mainnet");
+  assert.equal(btcOk.offer.decoded.uri, null);
+
   const codes = {
     solDevnetSol: CHAIN_FIXTURES.solDevnetSol.code,
     solDevnetUsdc: CHAIN_FIXTURES.solDevnetUsdc.code,
     btcSignet: CHAIN_FIXTURES.btcSignet.code,
     solLocalnet: CHAIN_FIXTURES.solLocalnetSol.code,
     btcRegtest: CHAIN_FIXTURES.btcRegtest.code,
-    btcMainnet: chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" }),
     btcMainnetAlias: chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "btc-mainnet" }),
+    btcMainnetOverCap: chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet", btc_sats: "25000001" }),
+    btcMainnetBadPubkey: chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet", bob_btc_pubkey: "04" + "11".repeat(32) }),
     sepolia: makeInviteCode({ network: "sepolia", noidAmount: "10", ethAmount: "0.005", seed: 5 }),
   };
   for (const [name, code] of Object.entries(codes)) {
@@ -2847,16 +2855,19 @@ test("validateOfferEvent refuses every test-network offer and every Bitcoin offe
     validateOfferEvent(makeSignedOfferEvent({ code: codes.btcSignet }), CHAIN_NOW_CTX).reason,
     /network signet not allowed/,
   );
-  assert.match(validateOfferEvent(makeSignedOfferEvent({ code: codes.btcMainnet }), CHAIN_NOW_CTX).reason, /MAINNET_DISABLED/);
+  assert.match(
+    validateOfferEvent(makeSignedOfferEvent({ code: codes.btcMainnetAlias }), CHAIN_NOW_CTX).reason,
+    /INVALID_NETWORK/,
+  );
 });
 
-test("widening allowedNetworks cannot make the board list a test-network or Bitcoin offer", () => {
+test("widening allowedNetworks cannot make the board list a test-network offer", () => {
   const wide = { ...CHAIN_NOW_CTX, allowedNetworks: ["mainnet", "sepolia", "devnet", "signet", "localnet", "regtest"] };
   for (const code of [
     CHAIN_FIXTURES.btcSignet.code,
     CHAIN_FIXTURES.solLocalnetSol.code,
     CHAIN_FIXTURES.btcRegtest.code,
-    chainCode({ ...CHAIN_FIXTURES.btcSignet.invite, network: "mainnet" }),
+    CHAIN_FIXTURES.solDevnetSol.code,
   ]) {
     assert.equal(validateOfferEvent(makeSignedOfferEvent({ code }), wide).ok, false);
   }
@@ -2885,7 +2896,7 @@ test("validateOfferEvent refuses tampered Solana/Bitcoin invites, secrets, over-
   assert.equal(validateOfferEvent(noted, CHAIN_NOW_CTX).ok, false);
 });
 
-test("runUpdateOffers publishes mainnet Ethereum and Solana offers and drops Bitcoin, test-network and local ones", async () => {
+test("runUpdateOffers publishes mainnet Ethereum, Solana, and Bitcoin offers and drops test-network and local ones", async () => {
   const events = [
     makeSignedOfferEvent({ secretKey: SK_MAKER_1, d: "11000000000000000000000000000001", code: CHAIN_FIXTURES.solDevnetSol.code }),
     makeSignedOfferEvent({ secretKey: SK_MAKER_2, d: "22000000000000000000000000000002", code: CHAIN_FIXTURES.btcSignet.code }),
@@ -2936,10 +2947,10 @@ test("runUpdateOffers publishes mainnet Ethereum and Solana offers and drops Bit
     assert.equal(res.ok, true);
     const parsed = parseOffersSnapshot(await fs.readFile(outPath, "utf8"), BASE_NOW_MS);
     assert.equal(parsed.ok, true);
-    assert.equal(parsed.offers.length, 2);
+    assert.equal(parsed.offers.length, 3);
     assert.deepEqual(
       parsed.offers.map((o) => `${o.decoded.fields.chain || "ethereum"}:${o.decoded.fields.network}:${o.decoded.fields.asset}`).sort(),
-      ["ethereum:mainnet:ETH", "solana:mainnet:SOL"],
+      ["bitcoin:mainnet:BTC", "ethereum:mainnet:ETH", "solana:mainnet:SOL"],
     );
   });
 });

@@ -10,9 +10,9 @@
  * - Fails closed on >1 MB payload, UTF-8 BOM, invalid JSON, wrong schema version,
  *   malformed or >5 min future `generated_at`, or >6 h expired `generated_at`.
  * - Re-validates EVERY offer entry independently via `decodeInvite()` and
- *   `isBoardEligible()` and keeps only mainnet offers on Ethereum (pinned contract) and Solana
- *   (pinned program); test networks and Bitcoin codes are dropped (ignoring any untrusted
- *   numeric, network, contract, URI, or Bob-address metadata in `offers.json`).
+ *   `isBoardEligible()` and keeps only mainnet offers on Ethereum/EVM (pinned contract),
+ *   Solana (pinned program), and Bitcoin Mainnet (P2WSH SegWit v0); test networks are dropped
+ *   (ignoring any untrusted numeric, network, contract, URI, or Bob-address metadata in `offers.json`).
  * - Independently drops expired offers, recomputes maker liveness buckets against
  *   local `nowMs`, and recomputes duplicate/copied payload and repeated Bob address
  *   warnings across all valid entries.
@@ -223,10 +223,11 @@ function validateOfferEntry(entry, nowMs, minPowBits) {
   if (!isBoardEligible(decoded)) return null;
 
   // Explicit defense-in-depth cap, token allowlist, pinned contract & version verification.
-  // Mainnet only: Ethereum L1, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, and Solana Mainnet.
-  // All test networks and Bitcoin codes are refused.
+  // Mainnet only: Ethereum L1, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain,
+  // Solana Mainnet, and Bitcoin Mainnet. All test networks are refused.
   const f = decoded.fields;
-  if (chainOfFields(f) === "ethereum") {
+  const chain = chainOfFields(f);
+  if (chain === "ethereum") {
     if (!isEvmMainnetNetwork(f.network)) return null;
     const asset = f.asset || nativeAssetForNetwork(f.network);
     const spec = NETWORK_SPECS[f.network];
@@ -261,7 +262,7 @@ function validateOfferEntry(entry, nowMs, minPowBits) {
     const contractVer = Number(f.contract_version);
     if (!spec.allowedContractVersions.includes(contractVer)) return null;
   } else {
-    if (chainOfFields(f) !== "solana" || f.network !== "mainnet") return null;
+    if ((chain !== "solana" && chain !== "bitcoin") || f.network !== "mainnet") return null;
     if (chainOfferProblem(decoded) !== null) return null;
   }
 

@@ -3,8 +3,8 @@
  *
  * Mounts two client-side, same-origin-only, XSS-safe widgets:
  *   1. `#bulletin-board-root` — filterable/sortable bulletin board loading
- *      same-origin `./data/offers.json` (mainnet Ethereum and Solana offers only)
- *   2. `#invite-tool-root`    — Invite Code Inspector (mainnet Ethereum and Solana codes only)
+ *      same-origin `./data/offers.json` (mainnet Ethereum/EVM, Solana, and Bitcoin offers only)
+ *   2. `#invite-tool-root`    — Invite Code Inspector (mainnet Ethereum/EVM, Solana, and Bitcoin codes only)
  *
  * Security invariants:
  * - Uses document.createElement and textContent exclusively (zero HTML-string
@@ -13,8 +13,8 @@
  *   `decodeInvite(offer.code)` after enforcing `requirePinnedContract()`.
  *   Untrusted card metadata fields (amounts, addresses, URIs) are ignored.
  * - Unpinned HTLC contracts are refused across both cards and the Inspector.
- * - Only mainnet offers (Ethereum and Solana) are listed or inspected. Test networks and
- *   Bitcoin codes still decode in the shared codec (parity with the desktop program) but this page
+ * - Only mainnet offers (Ethereum/EVM, Solana, and Bitcoin) are listed or inspected. Test networks
+ *   still decode in the shared codec (parity with the desktop program) but this page
  *   refuses them: nothing is listed, copied or handed off for them.
  * - Strictly same-origin (`./data/offers.json` on `'self'`), zero third-party
  *   requests, zero storage of secrets, zero wallet connections.
@@ -23,6 +23,7 @@
  */
 
 import {
+  BTC_NETWORK_SPECS,
   NETWORK_SPECS,
   SOL_ASSET_SPECS,
   SOL_NETWORK_SPECS,
@@ -77,12 +78,20 @@ const MULTI_EVM_DESKTOP_VERSION_NOTE =
 const CHAIN_DESKTOP_NOTE =
   "A Solana offer cannot be launched or funded from this page. Taking one needs a desktop version that supports Solana swaps: check the Download page, then copy the code into the program.";
 
+const BTC_DESKTOP_NOTE =
+  "A Bitcoin offer cannot be launched or funded from this page. Taking one needs No1d Swap v0.6.0+ (Bitcoin Mainnet P2WSH SegWit v0): check the Download page, then copy the code into the program.";
+
+function chainDesktopNote(chain) {
+  return chain === "bitcoin" ? BTC_DESKTOP_NOTE : CHAIN_DESKTOP_NOTE;
+}
+
 function assetSlug(asset) {
   if (asset === "USDT") return "usdt";
   if (asset === "USDC") return "usdc";
   if (asset === "POL") return "pol";
   if (asset === "BNB") return "bnb";
   if (asset === "SOL") return "sol";
+  if (asset === "BTC") return "btc";
   return "eth";
 }
 
@@ -92,6 +101,7 @@ function pairBadgeClass(asset) {
   if (asset === "POL") return "badge badge-pair-pol";
   if (asset === "BNB") return "badge badge-pair-bnb";
   if (asset === "SOL") return "badge badge-pair-sol";
+  if (asset === "BTC") return "badge badge-pair-btc";
   return "badge badge-pair-eth";
 }
 
@@ -106,7 +116,9 @@ function issuerRiskNote(asset, issuer, chain = "ethereum", network = "mainnet") 
 }
 
 function boardChainKey(f) {
-  if (chainOfFields(f) === "solana") return "solana";
+  const chain = chainOfFields(f);
+  if (chain === "solana") return "solana";
+  if (chain === "bitcoin") return "bitcoin";
   if (f && f.network && f.network !== "mainnet") return f.network;
   return "ethereum";
 }
@@ -122,6 +134,8 @@ const CHAIN_LOGO_FILES = Object.freeze({
   bsc: "bsc.svg",
   sol: "solana.svg",
   solana: "solana.svg",
+  btc: "bitcoin.svg",
+  bitcoin: "bitcoin.svg",
 });
 
 function chainLogoSrc(chainOrNetwork) {
@@ -144,34 +158,43 @@ function chainLogoImg(chainOrNetwork, size = 16) {
   });
 }
 
-/** Label for Bob's quote-side address, by chain. */
+/** Label for Bob's quote-side address or public key, by chain. */
 function quotePartyLabel(f) {
-  if (chainOfFields(f) === "solana") return "Bob's Solana address";
+  const chain = chainOfFields(f);
+  if (chain === "solana") return "Bob's Solana address";
+  if (chain === "bitcoin") return "Bob's Bitcoin public key";
   if (f && f.network && f.network !== "mainnet") return "Bob's EVM address";
   return "Bob's Ethereum address";
 }
 
-/** Rows that describe the on-chain program and token mint of a Solana offer. */
+/** Rows that describe the on-chain program/script details of a Solana or Bitcoin offer. */
 function chainContractRows(f) {
   const rows = [];
-  if (chainOfFields(f) === "solana") {
+  const chain = chainOfFields(f);
+  if (chain === "solana") {
     rows.push({ label: "Solana HTLC program (mainnet, pinned)", value: f.program });
     if (f.mint) rows.push({ label: `SPL mint (${f.asset}, pinned)`, value: f.mint });
+  } else if (chain === "bitcoin") {
+    rows.push({ label: "Bitcoin HTLC script", value: "P2WSH SegWit v0 (bc1q…)" });
+    if (f.genesis_hash) {
+      rows.push({ label: "Bitcoin Mainnet genesis hash (pinned)", value: f.genesis_hash });
+    }
   }
   return rows;
 }
 
 /**
- * The board lists mainnet offers on the 6 deployed EVM mainnets (Ethereum, Base, Optimism,
- * Arbitrum One, Polygon PoS, BNB Smart Chain) and Solana Mainnet only. Test networks and
- * Bitcoin codes decode (parity with the desktop program) but are never listed or handed off.
+ * The board lists mainnet offers on all 8 live mainnets: the 6 deployed EVM mainnets
+ * (Ethereum, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain), Solana Mainnet,
+ * and Bitcoin Mainnet. Test networks decode (parity with the desktop program) but are never
+ * listed or handed off.
  * @param {{ ok: boolean, fields?: object }} decoded
  */
 export function isListable(decoded) {
   if (!decoded || decoded.ok !== true || !decoded.fields || !isBoardEligible(decoded)) return false;
   const chain = chainOfFields(decoded.fields);
   if (chain === "ethereum") return isEvmMainnetNetwork(decoded.fields.network);
-  return chain === "solana" && decoded.fields.network === "mainnet";
+  return (chain === "solana" || chain === "bitcoin") && decoded.fields.network === "mainnet";
 }
 
 /**
@@ -191,7 +214,16 @@ export function isListable(decoded) {
  */
 export function computeOfferReferenceDiffText(fields, snap) {
   if (!fields || typeof fields !== "object") return null;
-  if (chainOfFields(fields) !== "ethereum") return null;
+  const chain = chainOfFields(fields);
+  if (chain === "bitcoin") {
+    if (fields.network !== "mainnet" || !canShowOfferReferenceDiff(snap, "mainnet", "BTC")) {
+      return null;
+    }
+    const quoteAmount = fields.quote_amount || fields.btc_amount;
+    const decodedOfferNoidPerBtc = Number(fields.noid_amount) / Number(quoteAmount);
+    return formatReferenceDiff(decodedOfferNoidPerBtc, snap.impliedNoidPerBtc, "BTC");
+  }
+  if (chain !== "ethereum") return null;
   const asset = fields.asset || nativeAssetForNetwork(fields.network);
   if (!canShowOfferReferenceDiff(snap, fields.network, asset)) {
     return null;
@@ -792,13 +824,15 @@ function createHandoffModalController() {
   }
 
   /**
-   * Copy-only handoff for a Solana (v3) offer. There is no launch link and no no1d-invite: URI
-   * for it: the code is copied and pasted into the desktop program by hand.
+   * Copy-only handoff for a Solana (v3) or Bitcoin (v4) offer. There is no launch link and
+   * no no1d-invite: URI for it: the code is copied and pasted into the desktop program by hand.
    */
   function openChainHandoff(decoded) {
     const code = decoded.canonicalCode;
     const f = decoded.fields;
     const chain = chainOfFields(f);
+    const isBitcoin = chain === "bitcoin";
+    const chainTitle = isBitcoin ? "Bitcoin" : "Solana";
     const asset = f.asset;
     const titleId = "handoff-modal-title";
     const descId = "handoff-modal-desc";
@@ -811,7 +845,7 @@ function createHandoffModalController() {
       on: { click: closeModal },
     });
     const head = el("div", { className: "modal-head" }, [
-      el("h3", { id: titleId, className: "modal-title", text: "Solana offer: copy the code" }),
+      el("h3", { id: titleId, className: "modal-title", text: `${chainTitle} offer: copy the code` }),
       closeBtn,
     ]);
 
@@ -867,7 +901,7 @@ function createHandoffModalController() {
       text: "Copy no1dinv1: Code",
     });
     copyBtn.addEventListener("click", () => {
-      handleCopyAction(code, copyBtn, "Copy no1dinv1: Code", "Copied no1dinv1: code (Solana, copy-only).");
+      handleCopyAction(code, copyBtn, "Copy no1dinv1: Code", `Copied no1dinv1: code (${chainTitle}, copy-only).`);
     });
     const doneBtn = el("button", {
       type: "button",
@@ -879,11 +913,11 @@ function createHandoffModalController() {
     const body = el("div", { className: "modal-body" }, [
       el("div", { className: "callout callout-due" }, [
         el("span", { className: "callout-title", text: BOARD_WARNING }),
-        el("p", { className: "callout-body", text: CHAIN_DESKTOP_NOTE }),
+        el("p", { className: "callout-body", text: chainDesktopNote(chain) }),
       ]),
       el("p", {
         id: descId,
-        text: "Solana offers are copy-only: there is no launch button and no link handler. Check every term inside the desktop program, never on a website.",
+        text: `${chainTitle} offers are copy-only: there is no launch button and no link handler. Check every term inside the desktop program, never on a website.`,
       }),
       el("dl", { className: "kv-list" }, summaryRows),
       el("span", { className: "form-label", text: "Canonical no1dinv1: invitation code (public terms only)" }),
@@ -969,6 +1003,7 @@ export function mountBoardWidgets(options = {}) {
       { id: "POL", label: "NOID / POL" },
       { id: "BNB", label: "NOID / BNB" },
       { id: "SOL", label: "NOID / SOL" },
+      { id: "BTC", label: "NOID / BTC" },
     ];
 
     for (const opt of pairFilterOptions) {
@@ -992,7 +1027,7 @@ export function mountBoardWidgets(options = {}) {
       pairSegGroup.appendChild(btn);
     }
 
-    // Chain filter: all 7 deployed mainnets (Ethereum L1, Base, Optimism, Arbitrum One, Polygon PoS, BSC, Solana)
+    // Chain filter: all 8 live mainnets (Ethereum L1, Base, Optimism, Arbitrum One, Polygon PoS, BSC, Solana, Bitcoin)
     const chainFilterButtons = new Map();
     const chainSegGroup = el("div", {
       className: "seg",
@@ -1008,6 +1043,7 @@ export function mountBoardWidgets(options = {}) {
       { id: "polygon", label: "Polygon" },
       { id: "bsc", label: "BSC" },
       { id: "solana", label: "Solana" },
+      { id: "bitcoin", label: "Bitcoin" },
     ]) {
       const icon = opt.id === "all" ? null : chainLogoImg(opt.id, 16);
       const btn = el(
@@ -1199,15 +1235,20 @@ export function mountBoardWidgets(options = {}) {
       const f = decoded.fields;
       const chain = chainOfFields(f);
       const isSolana = chain === "solana";
-      const isMultiEvm = !isSolana && f.network !== "mainnet";
+      const isBitcoin = chain === "bitcoin";
+      const isNonEvm = isSolana || isBitcoin;
+      const isMultiEvm = !isNonEvm && f.network !== "mainnet";
       const asset = f.asset || nativeAssetForNetwork(f.network);
       const hasIssuer = asset === "USDT" || asset === "USDC";
-      const isErc20 = !isSolana && hasIssuer;
+      const isErc20 = !isNonEvm && hasIssuer;
       const quoteAmount = f.quote_amount || f.eth_amount;
       const slug = assetSlug(asset);
       const canonicalCode = decoded.canonicalCode;
 
-      const cardClasses = ["offer-card", isSolana ? "offer-card-solana" : "offer-card-mainnet"];
+      const cardClasses = [
+        "offer-card",
+        isSolana ? "offer-card-solana" : isBitcoin ? "offer-card-bitcoin" : "offer-card-mainnet",
+      ];
       if (local) cardClasses.push("offer-card-local");
 
       const originBadge = local
@@ -1228,7 +1269,7 @@ export function mountBoardWidgets(options = {}) {
       const badges = [
         el("span", { className: "badge badge-mainnet" }, [
           chainLogoImg(boardChainKey(f), 16),
-          isSolana || isMultiEvm ? f.network_label : "Mainnet",
+          isNonEvm || isMultiEvm ? f.network_label : "Mainnet",
         ]),
         el("span", {
           className: pairBadgeClass(asset),
@@ -1237,11 +1278,11 @@ export function mountBoardWidgets(options = {}) {
         originBadge,
       ];
 
-      if (isSolana) {
+      if (isNonEvm) {
         badges.push(
           el("span", {
             className: "badge badge-neutral",
-            title: CHAIN_DESKTOP_NOTE,
+            title: chainDesktopNote(chain),
             text: "Copy-only",
           }),
         );
@@ -1461,7 +1502,7 @@ export function mountBoardWidgets(options = {}) {
         el("div", { className: "offer-addr-row" }, [
           el("span", {
             className: "offer-addr-label",
-            text: `${quotePartyLabel(f)}${isSolana ? "" : " swap address"} (informational only)`,
+            text: `${quotePartyLabel(f)}${isNonEvm ? "" : " swap address"} (informational only)`,
           }),
           el("span", { className: "offer-addr-val", text: quotePartyAddress(f) }),
         ]),
@@ -1479,7 +1520,7 @@ export function mountBoardWidgets(options = {}) {
         );
       }
 
-      if (!isSolana) {
+      if (!isNonEvm) {
         detailRows.push(
           el("div", { className: "offer-addr-row" }, [
             el("span", {
@@ -1516,13 +1557,13 @@ export function mountBoardWidgets(options = {}) {
             text: MULTI_EVM_DESKTOP_VERSION_NOTE,
           }),
         );
-      } else if (isSolana) {
+      } else if (isNonEvm) {
         detailRows.push(
           el("span", {
             className: "form-hint",
             text: hasIssuer
-              ? `${issuerRiskNote(asset, f.issuer, chain)} ${CHAIN_DESKTOP_NOTE}`
-              : CHAIN_DESKTOP_NOTE,
+              ? `${issuerRiskNote(asset, f.issuer, chain)} ${chainDesktopNote(chain)}`
+              : chainDesktopNote(chain),
           }),
         );
       }
@@ -1573,7 +1614,11 @@ export function mountBoardWidgets(options = {}) {
 
       const details = el("details", { className: "offer-details" }, [
         el("summary", {
-          text: isSolana
+          text: isBitcoin
+            ? live
+              ? "Show full Bob payout key, script details & Nostr metadata"
+              : "Show full Bob payout key & script details"
+            : isSolana
             ? live
               ? "Show full Bob payout address, program details & Nostr metadata"
               : "Show full Bob payout address & program details"
@@ -1630,7 +1675,7 @@ export function mountBoardWidgets(options = {}) {
       const openDesktopBtn = el("button", {
         type: "button",
         className: "btn btn-amber btn-sm",
-        text: isSolana ? "How to take this" : "Open in Desktop",
+        text: isNonEvm ? "How to take this" : "Open in Desktop",
       });
       openDesktopBtn.addEventListener("click", () => {
         modal.openHandoff(canonicalCode, openDesktopBtn);
@@ -1899,6 +1944,10 @@ export function mountBoardWidgets(options = {}) {
     panelInspect.appendChild(inspectResultBox);
 
     function sourceLabel(src, inviteVersion = 1) {
+      if (inviteVersion === 4) {
+        const kind = src === "json" ? "Raw invitation JSON" : src === "uri" ? "no1d-invite: URI (inspection only)" : "Compact no1dinv1: code";
+        return `${kind} (v4 Bitcoin)`;
+      }
       if (inviteVersion === 3) {
         const kind = src === "json" ? "Raw invitation JSON" : src === "uri" ? "no1d-invite: URI (inspection only)" : "Compact no1dinv1: code";
         return `${kind} (v3 Solana)`;
@@ -1948,13 +1997,16 @@ export function mountBoardWidgets(options = {}) {
     }
 
     /**
-     * Inspector result for a decoded Solana (v3) mainnet invitation: pinned program and mint,
-     * no launch link and no no1d-invite: URI is ever produced.
+     * Inspector result for a decoded Solana (v3) or Bitcoin (v4) mainnet invitation:
+     * pinned program/mint or P2WSH SegWit v0 script & genesis hash; no launch link
+     * and no no1d-invite: URI is ever produced.
      */
     function renderChainInspectResult(res) {
       inspectTextarea.removeAttribute("aria-invalid");
       const f = res.fields;
       const chain = chainOfFields(f);
+      const isBitcoin = chain === "bitcoin";
+      const chainTitle = isBitcoin ? "Bitcoin" : "Solana";
       const asset = f.asset;
       const slug = assetSlug(asset);
       const canonicalCode = res.canonicalCode;
@@ -1972,8 +2024,8 @@ export function mountBoardWidgets(options = {}) {
       );
       wrapper.appendChild(
         el("div", { className: "validation-banner is-warn" }, [
-          el("strong", { text: "Solana offer: " }),
-          el("span", { text: CHAIN_DESKTOP_NOTE }),
+          el("strong", { text: `${chainTitle} offer: ` }),
+          el("span", { text: chainDesktopNote(chain) }),
         ]),
       );
       wrapper.appendChild(
@@ -1981,15 +2033,23 @@ export function mountBoardWidgets(options = {}) {
           el("span", { className: "callout-title", text: BOARD_WARNING }),
           el("p", {
             className: "callout-body",
-            text: "Format checks only inspect syntax, checksum, caps and the pinned program. Never deposit from a website; confirm every term and the 4×4 check line inside the desktop program.",
+            text: isBitcoin
+              ? "Format checks only inspect syntax, checksum, caps, P2WSH script version, and the pinned genesis hash. Never deposit from a website; confirm every term and the 4×4 check line inside the desktop program."
+              : "Format checks only inspect syntax, checksum, caps and the pinned program. Never deposit from a website; confirm every term and the 4×4 check line inside the desktop program.",
           }),
         ]),
       );
 
-      const noidMax = SOL_NETWORK_SPECS[f.network].maxNoidMicro;
-      const quoteMax = toDecimal(SOL_ASSET_SPECS[f.network][asset].maxBaseUnits, f.quote_decimals);
-      const capText = `Within ${f.network_label} caps (≤ ${formatGroupedDecimal(toDecimal(noidMax, 6))} NOID, ≤ ${formatGroupedDecimal(quoteMax)} ${asset})`;
-      const baseUnitName = asset === "SOL" ? "lamports" : "base units";
+      const noidMax = isBitcoin
+        ? BTC_NETWORK_SPECS[f.network].maxNoidMicro
+        : SOL_NETWORK_SPECS[f.network].maxNoidMicro;
+      const quoteMax = isBitcoin
+        ? toDecimal(BTC_NETWORK_SPECS[f.network].maxLockSats, 8)
+        : toDecimal(SOL_ASSET_SPECS[f.network][asset].maxBaseUnits, f.quote_decimals);
+      const capText = isBitcoin
+        ? `Within ${f.network_label} caps (≤ ${formatGroupedDecimal(toDecimal(noidMax, 6))} NOID, ${formatGroupedDecimal(toDecimal(BTC_NETWORK_SPECS[f.network].minLockSats, 8))}–${formatGroupedDecimal(quoteMax)} BTC)`
+        : `Within ${f.network_label} caps (≤ ${formatGroupedDecimal(toDecimal(noidMax, 6))} NOID, ≤ ${formatGroupedDecimal(quoteMax)} ${asset})`;
+      const baseUnitName = isBitcoin ? "sats" : asset === "SOL" ? "lamports" : "base units";
       const rateText =
         res.rate && res.rate.quoteInNoidLabel && res.rate.noidInQuoteLabel
           ? `${res.rate.quoteInNoidLabel} · ${res.rate.noidInQuoteLabel}`
@@ -2087,7 +2147,7 @@ export function mountBoardWidgets(options = {}) {
             canonicalCode,
             copyCodeBtn,
             "Copy no1dinv1:",
-            "Copied canonical no1dinv1: code (Solana, copy-only).",
+            `Copied canonical no1dinv1: code (${chainTitle}, copy-only).`,
           );
         });
         const handoffBtn = el("button", {
@@ -2114,7 +2174,7 @@ export function mountBoardWidgets(options = {}) {
           el("div", { className: "validation-banner is-neutral" }, [
             el("span", {
               text:
-                "Paste an invitation code above (or click Inspect on a listing) to decode its fields, checksum, pinned contract, and caps locally. A listing is not a check. The program checks the terms; the miner limit still applies to whoever sells the other coin (ETH, POL, BNB, USDT, USDC or SOL).",
+                "Paste an invitation code above (or click Inspect on a listing) to decode its fields, checksum, pinned contract, and caps locally. A listing is not a check. The program checks the terms; the miner limit still applies to whoever sells the other coin (ETH, POL, BNB, USDT, USDC, SOL or BTC).",
             }),
           ]),
         );
@@ -2154,7 +2214,7 @@ export function mountBoardWidgets(options = {}) {
             el("div", { className: "validation-banner is-invalid" }, [
               el("strong", { text: "Refused — not a supported mainnet invitation: " }),
               el("span", {
-                text: "This page checks Ethereum, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, and Solana mainnet invitation codes only. Check any other code in the desktop program.",
+                text: "This page checks Ethereum, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, Solana, and Bitcoin mainnet invitation codes only. Check any other code in the desktop program.",
               }),
             ]),
             el("p", { className: "form-hint", text: BOARD_WARNING }),

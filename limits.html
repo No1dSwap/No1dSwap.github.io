@@ -9,7 +9,7 @@
        X-Content-Type-Options: nosniff
        Referrer-Policy: no-referrer -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="description" content="Per-swap caps, refund timings, pinned contracts across all 7 live mainnets, and the risks of a No1d Swap.">
+  <meta name="description" content="Per-swap caps, refund timings, pinned contracts across all 8 live mainnets, and the risks of a No1d Swap.">
   <meta name="referrer" content="no-referrer">
   <title>Limits and risks — No1d Swap</title>
   <link rel="canonical" href="https://no1dswap.github.io/limits.html">
@@ -68,19 +68,19 @@
               <h3>Three ways to lose coins</h3>
               <ol class="risk-list">
                 <li class="risk-item">
-                  <strong>1. Your computer is off at the wrong moment (Bob, who gives ETH, USDT, USDC, POL, BNB or SOL):</strong> When Alice claims what Bob locked, she makes the swap's secret public. From then on Bob's program has at least about <strong>75 minutes</strong> on Ethereum mainnet to claim the NOID (and get it final 18 blocks before the deadline). If Bob's computer is off or disconnected past that window, Alice can take the NOID back and Bob loses what he locked. Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, and Solana swaps work the same way, with each chain's own deadlines.
+                  <strong>1. Your computer is off at the wrong moment (Bob, who gives ETH, USDT, USDC, POL, BNB, SOL or BTC):</strong> When Alice claims what Bob locked, she makes the swap's secret public. From then on Bob's program has at least about <strong>75 minutes</strong> on Ethereum mainnet to claim the NOID (and get it final 18 blocks before the deadline). If Bob's computer is off or disconnected past that window, Alice can take the NOID back and Bob loses what he locked. Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, Solana, and Bitcoin swaps work the same way, with each chain's own deadlines.
                 </li>
                 <li class="risk-item">
-                  <strong>2. One miner makes most Parano1d blocks (Bob, who gives ETH, USDT, USDC, POL, BNB or SOL):</strong> One producer has made about <strong>82%</strong> of recent Parano1d blocks (measured 2026-11-27 UTC; earlier 20-day range <strong>45% to 63%</strong>, <strong>52.7%</strong> on 2026-11-08 UTC). Above half of the mining power, no timeout, however long, protects Bob if Alice is also the majority miner. <strong>Swap only with someone you have a reason to trust.</strong> Since 0.2.0 the program warns Bob before he locks on mainnet (above <strong>35%</strong>, loudly above <strong>50%</strong>, "unknown" when it cannot read the share) and does not refuse. The risk stays: above half of the blocks, a miner who is Alice can take what Bob locked on any of the 7 mainnets (Ethereum, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, or Solana), whether or not the program shows a warning. That is a warning, not a defence against a miner split across addresses or a share that grows later.
+                  <strong>2. One miner makes most Parano1d blocks (Bob, who gives ETH, USDT, USDC, POL, BNB, SOL or BTC):</strong> One producer has made about <strong>82%</strong> of recent Parano1d blocks (measured 2026-11-27 UTC; earlier 20-day range <strong>45% to 63%</strong>, <strong>52.7%</strong> on 2026-11-08 UTC). Above half of the mining power, no timeout, however long, protects Bob if Alice is also the majority miner. <strong>Swap only with someone you have a reason to trust.</strong> Since 0.2.0 the program warns Bob before he locks on mainnet (above <strong>35%</strong>, loudly above <strong>50%</strong>, "unknown" when it cannot read the share) and does not refuse. The risk stays: above half of the blocks, a miner who is Alice can take what Bob locked on any of the 8 mainnets (Ethereum, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, Solana, or Bitcoin), whether or not the program shows a warning. That is a warning, not a defence against a miner split across addresses or a share that grows later.
                 </li>
                 <li class="risk-item">
-                  <strong>3. No independent outside audit yet:</strong> Every review so far was internal to the project—there is <strong>no</strong> external third-party audit. Neither the code (including <code>HTLCPoseidonV2</code>, <code>HTLCPoseidonERC20</code> on Ethereum, <code>HTLCPoseidonERC20V2</code> on Base, Optimism, Arbitrum One, Polygon PoS and BNB Smart Chain, and the Solana swap program) nor the strength of the hash Parano1d uses for addresses (Poseidon2b) for this purpose has been checked by outside experts. Keep amounts small.
+                  <strong>3. No independent outside audit yet:</strong> Every review so far was internal to the project—there is <strong>no</strong> external third-party audit. Neither the code (including <code>HTLCPoseidonV2</code>, <code>HTLCPoseidonERC20</code> on Ethereum, <code>HTLCPoseidonERC20V2</code> on Base, Optimism, Arbitrum One, Polygon PoS and BNB Smart Chain, the Solana swap program, and the Bitcoin P2WSH SegWit v0 HTLC script) nor the strength of the hash Parano1d uses for addresses (Poseidon2b) for this purpose has been checked by outside experts. Keep amounts small.
                 </li>
               </ol>
             </div>
 
             <div class="limits-group">
-              <h3>Hard caps &amp; exact timings (7 live mainnets)</h3>
+              <h3>Hard caps &amp; exact timings (8 live mainnets)</h3>
               <div class="data-table-wrap">
                 <table class="data-table">
                   <thead>
@@ -195,6 +195,19 @@
                       </td>
                       <td class="num">Solana ~1&nbsp;h<br>NOID ~4&nbsp;h&nbsp;34&nbsp;m</td>
                     </tr>
+                    <tr>
+                      <td>
+                        <span class="badge badge-mainnet"><img class="chain-logo" src="./assets/chains/bitcoin.svg" alt="" width="18" height="18" decoding="async">Bitcoin</span>
+                        <div class="dim">Mainnet · P2WSH</div>
+                      </td>
+                      <td class="num c-noid">500 NOID</td>
+                      <td class="num">
+                        <div class="cap-stack">
+                          <span class="c-btc">0.25 BTC <span class="dim">(min 0.0001)</span></span>
+                        </div>
+                      </td>
+                      <td class="num">Shown in app<br>before approval</td>
+                    </tr>
                   </tbody>
                 </table>
               </div>
@@ -202,7 +215,7 @@
                 The NOID is real money in every swap. On Ethereum, a swap that goes smoothly takes about <strong>50 minutes</strong> (most of it waiting for the blocks to become final), and after Alice claims, Bob has at least 75 minutes to claim the NOID. The desktop app shows exact per-chain deadlines and live finality progress bars before and during every swap.
               </p>
               <p class="form-hint">
-                †Ethereum L1 uses <code>HTLCPoseidonERC20</code>; Base, Optimism, Arbitrum One, Polygon PoS, and BNB Smart Chain use <code>HTLCPoseidonERC20V2</code> (Base supports ETH and USDC only—no USDT). ‡BNB Smart Chain USDT and USDC are <strong>Binance-Peg</strong> tokens (18 decimals), carrying Binance custodial/bridge risk (see below). Solana supports SOL and USDC against one immutable program (see <a href="#contracts">pinned contracts</a>).
+                †Ethereum L1 uses <code>HTLCPoseidonERC20</code>; Base, Optimism, Arbitrum One, Polygon PoS, and BNB Smart Chain use <code>HTLCPoseidonERC20V2</code> (Base supports ETH and USDC only—no USDT). ‡BNB Smart Chain USDT and USDC are <strong>Binance-Peg</strong> tokens (18 decimals), carrying Binance custodial/bridge risk (see below). Solana supports SOL and USDC against one immutable program, and Bitcoin uses native P2WSH SegWit v0 HTLC scripts (<code>bc1q…</code>, 10,000–25,000,000 sats, pinned genesis hash; see <a href="#contracts">pinned contracts</a>).
               </p>
             </div>
           </div>
@@ -226,7 +239,7 @@
                 <strong>ERC-20 gas &amp; sweep order:</strong> <strong>Alice needs a small amount of ETH for gas</strong> on her throwaway key on Ethereum, Base, Optimism, or Arbitrum One (or <code>POL</code> on Polygon PoS, or <code>BNB</code> on BNB Smart Chain) to submit an ERC-20 claim—tokens cannot pay network gas. When cleaning up or refunding, <strong>Bob sweeps ERC-20 before ETH</strong> (or before <code>POL</code> / <code>BNB</code>) so gas stays available until the token transfer succeeds.
               </li>
               <li class="risk-item">
-                <strong>USDC on Solana &amp; congestion:</strong> Circle can freeze USDC on Solana too, and a freeze after the lock can block a claim or a refund. SOL itself has no issuer-freeze risk. In heavy Solana congestion a claim may need a higher priority fee to be included before the deadline. The <code>v0.5.1</code> desktop app includes a Solana deposit calculator and fail-closed SOL/SPL sweep to handle rent and fees safely.
+                <strong>USDC on Solana &amp; congestion:</strong> Circle can freeze USDC on Solana too, and a freeze after the lock can block a claim or a refund. SOL itself has no issuer-freeze risk. In heavy Solana congestion a claim may need a higher priority fee to be included before the deadline. The <code>v0.6.0</code> desktop app includes a Solana deposit calculator and fail-closed SOL/SPL sweep to handle rent and fees safely.
               </li>
             </ol>
           </div>
@@ -234,9 +247,9 @@
 
         <div class="contracts-section" id="contracts" aria-labelledby="contracts-heading">
           <div class="contracts-head">
-            <h3 id="contracts-heading">Pinned contracts and program (7 live mainnets)</h3>
+            <h3 id="contracts-heading">Pinned contracts, program &amp; script (8 live mainnets)</h3>
             <p class="form-hint">
-              For reference only. Never send ETH, USDT, USDC, POL, BNB or SOL directly to any of these addresses outside the desktop app. Every EVM swap contract below is immutable and charges no fee, and the desktop program checks each one by its address and its exact runtime <code>keccak256</code> code hash. The Solana swap program is immutable with its upgrade authority permanently removed.
+              For reference only. Never send ETH, USDT, USDC, POL, BNB, SOL or BTC directly to any of these addresses outside the desktop app. Every EVM swap contract below is immutable and charges no fee, and the desktop program checks each one by its address and its exact runtime <code>keccak256</code> code hash. The Solana swap program is immutable with its upgrade authority permanently removed, and Bitcoin swaps lock directly into native P2WSH SegWit v0 HTLC scripts pinned to the Bitcoin Mainnet genesis hash.
             </p>
           </div>
 
@@ -463,6 +476,42 @@
                 Deployed at slot <code>476,778,380</code> with <code>upgradeAuthority: null</code>—its upgrade key has been permanently removed, so nobody can change it. The desktop program and this website accept only this one program for Solana swaps and refuse any other.
               </p>
             </article>
+
+            <article class="contract-box" aria-label="Pinned Bitcoin mainnet P2WSH SegWit v0 HTLC script">
+              <div class="contract-row">
+                <span class="chain-inline">
+                  <img class="chain-logo" src="./assets/chains/bitcoin.svg" alt="" width="18" height="18" decoding="async">
+                  <span class="chip chip-safe">Bitcoin P2WSH SegWit v0 · Native BTC</span>
+                </span>
+                <span class="badge badge-mainnet">Mainnet · bc1q… · No admin</span>
+              </div>
+
+              <div class="contract-row">
+                <span class="dim">Pinned Bitcoin Mainnet genesis hash</span>
+                <button
+                  type="button"
+                  class="btn btn-copy"
+                  data-copy-text="000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f"
+                  data-copy-label="Bitcoin mainnet genesis hash"
+                >Copy hash</button>
+              </div>
+              <code class="contract-val">000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f</code>
+
+              <div class="contract-tokens" aria-label="Bitcoin mainnet script parameters">
+                <div class="contract-row">
+                  <span class="dim">Script &amp; address format</span>
+                  <code class="contract-val">P2WSH SegWit v0 (bc1q…)</code>
+                </div>
+                <div class="contract-row">
+                  <span class="dim">Per-swap cap &amp; floor</span>
+                  <code class="contract-val">≤ 500 NOID · 10,000–25,000,000 sats (0.0001–0.25 BTC)</code>
+                </div>
+              </div>
+
+              <p class="form-hint">
+                No deployed contract or third-party program: each Bitcoin swap derives its own deterministic native P2WSH SegWit v0 HTLC script (<code>bc1q…</code>) with 0% protocol fee and no admin key. The desktop program verifies the Bitcoin Mainnet genesis hash before locking or claiming.
+              </p>
+            </article>
           </div>
         </div>
 
@@ -510,7 +559,7 @@
       </nav>
 
       <nav class="footer-links" aria-label="Repository links">
-        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.5.1" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.6.0" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
         <a href="https://github.com/00Para/noid-swap/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>
         <a href="https://github.com/00Para/noid-swap" target="_blank" rel="noopener noreferrer">Source Repository</a>
       </nav>

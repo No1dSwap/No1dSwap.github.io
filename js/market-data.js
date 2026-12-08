@@ -41,6 +41,8 @@ const MAINNET_MAX_BNB = Number(NETWORK_SPECS.bsc.maxEth); // 5
 const MAINNET_MAX_ERC20 = Number(ASSET_SPECS.mainnet.USDT.maxAmount); // 2500
 const SOL_MAX_NOID = 500;
 const SOL_MAX_SOL = 25;
+const BTC_MAX_NOID = 500;
+const BTC_MAX_BTC = 0.25;
 
 const SAFE_SAME_ORIGIN_RE = /^(?:\.\/|\/(?!\/))[A-Za-z0-9._/-]+$/;
 const UTC_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
@@ -148,6 +150,7 @@ function failSnapshot(error) {
     solUsd: null,
     polUsd: null,
     bnbUsd: null,
+    btcUsd: null,
     noidUsd: null,
     noidUsdVenue: null,
     noidVolume24hUsd: null,
@@ -165,10 +168,13 @@ function failSnapshot(error) {
     impliedPolPerNoid: null,
     impliedNoidPerBnb: null,
     impliedBnbPerNoid: null,
+    impliedNoidPerBtc: null,
+    impliedBtcPerNoid: null,
     hasEthPrice: false,
     hasSolPrice: false,
     hasPolPrice: false,
     hasBnbPrice: false,
+    hasBtcPrice: false,
     hasNoidPrice: false,
     hasPrices: false,
     parano1d: null,
@@ -473,9 +479,12 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
   if (!polSourceRes.ok) return failSnapshot(polSourceRes.error);
   const bnbSourceRes = parseOptionalSource("bnb_usd");
   if (!bnbSourceRes.ok) return failSnapshot(bnbSourceRes.error);
+  const btcSourceRes = parseOptionalSource("btc_usd");
+  if (!btcSourceRes.ok) return failSnapshot(btcSourceRes.error);
   const solSource = solSourceRes.value;
   const polSource = polSourceRes.value;
   const bnbSource = bnbSourceRes.value;
+  const btcSource = btcSourceRes.value;
 
   // eth_usd: finite > 0 or null (null when ETH sources disagree by > 2% or fail)
   if (obj.eth_usd !== null && !isFinitePositive(obj.eth_usd, MAX_USD_PRICE)) {
@@ -499,6 +508,10 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
     return failSnapshot("Snapshot bnb_usd must be a finite number greater than 0 or null.");
   }
   const rawBnbUsd = obj.bnb_usd === undefined ? null : obj.bnb_usd;
+  if (obj.btc_usd !== undefined && obj.btc_usd !== null && !isFinitePositive(obj.btc_usd, MAX_USD_PRICE)) {
+    return failSnapshot("Snapshot btc_usd must be a finite number greater than 0 or null.");
+  }
+  const rawBtcUsd = obj.btc_usd === undefined || btcSource === null ? null : obj.btc_usd;
 
   // noid_usd: finite > 0 or null (never invent a NOID price if null)
   if (obj.noid_usd !== null && !isFinitePositive(obj.noid_usd, MAX_USD_PRICE)) {
@@ -604,6 +617,10 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
     obj.sample === true ||
     (ethSource !== null && /^sample\b/i.test(ethSource)) ||
     (noidSource !== null && /^sample\b/i.test(noidSource)) ||
+    (solSource !== null && /^sample\b/i.test(solSource)) ||
+    (polSource !== null && /^sample\b/i.test(polSource)) ||
+    (bnbSource !== null && /^sample\b/i.test(bnbSource)) ||
+    (btcSource !== null && /^sample\b/i.test(btcSource)) ||
     (noidUsdVenue !== null && /^sample\b/i.test(noidUsdVenue));
 
   // Age thresholds: <= 30m fresh, > 30m..6h stale, > 6h expired (prices hidden)
@@ -647,6 +664,8 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
   const polUsd = hasPolPrice ? rawPolUsd : null;
   const hasBnbPrice = pricesVisible && rawBnbUsd !== null;
   const bnbUsd = hasBnbPrice ? rawBnbUsd : null;
+  const hasBtcPrice = pricesVisible && rawBtcUsd !== null;
+  const btcUsd = hasBtcPrice ? rawBtcUsd : null;
   const hasNoidPrice = pricesVisible && rawNoidUsd !== null && !noidPriceExpired;
   const noidUsd = hasNoidPrice ? rawNoidUsd : null;
   const computeImplied = (hasQuote, quoteUsd) => {
@@ -662,6 +681,7 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
   const solImplied = computeImplied(hasSolPrice, solUsd);
   const polImplied = computeImplied(hasPolPrice, polUsd);
   const bnbImplied = computeImplied(hasBnbPrice, bnbUsd);
+  const btcImplied = computeImplied(hasBtcPrice, btcUsd);
   const hasPrices = ethImplied.valid;
   const impliedNoidPerEth = ethImplied.noidPerQuote;
   const impliedEthPerNoid = ethImplied.quotePerNoid;
@@ -671,6 +691,8 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
   const impliedPolPerNoid = polImplied.quotePerNoid;
   const impliedNoidPerBnb = bnbImplied.noidPerQuote;
   const impliedBnbPerNoid = bnbImplied.quotePerNoid;
+  const impliedNoidPerBtc = btcImplied.noidPerQuote;
+  const impliedBtcPerNoid = btcImplied.quotePerNoid;
 
   let status = freshness;
   let statusLabel = "Reference only";
@@ -708,11 +730,13 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
       solUsd: solSource,
       polUsd: polSource,
       bnbUsd: bnbSource,
+      btcUsd: btcSource,
     }),
     ethUsd,
     solUsd,
     polUsd,
     bnbUsd,
+    btcUsd,
     noidUsd,
     noidUsdVenue,
     noidVolume24hUsd,
@@ -726,6 +750,7 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
     hasSolPrice,
     hasPolPrice,
     hasBnbPrice,
+    hasBtcPrice,
     hasNoidPrice,
     hasPrices,
     impliedNoidPerEth,
@@ -736,6 +761,8 @@ export function parseMarketSnapshot(raw, nowMs = Date.now()) {
     impliedPolPerNoid,
     impliedNoidPerBnb,
     impliedBnbPerNoid,
+    impliedNoidPerBtc,
+    impliedBtcPerNoid,
     parano1d: Object.freeze({
       topProducerSharePct,
       shareUnavailable,
@@ -907,6 +934,15 @@ export function canShowOfferReferenceDiff(snap, network, asset = "ETH") {
         snap.impliedNoidPerSol > 0,
     );
   }
+  if (sym === "BTC") {
+    return Boolean(
+      snap.hasBtcPrice &&
+        snap.hasNoidPrice &&
+        typeof snap.impliedNoidPerBtc === "number" &&
+        Number.isFinite(snap.impliedNoidPerBtc) &&
+        snap.impliedNoidPerBtc > 0,
+    );
+  }
   if (sym === "USDT" || sym === "USDC") {
     return Boolean(
       snap.hasNoidPrice &&
@@ -998,12 +1034,13 @@ const VOLATILE_ASSET_CAPS = Object.freeze({
   POL: Object.freeze({ maxNoid: MAINNET_MAX_NOID, maxQuote: MAINNET_MAX_POL, maxNoidLabel: "20,000", maxQuoteLabel: "5,000" }),
   BNB: Object.freeze({ maxNoid: MAINNET_MAX_NOID, maxQuote: MAINNET_MAX_BNB, maxNoidLabel: "20,000", maxQuoteLabel: "5" }),
   SOL: Object.freeze({ maxNoid: SOL_MAX_NOID, maxQuote: SOL_MAX_SOL, maxNoidLabel: "500", maxQuoteLabel: "25" }),
+  BTC: Object.freeze({ maxNoid: BTC_MAX_NOID, maxQuote: BTC_MAX_BTC, maxNoidLabel: "500", maxQuoteLabel: "0.25" }),
 });
 
 /**
  * Pure local swap estimator from user-entered amount and reference USD quotes.
  * Supports `asset = "ETH"` (default, 100% backwards-compatible), `"POL"`, `"BNB"`,
- * `"SOL"`, `"USDT"`, and `"USDC"`.
+ * `"SOL"`, `"BTC"`, `"USDT"`, and `"USDC"`.
  * For `USDT` / `USDC`, only `noidUsd` is required (`$1 peg assumed`) and caps are checked
  * against 20,000 NOID / 2,500 USDT·USDC (mainnet).
  * @param {{amount:number|string, side:string, ethUsd?:number|string, quoteUsd?:number|string, noidUsd:number|string, asset?:string}} params
@@ -1015,10 +1052,11 @@ export function computeSwapEstimate({ amount, side, ethUsd, quoteUsd, noidUsd, a
     normAsset !== "POL" &&
     normAsset !== "BNB" &&
     normAsset !== "SOL" &&
+    normAsset !== "BTC" &&
     normAsset !== "USDT" &&
     normAsset !== "USDC"
   ) {
-    return { ok: false, error: "Asset must be ETH, POL, BNB, SOL, USDT, or USDC." };
+    return { ok: false, error: "Asset must be ETH, POL, BNB, SOL, BTC, USDT, or USDC." };
   }
   const normSide = typeof side === "string" ? side.trim().toLowerCase() : "";
 
