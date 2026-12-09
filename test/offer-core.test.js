@@ -92,7 +92,7 @@ test(`parity: ${fixture.parse.length} shared parse vectors give the identical ac
   assert.ok(accepted >= 90 && refusedCount >= 100, `${accepted} accepted, ${refusedCount} refused`);
   // every refusal code of the desktop module that a card can reach is exercised
   const codes = new Set(fixture.parse.map((v) => v.parse.code).filter(Boolean));
-  for (const code of ["bad-encoding", "bad-field", "bad-json", "bad-options", "bad-url", "control-chars", "empty", "expired", "expiry-too-far", "forbidden-key", "missing-field", "multiple-payloads", "network-disabled", "network-mismatch", "not-canonical", "not-found", "payload-too-large", "text-mismatch", "too-large", "unknown-field", "unsupported-asset", "unsupported-network", "unsupported-url", "unsupported-version", "amount-out-of-range"]) {
+  for (const code of ["bad-encoding", "bad-field", "bad-json", "bad-options", "bad-url", "control-chars", "empty", "expired", "expiry-too-far", "forbidden-key", "missing-field", "multiple-payloads", "network-mismatch", "not-canonical", "not-found", "payload-too-large", "text-mismatch", "too-large", "unknown-field", "unsupported-asset", "unsupported-network", "unsupported-url", "unsupported-version", "amount-out-of-range"]) {
     assert.ok(codes.has(code), `vector set covers ${code}`);
   }
 });
@@ -357,7 +357,10 @@ test("fields: every term is checked against the board's lists and limits", () =>
   bad({ chain: "xyz" }, "unsupported-network");
   bad({ asset: "DAI" }, "unsupported-asset");
   bad({ asset: "SOL" }, "unsupported-asset");
-  bad({ chain: "sol", network: "mainnet", asset: "SOL", quote_units: "890880" }, "network-disabled");
+  assert.ok(parse(enc(canonical({ chain: "sol", network: "mainnet", asset: "SOL", quote_units: "890880" }))).ok);
+  bad({ chain: "sol", network: "mainnet", asset: "SOL", quote_units: "890879" }, "amount-out-of-range");
+  bad({ chain: "sol", network: "mainnet", asset: "SOL", quote_units: "25000000001" }, "amount-out-of-range");
+  bad({ chain: "sol", network: "mainnet", asset: "SOL", noid_micro: "500000001", quote_units: "890880" }, "amount-out-of-range");
   assert.ok(parse(enc(canonical({ chain: "btc", network: "mainnet", asset: "BTC", quote_units: "10000" }))).ok);
   bad({ chain: "btc", network: "mainnet", asset: "BTC", quote_units: "9999" }, "amount-out-of-range");
   bad({ chain: "btc", network: "mainnet", asset: "BTC", quote_units: "25000001" }, "amount-out-of-range");

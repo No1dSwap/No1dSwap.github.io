@@ -224,7 +224,7 @@
     "chain": "sol",
     "network": "mainnet",
     "label": "Solana Mainnet",
-    "enabled": false,
+    "enabled": true,
     "testnet": false,
     "noidMin": "10000",
     "noidMax": "500000000",
@@ -6458,9 +6458,68 @@
    "input": "eyJ2IjoxLCJ0Ijoibm8xZC1vZmZlci1jYXJkIiwic2lkZSI6ImJ1eS1ub2lkIiwiY2hhaW4iOiJzb2wiLCJuZXR3b3JrIjoibWFpbm5ldCIsImFzc2V0IjoiU09MIiwibm9pZF9taWNybyI6IjUwMDAwMDAiLCJxdW90ZV91bml0cyI6Ijg5MDg4MCIsImV4cGlyYXRpb24iOjE4MDAwMDM2MDAsImQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZiJ9",
    "opts": null,
    "parse": {
-    "ok": false,
-    "code": "network-disabled",
-    "reason": "This network is not enabled yet."
+    "ok": true,
+    "offer": {
+     "side": "buy-noid",
+     "chain": "sol",
+     "network": "mainnet",
+     "asset": "SOL",
+     "noid_micro": "5000000",
+     "quote_units": "890880",
+     "expiration": 1800003600,
+     "d": "0123456789abcdef0123456789abcdef",
+     "id": null
+    },
+    "source": "payload",
+    "payload": "eyJ2IjoxLCJ0Ijoibm8xZC1vZmZlci1jYXJkIiwic2lkZSI6ImJ1eS1ub2lkIiwiY2hhaW4iOiJzb2wiLCJuZXR3b3JrIjoibWFpbm5ldCIsImFzc2V0IjoiU09MIiwibm9pZF9taWNybyI6IjUwMDAwMDAiLCJxdW90ZV91bml0cyI6Ijg5MDg4MCIsImV4cGlyYXRpb24iOjE4MDAwMDM2MDAsImQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZiJ9",
+    "url": "https://no1dswap.github.io/offer.html#eyJ2IjoxLCJ0Ijoibm8xZC1vZmZlci1jYXJkIiwic2lkZSI6ImJ1eS1ub2lkIiwiY2hhaW4iOiJzb2wiLCJuZXR3b3JrIjoibWFpbm5ldCIsImFzc2V0IjoiU09MIiwibm9pZF9taWNybyI6IjUwMDAwMDAiLCJxdW90ZV91bml0cyI6Ijg5MDg4MCIsImV4cGlyYXRpb24iOjE4MDAwMDM2MDAsImQiOiIwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZiJ9",
+    "review": {
+     "readOnly": true,
+     "verified": false,
+     "title": "Offer card (unverified, read-only)",
+     "summary": "Buy 5 NOID for 0.00089088 SOL on Solana Mainnet",
+     "lines": [
+      {
+       "k": "Side",
+       "v": "Buy NOID"
+      },
+      {
+       "k": "Asset",
+       "v": "SOL"
+      },
+      {
+       "k": "NOID amount",
+       "v": "5 NOID"
+      },
+      {
+       "k": "Quote amount",
+       "v": "0.00089088 SOL"
+      },
+      {
+       "k": "Rate",
+       "v": "0.000178176 SOL per NOID"
+      },
+      {
+       "k": "Network",
+       "v": "Solana Mainnet"
+      },
+      {
+       "k": "Expires",
+       "v": "2027-01-15 09:00:00 UTC"
+      },
+      {
+       "k": "Offer ID",
+       "v": "0123456789abcdef0123456789abcdef"
+      }
+     ],
+     "warnings": [
+      "This card is not signed: anyone can write one. Take an offer only from the board, where it is checked.",
+      "This offer is on a mainnet: real funds."
+     ],
+     "notice": "Nothing was started, signed, locked or sent. This is only what the card says.",
+     "expiresInS": 3600,
+     "testnet": false
+    }
    }
   },
   {
@@ -7452,8 +7511,8 @@
    "opts": null,
    "parse": {
     "ok": false,
-    "code": "not-found",
-    "reason": "No offer was found in the text."
+    "code": "control-chars",
+    "reason": "The text holds a control, hidden or direction character. Paste the plain card only."
    }
   },
   {

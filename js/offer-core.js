@@ -40,8 +40,8 @@ const NETWORK_RE = /^[a-z]{1,10}$/;
 const ASSET_RE = /^[A-Z]{2,5}$/;
 const B64URL_RE = /^[A-Za-z0-9_-]+$/;
 const B64URL_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-// control, format (bidi, zero width), line and paragraph separators, lone surrogates, private use; LF and CRLF are taken out first
-const UNSAFE_CHARS_RE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}\p{Co}]/u;
+// control, format (bidi, zero width), line and paragraph separators, non-ASCII space separators (Zs except U+0020), lone surrogates, private use; LF and CRLF are taken out first
+const UNSAFE_CHARS_RE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}\p{Co}\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/u;
 const FORBIDDEN_KEYS = Object.freeze(["__proto__", "constructor", "prototype"]);
 const REQUIRED_KEYS = Object.freeze(["v", "t", "side", "chain", "network", "asset", "noid_micro", "quote_units", "expiration", "d"]);
 const OPTIONAL_KEYS = Object.freeze(["id"]);
@@ -92,8 +92,7 @@ const NETWORKS = nullMap(
       ["USDT", 6, 1n, 25_000_000n],
       ["USDC", 6, 1n, 25_000_000n],
     ]),
-    // refused while the Solana mainnet program is not deployed
-    networkRow("sol", "mainnet", "Solana Mainnet", false, 500_000_000n, [
+    networkRow("sol", "mainnet", "Solana Mainnet", true, 500_000_000n, [
       ["SOL", 9, 890_880n, 25_000_000_000n],
       ["USDT", 6, 1n, 2_500_000_000n],
       ["USDC", 6, 1n, 2_500_000_000n],
@@ -419,7 +418,8 @@ function textMatches(text, v) {
   for (const line of text.split("\n")) {
     const m = /^([A-Za-z][A-Za-z ]*?):\s*(.*)$/.exec(line.trim());
     if (!m) continue;
-    const label = m[1].trim().toLowerCase();
+    const label = norm(m[1]).toLowerCase();
+    if (!v.terms.id && label === "offer hash") return false;
     if (expected.has(label) && norm(m[2]) !== expected.get(label)) return false;
   }
   return true;
