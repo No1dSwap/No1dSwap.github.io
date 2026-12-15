@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Public hosting must also set HTTP response headers:
+       Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'
+       (connect-src 'self' is strictly for same-origin ./data/market.json and ./data/offers.json — zero external hosts allowed.)
+       X-Content-Type-Options: nosniff
+       Referrer-Policy: no-referrer -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Voluntarily support open-source development, security audits, and mainnet maintenance of No1d Swap (NOID, EVM, Solana).">
+  <meta name="referrer" content="no-referrer">
+  <title>Donate — No1d Swap</title>
+  <link rel="canonical" href="https://no1dswap.github.io/donations.html">
+  <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/main.css">
+  <noscript><link rel="stylesheet" href="./styles/noscript.css"></noscript>
+  <script type="module" src="./js/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html" aria-label="No1d Swap home">
+        <img class="brand-mark" src="./assets/logo.svg" alt="" width="28" height="28">
+        <span class="brand-name">No1d <span class="brand-dia" aria-hidden="true"></span> Swap</span>
+      </a>
+
+      <button
+        type="button"
+        class="nav-toggle"
+        id="nav-toggle"
+        aria-expanded="false"
+        aria-controls="site-nav"
+      >Menu</button>
+
+      <nav class="site-nav" id="site-nav" aria-label="Primary navigation">
+        <ul class="nav-list">
+          <li><a class="nav-link" href="./index.html">Home</a></li>
+          <li><a class="nav-link" href="./how-it-works.html">How it works</a></li>
+          <li><a class="nav-link" href="./post-an-offer.html">Post an offer</a></li>
+          <li><a class="nav-link" href="./rates.html">Rates</a></li>
+          <li><a class="nav-link" href="./limits.html">Limits &amp; risks</a></li>
+          <li><a class="nav-link" href="./yellowpaper.html">Yellow Paper</a></li>
+          <li><a class="nav-link" href="./download.html">Download</a></li>
+          <li><a class="nav-link" href="./explorer.html">Explorer</a></li>
+          <li><a class="nav-link is-active" href="./donations.html" aria-current="page">Donate</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <section class="section" id="donations" aria-labelledby="donate-heading">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-eyebrow">Open-source public good · MIT License</span>
+          <h1 class="section-title" id="donate-heading">Support No1d Swap</h1>
+          <p class="section-lead">
+            No1d Swap is free, open-source, zero-custody software with no governance token and no protocol toll on direct peer-to-peer swaps. Voluntary contributions help fund external security audits, mainnet canary testing, and ongoing maintenance across Parano1d and all 8 live counter-chains.
+          </p>
+        </div>
+
+        <div class="callout reveal" role="note" aria-label="Donations are not swap deposits">
+          <span class="callout-title">Voluntary donations only — never send swap funds here</span>
+          <p>
+            The addresses below are strictly for voluntary project donations. Never send coins for an active swap to any address shown on a web page—swaps only ever fund one-time escrow addresses generated and verified inside the desktop program.
+          </p>
+        </div>
+
+        <div class="limits-card reveal">
+          <div class="pubkey-box">
+            <div class="contract-row">
+              <span class="pubkey-label"><span class="c-noid">Parano1d (NOID)</span></span>
+              <button
+                type="button"
+                class="btn btn-copy"
+                data-copy-text="o10sf2n57ul0sjzfrq9nlqxycx33h2clx48hkm5lf4f7f28axjdv9q5802yh"
+                data-copy-label="Parano1d NOID donation address"
+              >Copy NOID address</button>
+            </div>
+            <code class="contract-val">o10sf2n57ul0sjzfrq9nlqxycx33h2clx48hkm5lf4f7f28axjdv9q5802yh</code>
+            <p class="form-hint">Native Parano1d mainnet (NOID).</p>
+          </div>
+
+          <div class="pubkey-box">
+            <div class="contract-row">
+              <span class="pubkey-label"><span class="c-eth">EVM</span> (Ethereum, Base, Arbitrum One, Optimism, Polygon PoS, BNB Smart Chain)</span>
+              <button
+                type="button"
+                class="btn btn-copy"
+                data-copy-text="0x3E8b3ED8009982DBC57f6544b7999bCc00146AF5"
+                data-copy-label="EVM donation address"
+              >Copy EVM address</button>
+            </div>
+            <code class="contract-val">0x3E8b3ED8009982DBC57f6544b7999bCc00146AF5</code>
+            <p class="form-hint">Accepts ETH, USDC, USDT, POL, or BNB across Ethereum L1 and supported EVM mainnets.</p>
+          </div>
+
+          <div class="pubkey-box">
+            <div class="contract-row">
+              <span class="pubkey-label">Solana (SOL &amp; USDC)</span>
+              <button
+                type="button"
+                class="btn btn-copy"
+                data-copy-text="A13S22xH6BNJ4B5NUq1jfeG74twq84EPL61Y8hentCtL"
+                data-copy-label="Solana donation address"
+              >Copy Solana address</button>
+            </div>
+            <code class="contract-val">A13S22xH6BNJ4B5NUq1jfeG74twq84EPL61Y8hentCtL</code>
+            <p class="form-hint">Native Solana mainnet (SOL or SPL USDC).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-meta">
+        <strong>00Para/noid-swap · MIT License</strong>
+        <p>
+          A plain static website: no cookies, no trackers, no requests to other sites, no wallet connections and no private keys.
+        </p>
+        <p>
+          On Linux, or to build it yourself, follow the instructions in the repository. Parano1d rate data: powered by <a href="https://noidium.com" target="_blank" rel="noopener noreferrer">Noidium</a>, which never holds funds or signs swaps.
+        </p>
+      </div>
+
+      <nav class="footer-links" aria-label="Site pages">
+        <a href="./index.html">Home</a>
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./post-an-offer.html">Post an offer</a>
+        <a href="./rates.html">Rates</a>
+        <a href="./limits.html">Limits &amp; risks</a>
+        <a href="./yellowpaper.html">Yellow Paper</a>
+        <a href="./download.html">Download</a>
+        <a href="./explorer.html">Explorer</a>
+        <a href="./donations.html">Donate</a>
+      </nav>
+
+      <nav class="footer-links" aria-label="Repository links">
+        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.8.0" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+        <a href="https://github.com/00Para/noid-swap/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>
+        <a href="https://github.com/00Para/noid-swap" target="_blank" rel="noopener noreferrer">Source Repository</a>
+      </nav>
+    </div>
+  </footer>
+
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

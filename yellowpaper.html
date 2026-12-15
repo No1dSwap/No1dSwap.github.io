@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Public hosting must also set HTTP response headers:
+       Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'
+       (connect-src 'self' is strictly for same-origin ./data/market.json and ./data/offers.json — zero external hosts allowed.)
+       X-Content-Type-Options: nosniff
+       Referrer-Policy: no-referrer -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="No1d Swap Yellow Paper: formal specification of bridge-free, oracle-free atomic swaps between post-quantum Parano1d (NOID) and 8 live mainnets.">
+  <meta name="referrer" content="no-referrer">
+  <title>Yellow Paper — No1d Swap</title>
+  <link rel="canonical" href="https://no1dswap.github.io/yellowpaper.html">
+  <link rel="icon" type="image/svg+xml" href="./assets/logo.svg">
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/main.css">
+  <noscript><link rel="stylesheet" href="./styles/noscript.css"></noscript>
+  <script type="module" src="./js/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html" aria-label="No1d Swap home">
+        <img class="brand-mark" src="./assets/logo.svg" alt="" width="28" height="28">
+        <span class="brand-name">No1d <span class="brand-dia" aria-hidden="true"></span> Swap</span>
+      </a>
+
+      <button
+        type="button"
+        class="nav-toggle"
+        id="nav-toggle"
+        aria-expanded="false"
+        aria-controls="site-nav"
+      >Menu</button>
+
+      <nav class="site-nav" id="site-nav" aria-label="Primary navigation">
+        <ul class="nav-list">
+          <li><a class="nav-link" href="./index.html">Home</a></li>
+          <li><a class="nav-link" href="./how-it-works.html">How it works</a></li>
+          <li><a class="nav-link" href="./post-an-offer.html">Post an offer</a></li>
+          <li><a class="nav-link" href="./rates.html">Rates</a></li>
+          <li><a class="nav-link" href="./limits.html">Limits &amp; risks</a></li>
+          <li><a class="nav-link is-active" href="./yellowpaper.html" aria-current="page">Yellow Paper</a></li>
+          <li><a class="nav-link" href="./download.html">Download</a></li>
+          <li><a class="nav-link" href="./explorer.html">Explorer</a></li>
+          <li><a class="nav-link" href="./donations.html">Donate</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <section class="section" id="yellowpaper" aria-labelledby="yp-heading">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-eyebrow">Formal Protocol Specification · <span data-release-version>v0.8.0</span></span>
+          <h1 class="section-title" id="yp-heading">No1d Swap Yellow Paper</h1>
+          <p class="section-lead">
+            Bridge-free, oracle-free, non-custodial atomic settlement between <strong>Parano1d (<span class="c-noid">NOID</span>)</strong>—a proof-native, post-quantum Layer&nbsp;1—and <strong>8 live counter-chains</strong> (Ethereum L1, Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain, Solana, and Bitcoin). Zero bridges, zero wrapped tokens, zero trusted committees, zero BN254 pairings, and zero pooled TVL.
+          </p>
+        </div>
+
+        <div class="callout reveal" role="navigation" aria-label="Yellow Paper contents">
+          <span class="callout-title">Contents</span>
+          <ol class="post-steps">
+            <li><a href="#sec-axioms">§1 Design Axioms &amp; Zero-Oracle Trust Model</a></li>
+            <li><a href="#sec-asymmetry">§2 Protocol Asymmetry: Why Parano1d Is Always the Second-Claim Leg</a></li>
+            <li><a href="#sec-crypto">§3 Cryptographic Primitives &amp; Direct Verification (Poseidon2b &amp; P2WSH)</a></li>
+            <li><a href="#sec-invariants">§4 Formal Protocol Invariants (INV-01 – INV-10)</a></li>
+            <li><a href="#sec-timelocks">§5 Timelock Safety Margins &amp; Hard Protocol Constants</a></li>
+            <li><a href="#sec-vaults">§6 Automated Liquidity Vaults (Provide Liquidity) &amp; Z3 Verification</a></li>
+            <li><a href="#sec-pqc">§7 Post-Quantum Security Posture</a></li>
+            <li><a href="#sec-threats">§8 Threat Model &amp; Honest Limitations</a></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="sec-axioms" aria-labelledby="axioms-heading">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-eyebrow">§1</span>
+          <h2 class="section-title" id="axioms-heading">Design Axioms &amp; Zero-Oracle Trust Model</h2>
+          <p class="section-lead">
+            Most cross-chain protocols rely on multisig bridges, validator quorums, or staked header oracles with arbitration courts. No1d Swap eliminates all of them by anchoring settlement strictly in native hash-time-locked execution on both chains.
+          </p>
+        </div>
+
+        <div class="limits-card reveal">
+          <ol class="risk-list">
+            <li class="risk-item"><strong>Axiom 1 — Zero Custody &amp; Zero Pooled TVL:</strong> Every swap locks funds in an isolated, ephemeral per-swap escrow with fixed claim and refund recipients. There is no shared liquidity pool contract holding user deposits at rest.</li>
+            <li class="risk-item"><strong>Axiom 2 — Zero Oracles, Zero Courts, Zero Admin Keys:</strong> No external signer set attests to block headers, no governance multisig can pause or upgrade deployed HTLCs, and no arbitrator can redirect locked funds.</li>
+            <li class="risk-item"><strong>Axiom 3 — Bytecode-Pinned Fail-Closed Clients:</strong> Before locking or claiming, the desktop app verifies the counter-chain contract's live runtime bytecode against its pinned <code>keccak256(eth_getCode)</code> hash (or pinned Solana program ID / rebuilt Bitcoin <code>witnessScript</code>) and refuses any mismatch.</li>
+            <li class="risk-item"><strong>Axiom 4 — Local-First Key Isolation:</strong> Websites and relays handle public invitation metadata only. Every secret generation, proof check, lock, claim, and refund executes locally on the user's machine.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="sec-asymmetry" aria-labelledby="asymmetry-heading">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-eyebrow">§2</span>
+          <h2 class="section-title" id="asymmetry-heading">Protocol Asymmetry: Why Parano1d Is Always the Second-Claim Leg</h2>
+          <p class="section-lead">
+            Parano1d uses <strong>signatureless, witness-hiding zero-knowledge authorization</strong>: closing a contract proves knowledge of a 256-bit preimage <code>s</code> without revealing <code>s</code> on-chain. Because Parano1d cannot reveal the preimage, the counter-chain must always be the reveal leg.
+          </p>
+        </div>
+
+        <div class="limits-card reveal">
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Role</th>
+                  <th scope="col">Sells</th>
+                  <th scope="col">Receives</th>
+                  <th scope="col">Generates <code>s</code></th>
+                  <th scope="col">Lock Order</th>
+                  <th scope="col">Claim Order</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Alice</strong> (NOID seller / Maker)</td>
+                  <td class="c-noid">NOID</td>
+                  <td>ETH, USDC, USDT, POL, BNB, SOL, or BTC</td>
+                  <td><strong>Yes</strong> (32-byte CSPRNG)</td>
+                  <td><strong>1st</strong> on Parano1d (longer timeout <code>D</code>)</td>
+                  <td><strong>1st</strong> on counter-chain (reveals <code>s</code> in calldata/witness)</td>
+                </tr>
+                <tr>
+                  <td><strong>Bob</strong> (Counter-asset seller / Taker)</td>
+                  <td>ETH, USDC, USDT, POL, BNB, SOL, or BTC</td>
+                  <td class="c-noid">NOID</td>
+                  <td>No</td>
+                  <td><strong>2nd</strong> on counter-chain (shorter timeout <code>T_reveal</code>)</td>
+                  <td><strong>2nd</strong> on Parano1d (using <code>s</code> learned from Alice's claim)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted">
+            On Parano1d ABI&nbsp;3, the custom <code>HashTimeLock</code> contract sets <code>claim_authority = Addr(s)</code> and <code>claim_recipient = B_noid</code> separately. Before height <code>D</code>, anyone who learns <code>s</code> can close the lock, but consensus enforces <code>outputs[0].owner == B_noid</code>—funds can never be redirected. At or after height <code>D</code>, only <code>A_noid</code> can close via recovery to <code>A_noid</code>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="sec-crypto" aria-labelledby="crypto-heading">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-eyebrow">§3</span>
+          <h2 class="section-title" id="crypto-heading">Cryptographic Primitives &amp; Direct Verification</h2>
+          <p class="section-lead">
+            Parano1d's native address function <code>Addr(s)</code> is a single <code>Poseidon2b</code> permutation over <code>GF(2^128)</code> (<code>t = 4</code>, <code>x^7</code>, 8 full + 58 partial rounds, IV <code>ADDRFIX_ = 0x414444524649585F</code>).
+          </p>
+        </div>
+
+        <div class="limits-card reveal">
+          <ul class="post-steps">
+            <li><strong>Direct On-Chain Poseidon2b (All 6 EVM Mainnets &amp; Solana):</strong> <code>HTLCPoseidonV2</code>, <code>HTLCPoseidonERC20</code>, <code>HTLCPoseidonERC20V2</code>, and the Solana HTLC program compute <code>Addr(s)</code> directly on-chain on claim. Both chains lock on the exact same 32-byte value <code>A = Addr(s)</code>—eliminating zkVM equivalence proofs, BN254 pairings, and trusted setups completely.</li>
+            <li><strong>Bitcoin SegWit v0 P2WSH:</strong> Bitcoin Script provides <code>OP_SHA256</code> only, so BTC legs lock on <code>H = SHA-256(s)</code> inside <code>OP_IF OP_SIZE 32 OP_EQUALVERIFY OP_SHA256 &lt;H&gt; OP_EQUALVERIFY &lt;alice_pub&gt; OP_ELSE &lt;T_b&gt; OP_CLTV OP_DROP &lt;bob_pub&gt; OP_ENDIF OP_CHECKSIG</code> paired with a locally verified equivalence proof <code>π</code> binding <code>H</code> and <code>A</code>.</li>
+          </ul>
+
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Canonical Test Vector Input</th>
+                  <th scope="col">Digest / Address</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>x = 000102…1f</code> (32 bytes)</td>
+                  <td><code>SHA-256(x) = 630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd</code></td>
+                </tr>
+                <tr>
+                  <td><code>x = 000102…1f</code> (32 bytes)</td>
+                  <td><code>Addr(x) = f8183db204ffb765c7015d851c1754e4974c675b975c6738d9f6d138eb7212cf</code> (<code>o1lqvrmvsyl7mkt3cptkz3c965ujt5ce6mjawxwwxe7mgn36mjzt8sn69xw2</code>)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="sec-invariants" aria-labelledby="invariants-heading">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-eyebrow">§4</span>
+          <h2 class="section-title" id="invariants-heading">Formal Protocol Invariants (INV-01 – INV-10)</h2>
+          <p class="section-lead">
+            Every live swap and automated maker quote in No1d Swap <span data-release-version>v0.8.0</span> is gated by ten hard invariants enforced across Parano1d consensus, counter-chain contracts, and the local desktop client.
+          </p>
+        </div>
+
+        <div class="limits-card reveal">
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">Invariant</th>
+                  <th scope="col">Enforcement Layer</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>INV-01</code></td><td><strong>Authority ≠ Recipient:</strong> Parano1d HTLC binds <code>claim_authority = Addr(s)</code> separately from fixed <code>claim_recipient = B_noid</code>.</td><td>Parano1d L1 consensus</td></tr>
+                <tr><td><code>INV-02</code></td><td><strong>Disjoint Deadlines:</strong> Claim valid iff <code>h &lt; D</code> (Parano1d) / <code>t &lt; T_reveal</code> (EVM); refund valid iff <code>h ≥ D</code> / <code>t ≥ T_reveal</code>.</td><td>Parano1d L1 + EVM contracts</td></tr>
+                <tr><td><code>INV-03</code></td><td><strong>Bounded Close Fee:</strong> Parano1d <code>HashTimeLock</code> (1/16 program slots) enforces <code>fee ≤ F_max</code> and close-only terminal modes.</td><td>Parano1d ABI&nbsp;3 contract</td></tr>
+                <tr><td><code>INV-04</code></td><td><strong>Bytecode &amp; Script Pinning:</strong> Counter-chain HTLC must match pinned address and exact runtime <code>keccak256(eth_getCode)</code> / Solana program ID / rebuilt BTC <code>witnessScript</code>.</td><td>Desktop client pre-lock gate</td></tr>
+                <tr><td><code>INV-05</code></td><td><strong>Finality Before Counter-Lock:</strong> Bob locks counter-asset only after Parano1d funding is final (<code>tip ≥ h_f + 18</code>); Alice reveals only after counter-lock is finalized.</td><td>Desktop client + watcher</td></tr>
+                <tr><td><code>INV-06</code></td><td><strong>Strict Reveal Cutoff:</strong> Alice refuses to broadcast claim past <code>T_reveal − M_A</code> (<code>M_A = 30 min</code> on Ethereum L1; <code>T_b − 6</code> blocks on BTC) so a reverting claim never leaks <code>s</code>.</td><td>Desktop client safety latch</td></tr>
+                <tr><td><code>INV-07</code></td><td><strong>Finality-Safe NOID Claim Target:</strong> Bob targets Parano1d inclusion at <code>h ≤ D − 19</code> so 18-block finality completes strictly before height <code>D</code>.</td><td>Timelock inequality (I1)</td></tr>
+                <tr><td><code>INV-08</code></td><td><strong>Single-Use Ephemeral Secrets:</strong> Every swap draws a fresh 32-byte CSPRNG secret <code>s</code>; secret reuse is forbidden and zero keys leave the machine.</td><td>Local keystore &amp; swap state</td></tr>
+                <tr><td><code>INV-09</code></td><td><strong>Consensus-Capped Maker Vaults:</strong> Automated <code>Provide Liquidity</code> vaults enforce per-period budget, per-swap cap, and immutable cold <code>recovery_recipient</code> at Parano1d L1.</td><td>Parano1d <code>period_budget_wallet</code></td></tr>
+                <tr><td><code>INV-10</code></td><td><strong>Dual-HTTPS Quorum &amp; Remote Caps:</strong> Zero-local-node mode cross-checks independent <code>rpc1</code> + <code>rpc2</code> block tips against pinned checkpoints and enforces strict remote caps.</td><td>Dual-RPC client verifier</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="sec-timelocks" aria-labelledby="timelocks-heading">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-eyebrow">§5</span>
+          <h2 class="section-title" id="timelocks-heading">Timelock Safety Margins &amp; Hard Protocol Constants</h2>
+          <p class="section-lead">
+            Because Parano1d uses ASERT difficulty with a nominal 30&nbsp;s block interval (planned conservatively at <code>τ_fast = 20 s</code>) and 18-block finality, timeouts are sized from worst-case block speed, epoch anchors, and counter-chain finality.
+          </p>
+        </div>
+
+        <div class="limits-card reveal">
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Parameter</th>
+                  <th scope="col">Value (<span data-release-version>v0.8.0</span>)</th>
+                  <th scope="col">Scope / Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Parano1d block interval (<code>τ_nom</code> / <code>τ_fast</code>)</td><td class="num"><code>30 s</code> / <code>20 s</code></td><td>Planning margins assume fast 20&nbsp;s blocks</td></tr>
+                <tr><td>Parano1d finality / body retention / epoch anchor</td><td class="num"><code>18</code> / <code>42</code> / <code>144</code> blocks</td><td>Final at <code>tip ≥ h + 18</code>; openings must be backed up locally</td></tr>
+                <tr><td>Ethereum Mainnet reveal cutoff (<code>M_A</code>)</td><td class="num"><code>30 min</code></td><td>Exceeds ~13–19&nbsp;min Ethereum PoS finality</td></tr>
+                <tr><td>Ethereum Mainnet refund deadlines</td><td class="num">ETH <code>~2 h 20 m</code> · NOID <code>~6 h 45 m</code></td><td>Guarantees <code>≥ 75 min</code> post-reveal claim window for Bob</td></tr>
+                <tr><td>Hard per-swap caps (all 8 mainnets)</td><td class="num"><code>20,000 NOID</code> · <code>1 ETH</code> · <code>2,500 USDC/USDT</code></td><td>Full per-chain table on <a href="./limits.html">Limits &amp; risks</a></td></tr>
+                <tr><td>Automated Maker vault periods</td><td class="num"><code>1d</code> · <code>3d</code> · <code>7d</code></td><td>Single-period vaults on Ethereum, Base &amp; Arbitrum One</td></tr>
+                <tr><td>Release signing key (Ed25519)</td><td><code>Thg9nhwwvqoKG4yOqiZM/PBeqT5LcrFFa7cKAHuqYxk=</code></td><td>Offline-signed <code>release.json.sig</code> + GitHub build attestations</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="sec-vaults" aria-labelledby="vaults-heading">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-eyebrow">§6</span>
+          <h2 class="section-title" id="vaults-heading">Automated Liquidity Vaults (Provide Liquidity) &amp; Z3 Verification</h2>
+          <p class="section-lead">
+            In <span data-release-version>v0.8.0</span>, liquidity providers can run automated <code>sell-noid</code> quoting directly inside the desktop app across <strong>Ethereum Mainnet, Base, and Arbitrum One</strong> (<code>ETH</code>, <code>USDC</code>, <code>USDT</code>) with live OP-Stack and Arbitrum L1-data gas oracles.
+          </p>
+        </div>
+
+        <div class="limits-card reveal">
+          <ul class="post-steps">
+            <li><strong>L1-Enforced Blast-Radius Caps:</strong> Instead of exposing a full treasury key to an automated bot, maker inventory sits in a selectable single-period Parano1d vault (<code>1d</code>, <code>3d</code>, or <code>7d</code>). Even if the host machine is compromised, Parano1d consensus caps spending to the period budget and per-swap cap, and unspent funds sweep only to the maker's cold recovery address after expiry.</li>
+            <li><strong>Formal Verification Ready (<code>pruv verify</code>):</strong> Parano1d ABI&nbsp;3 straight-line contracts compile through <code>noid_pruv</code> and verify per-call postconditions via Z3 SMT (<code>QF_BV</code>).</li>
+            <li><strong>Liveness &amp; Deadline Guards:</strong> System sleep, screen lock, or battery power immediately withdraw open maker quotes while letting in-flight swaps finish; incoming takes that violate deadline safety margins are rejected automatically.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="sec-pqc" aria-labelledby="pqc-heading">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-eyebrow">§7</span>
+          <h2 class="section-title" id="pqc-heading">Post-Quantum Security Posture</h2>
+          <p class="section-lead">
+            No1d Swap is built for a post-quantum transition without waiting for classical L1s to hard-fork.
+          </p>
+        </div>
+
+        <div class="limits-card reveal">
+          <ul class="post-steps">
+            <li><strong>Native PQ Settlement on Parano1d:</strong> Parano1d achieves end-to-end post-quantum soundness (NIST PQC Category&nbsp;1) with signatureless 256-bit preimage authorization and recursive proofs—no ECDSA or Ed25519 keys exist on the Parano1d leg.</li>
+            <li><strong>Zero Pairing Curves, Zero Trusted Setup:</strong> Direct on-chain <code>Poseidon2b</code> verification eliminates BN254 Groth16 circuits and elliptic-curve pairings completely.</li>
+            <li><strong>Ephemeral Exposure Only:</strong> Classical counter-chain exposure is strictly bounded to each swap's short execution window (minutes to a few hours) with zero long-term pooled TVL sitting in classical-curve multisigs or bridges.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="sec-threats" aria-labelledby="threats-heading">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-eyebrow">§8</span>
+          <h2 class="section-title" id="threats-heading">Threat Model &amp; Honest Limitations</h2>
+          <p class="section-lead">
+            Cryptographic atomicity has clear operational boundaries. Every user should read these alongside <a href="./limits.html">Limits &amp; risks</a> before moving real value.
+          </p>
+        </div>
+
+        <div class="limits-card reveal">
+          <ol class="risk-list">
+            <li class="risk-item"><strong>Online Liveness Window (Bob):</strong> Once Alice reveals <code>s</code> on the counter-chain, Bob's app must be online to close the Parano1d lock before <code>D − 19</code>. Missing that window lets Alice refund NOID after keeping the counter-asset.</li>
+            <li class="risk-item"><strong>Parano1d Block-Producer Concentration:</strong> Above 50% hashpower, a majority producer who is also Alice could censor or reorg Bob's Parano1d claim past <code>D</code> regardless of timelock length. The app measures and warns loudly above 50% (and warns above 35%), but a warning is not a consensus defense—keep amounts small.</li>
+            <li class="risk-item"><strong>42-Block Body Pruning (Backup Rule):</strong> Parano1d prunes block bodies after 42 blocks; contract openings cannot be recovered from chain once evicted from mempool. Always keep your encrypted <code>.no1dbackup</code>.</li>
+            <li class="risk-item"><strong>Audit Status:</strong> All security reviews to date are internal adversarial audits; no independent external third-party audit has been completed yet. Verify every release via <a href="./download.html">Download &amp; verify</a>.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-meta">
+        <strong>00Para/noid-swap · MIT License</strong>
+        <p>
+          A plain static website: no cookies, no trackers, no requests to other sites, no wallet connections and no private keys.
+        </p>
+        <p>
+          On Linux, or to build it yourself, follow the instructions in the repository. Parano1d rate data: powered by <a href="https://noidium.com" target="_blank" rel="noopener noreferrer">Noidium</a>, which never holds funds or signs swaps.
+        </p>
+      </div>
+
+      <nav class="footer-links" aria-label="Site pages">
+        <a href="./index.html">Home</a>
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./post-an-offer.html">Post an offer</a>
+        <a href="./rates.html">Rates</a>
+        <a href="./limits.html">Limits &amp; risks</a>
+        <a href="./yellowpaper.html">Yellow Paper</a>
+        <a href="./download.html">Download</a>
+        <a href="./explorer.html">Explorer</a>
+        <a href="./donations.html">Donate</a>
+      </nav>
+
+      <nav class="footer-links" aria-label="Repository links">
+        <a data-release-link href="https://github.com/00Para/noid-swap/releases/tag/v0.8.0" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+        <a href="https://github.com/00Para/noid-swap/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>
+        <a href="https://github.com/00Para/noid-swap" target="_blank" rel="noopener noreferrer">Source Repository</a>
+      </nav>
+    </div>
+  </footer>
+
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

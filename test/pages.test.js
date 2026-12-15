@@ -9,10 +9,10 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => readFileSync(path.join(ROOT, rel), "utf8");
 
-const SITE_PAGES = ["index.html", "how-it-works.html", "post-an-offer.html", "rates.html", "limits.html", "download.html"];
+const SITE_PAGES = ["index.html", "how-it-works.html", "post-an-offer.html", "rates.html", "limits.html", "yellowpaper.html", "download.html", "donations.html"];
 const OTHER_PAGES = ["explorer.html", "offer.html"];
 const ALL_PAGES = [...SITE_PAGES, ...OTHER_PAGES];
-const NAV_TARGETS = ["index.html", "how-it-works.html", "post-an-offer.html", "rates.html", "limits.html", "download.html", "explorer.html"];
+const NAV_TARGETS = ["index.html", "how-it-works.html", "post-an-offer.html", "rates.html", "limits.html", "yellowpaper.html", "download.html", "explorer.html", "donations.html"];
 
 const EXPECTED_SCRIPTS = {
   "index.html": ["./js/site.js", "./js/board-ui.js"],
@@ -20,7 +20,9 @@ const EXPECTED_SCRIPTS = {
   "post-an-offer.html": ["./js/site.js"],
   "rates.html": ["./js/site.js", "./js/market-ui.js"],
   "limits.html": ["./js/site.js"],
+  "yellowpaper.html": ["./js/site.js"],
   "download.html": ["./js/site.js"],
+  "donations.html": ["./js/site.js"],
   "explorer.html": ["./js/explorer-ui.js"],
   "offer.html": ["./js/offer-ui.js"],
 };
