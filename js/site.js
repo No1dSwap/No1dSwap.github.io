@@ -487,26 +487,62 @@ function initHeroStage() {
   const pills = Array.from(stage.querySelectorAll("button[data-stage-asset]"));
   const capEl = document.getElementById("stage-eth-cap");
   const subEl = document.getElementById("stage-eth-sub");
+  const chainEl = document.getElementById("stage-other-chain");
+  const noidCapEl = document.getElementById("stage-noid-cap");
+  const noidSubEl = document.getElementById("stage-noid-sub");
+  const step2El = document.getElementById("stage-step2-text");
   if (!pills.length || !capEl || !subEl) return;
 
   const ASSET_PREVIEWS = Object.freeze({
     usdt: Object.freeze({
       cls: "stage-focus-usdt",
+      chain: "Ethereum",
       capClass: "c-usdt",
       capText: "Cap: 2,500 USDT",
       subText: "Pinned contract 0x921f…8507 · Refund after ~2 h 20 m",
+      noidCap: "Cap: 20,000 NOID",
+      noidSub: "Refund after ~6 h 45 m · the secret stays private",
+      step2: "USDT locks",
     }),
     usdc: Object.freeze({
       cls: "stage-focus-usdc",
+      chain: "Ethereum",
       capClass: "c-usdc",
       capText: "Cap: 2,500 USDC",
       subText: "Pinned contract 0x921f…8507 · Refund after ~2 h 20 m",
+      noidCap: "Cap: 20,000 NOID",
+      noidSub: "Refund after ~6 h 45 m · the secret stays private",
+      step2: "USDC locks",
     }),
     eth: Object.freeze({
       cls: "stage-focus-eth",
+      chain: "Ethereum",
       capClass: "c-eth",
       capText: "Cap: 1 ETH",
       subText: "Pinned contract 0x4e36…4D70 · Refund after ~2 h 20 m",
+      noidCap: "Cap: 20,000 NOID",
+      noidSub: "Refund after ~6 h 45 m · the secret stays private",
+      step2: "ETH locks",
+    }),
+    sol: Object.freeze({
+      cls: "stage-focus-sol",
+      chain: "Solana",
+      capClass: "c-sol",
+      capText: "Cap: 25 SOL",
+      subText: "Immutable Solana program · Refund after ~1 h",
+      noidCap: "Cap: 500 NOID",
+      noidSub: "Refund after ~4 h 34 m · the secret stays private",
+      step2: "SOL locks",
+    }),
+    btc: Object.freeze({
+      cls: "stage-focus-btc",
+      chain: "Bitcoin",
+      capClass: "c-btc",
+      capText: "Cap: 0.25 BTC",
+      subText: "Native P2WSH SegWit v0 HTLC · Timelock shown in app",
+      noidCap: "Cap: 500 NOID",
+      noidSub: "Timelock shown before approval · the secret stays private",
+      step2: "BTC locks",
     }),
   });
 
@@ -525,11 +561,15 @@ function initHeroStage() {
     capEl.appendChild(sep);
     capEl.appendChild(ethSpan);
     subEl.textContent = "Pinned contracts · Refund after ~2 h 20 m";
+    if (chainEl) chainEl.textContent = "Ethereum";
+    if (noidCapEl) noidCapEl.textContent = "Cap: 20,000 NOID";
+    if (noidSubEl) noidSubEl.textContent = "Refund after ~6 h 45 m · the secret stays private";
+    if (step2El) step2El.textContent = "ETH or token locks";
   };
 
   const setFocus = (asset) => {
     activeAsset = activeAsset === asset ? null : asset;
-    stage.classList.remove("stage-focus-usdt", "stage-focus-usdc", "stage-focus-eth");
+    stage.classList.remove("stage-focus-usdt", "stage-focus-usdc", "stage-focus-eth", "stage-focus-sol", "stage-focus-btc");
 
     pills.forEach((pill) => {
       const selected = pill.dataset.stageAsset === activeAsset;
@@ -549,6 +589,10 @@ function initHeroStage() {
     span.textContent = spec.capText;
     capEl.appendChild(span);
     subEl.textContent = spec.subText;
+    if (chainEl) chainEl.textContent = spec.chain;
+    if (noidCapEl) noidCapEl.textContent = spec.noidCap;
+    if (noidSubEl) noidSubEl.textContent = spec.noidSub;
+    if (step2El) step2El.textContent = spec.step2;
   };
 
   pills.forEach((pill) => {
