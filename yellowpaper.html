@@ -126,7 +126,7 @@
               </thead>
               <tbody>
                 <tr>
-                  <td><strong>Alice</strong> (NOID seller / Maker)</td>
+                  <td><strong>Alice</strong> (NOID seller)</td>
                   <td class="c-noid">NOID</td>
                   <td>ETH, USDC, USDT, POL, BNB, SOL, or BTC</td>
                   <td><strong>Yes</strong> (32-byte CSPRNG)</td>
@@ -134,7 +134,7 @@
                   <td><strong>1st</strong> on counter-chain (reveals <code>s</code> in calldata/witness)</td>
                 </tr>
                 <tr>
-                  <td><strong>Bob</strong> (Counter-asset seller / Taker)</td>
+                  <td><strong>Bob</strong> (Counter-asset seller)</td>
                   <td>ETH, USDC, USDT, POL, BNB, SOL, or BTC</td>
                   <td class="c-noid">NOID</td>
                   <td>No</td>
@@ -254,7 +254,7 @@
                 <tr><td>Parano1d finality / body retention / epoch anchor</td><td class="num"><code>18</code> / <code>42</code> / <code>144</code> blocks</td><td>Final at <code>tip ≥ h + 18</code>; openings must be backed up locally</td></tr>
                 <tr><td>Ethereum Mainnet reveal cutoff (<code>M_A</code>)</td><td class="num"><code>30 min</code></td><td>Exceeds ~13–19&nbsp;min Ethereum PoS finality</td></tr>
                 <tr><td>Ethereum Mainnet refund deadlines</td><td class="num">ETH <code>~2 h 20 m</code> · NOID <code>~6 h 45 m</code></td><td>Guarantees <code>≥ 75 min</code> post-reveal claim window for Bob</td></tr>
-                <tr><td>Hard per-swap caps (all 8 mainnets)</td><td class="num"><code>20,000 NOID</code> · <code>1 ETH</code> · <code>2,500 USDC/USDT</code></td><td>Full per-chain table on <a href="./limits.html">Limits &amp; risks</a></td></tr>
+                <tr><td>Hard per-swap caps</td><td class="num"><code>20,000 NOID</code> · <code>1 ETH</code> · <code>2,500 USDC/USDT</code> (EVM); <code>500 NOID</code> · <code>25 SOL</code> · <code>0.25 BTC</code> (Solana/BTC)</td><td>Full per-chain table on <a href="./limits.html">Limits &amp; risks</a></td></tr>
                 <tr><td>Automated Maker vault periods</td><td class="num"><code>1d</code> · <code>3d</code> · <code>7d</code></td><td>Single-period vaults on Ethereum, Base &amp; Arbitrum One</td></tr>
                 <tr><td>Release signing key (Ed25519)</td><td><code>Thg9nhwwvqoKG4yOqiZM/PBeqT5LcrFFa7cKAHuqYxk=</code></td><td>Offline-signed <code>release.json.sig</code> + GitHub build attestations</td></tr>
               </tbody>
@@ -270,7 +270,7 @@
           <span class="section-eyebrow">§6</span>
           <h2 class="section-title" id="vaults-heading">Automated Liquidity Vaults (Provide Liquidity) &amp; Z3 Verification</h2>
           <p class="section-lead">
-            In <span data-release-version>v0.8.0</span>, liquidity providers can run automated <code>sell-noid</code> quoting directly inside the desktop app across <strong>Ethereum Mainnet, Base, and Arbitrum One</strong> (<code>ETH</code>, <code>USDC</code>, <code>USDT</code>) with live OP-Stack and Arbitrum L1-data gas oracles.
+            In <span data-release-version>v0.8.0</span>, liquidity providers can run automated <code>sell-noid</code> quoting directly inside the desktop app across <strong>Ethereum Mainnet</strong> (<code>ETH</code>, <code>USDC</code>, <code>USDT</code>), <strong>Base</strong> (<code>ETH</code>, <code>USDC</code>), and <strong>Arbitrum One</strong> (<code>ETH</code>, <code>USDC</code>, <code>USDT</code>) with live OP-Stack and Arbitrum L1-data gas oracles.
           </p>
         </div>
 
