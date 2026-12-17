@@ -901,7 +901,7 @@ test("M-11: calculator clears and disables ethUsdInput in USDT/USDC mode and res
     usdtBtn.dispatch("click");
     assert.equal(ethUsdInput.value, "");
     assert.equal(ethUsdInput.disabled, true);
-    assert.equal(ethUsdInput.getAttribute("placeholder"), "$1 peg assumed (ETH price unused)");
+    assert.equal(ethUsdInput.getAttribute("placeholder"), "$1 peg assumed");
 
     // 3. Switching USDT -> USDC does NOT overwrite stashed "3200" with ""
     usdcBtn.dispatch("click");
@@ -912,7 +912,7 @@ test("M-11: calculator clears and disables ethUsdInput in USDT/USDC mode and res
     ethBtn.dispatch("click");
     assert.equal(ethUsdInput.value, "3200");
     assert.equal(ethUsdInput.disabled, false);
-    assert.equal(ethUsdInput.getAttribute("placeholder"), "Reference ETH USD");
+    assert.equal(ethUsdInput.getAttribute("placeholder"), "ETH USD price");
 
     // 5. User-edited custom value survives ETH -> USDT -> ETH
     ethUsdInput.value = "4000";
@@ -1675,7 +1675,7 @@ test("self-hosted 8-mainnet chain SVG logos are CSP-safe and wired across index.
     const btcCalcBtn = findOne(mRoot, (n) => n.tagName === "BUTTON" && n.textContent === "NOID / BTC");
     assert.ok(btcCalcBtn, "market-ui.js must include NOID / BTC calculator button");
     btcCalcBtn.dispatch("click");
-    assert.match(mRoot.textContent, /Local BTC reference \(USD\)/);
+    assert.match(mRoot.textContent, /BTC price \(USD\)/);
     assert.match(mRoot.textContent, /500 NOID \/ 0\.25 BTC/);
   } finally {
     globalThis.document = prevDoc;

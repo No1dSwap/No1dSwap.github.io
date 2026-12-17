@@ -204,6 +204,14 @@ section[tabindex="-1"]:focus {
   color: var(--usdc);
 }
 
+.c-pol {
+  color: var(--pol);
+}
+
+.c-bnb {
+  color: var(--bnb);
+}
+
 .c-sol {
   color: var(--sol);
 }
@@ -2032,6 +2040,53 @@ section[tabindex="-1"]:focus {
 /* SafeTrade NOID/USDT order-book depth readout */
 .book-slot {
   min-width: 0;
+}
+
+.book-details {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+}
+
+.book-details-summary {
+  cursor: pointer;
+  padding: var(--s-3) var(--s-5);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--quiet);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.book-details-summary::-webkit-details-marker {
+  display: none;
+}
+
+.book-details-summary::after {
+  content: "+";
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-md);
+}
+
+.book-details[open] > .book-details-summary {
+  color: var(--text);
+  border-bottom: 1px solid var(--rule);
+}
+
+.book-details[open] > .book-details-summary::after {
+  content: "−";
+}
+
+.book-details > .book-panel {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .book-panel {

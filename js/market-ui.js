@@ -211,7 +211,7 @@ function formatCompactSim(sim) {
 
 function buildSafeTradeBookPanel(book, isSample) {
   const badges = [
-    el("span", { className: "badge badge-neutral", text: "Off-chain CEX · reference only" }),
+    el("span", { className: "badge badge-neutral", text: "Exchange reference" }),
   ];
   if (book.isStale) {
     badges.push(el("span", { className: "badge badge-due", text: "book stale" }));
@@ -223,7 +223,7 @@ function buildSafeTradeBookPanel(book, isSample) {
   const isThin20k = !book.simSell20000.fullFill || !book.simBuy20000.fullFill;
   const spreadText = `${formatQuoteNumber(book.spreadPct, 2)}%`;
 
-  return el(
+  const panel = el(
     "div",
     {
       className: `book-panel${book.isStale ? " is-stale" : ""}`,
@@ -299,6 +299,14 @@ function buildSafeTradeBookPanel(book, isSample) {
       ]),
     ],
   );
+
+  return el("details", { className: "book-details" }, [
+    el("summary", {
+      className: "book-details-summary",
+      text: `Market depth · SafeTrade NOID/USDT (${formatUsd(book.bestBid)} / ${formatUsd(book.bestAsk)})`,
+    }),
+    panel,
+  ]);
 }
 
 function formatUtcShort(isoStr) {
@@ -347,12 +355,12 @@ export async function mountMarketStrip(options = {}) {
   const statusBadgesBox = el("div", { className: "market-status-row" });
   const updatedText = el("span", {
     className: "market-updated num",
-    text: "Loading same-origin snapshot…",
+    text: "Loading prices…",
   });
   const refreshBtn = el("button", {
     type: "button",
     className: "btn btn-ghost btn-sm",
-    text: "Refresh snapshot",
+    text: "Refresh prices",
   });
   const head = el("div", { className: "market-head" }, [
     statusBadgesBox,
@@ -419,7 +427,7 @@ export async function mountMarketStrip(options = {}) {
   const quoteUsdLabel = el("label", {
     className: "form-label",
     for: "calc-eth-usd",
-    text: "Local ETH reference (USD)",
+    text: "ETH price (USD)",
   });
 
   const calcPairButtons = new Map();
@@ -430,17 +438,17 @@ export async function mountMarketStrip(options = {}) {
   });
   const isStableAsset = (sym) => sym === "USDT" || sym === "USDC";
   for (const pairOpt of [
-    { id: "ETH", label: "NOID / ETH" },
-    { id: "USDT", label: "NOID / USDT" },
-    { id: "USDC", label: "NOID / USDC" },
-    { id: "POL", label: "NOID / POL" },
-    { id: "BNB", label: "NOID / BNB" },
-    { id: "SOL", label: "NOID / SOL" },
-    { id: "BTC", label: "NOID / BTC" },
+    { id: "ETH", label: "NOID / ETH", cls: "c-eth" },
+    { id: "USDT", label: "NOID / USDT", cls: "c-usdt" },
+    { id: "USDC", label: "NOID / USDC", cls: "c-usdc" },
+    { id: "POL", label: "NOID / POL", cls: "c-pol" },
+    { id: "BNB", label: "NOID / BNB", cls: "c-bnb" },
+    { id: "SOL", label: "NOID / SOL", cls: "c-sol" },
+    { id: "BTC", label: "NOID / BTC", cls: "c-btc" },
   ]) {
     const pBtn = el("button", {
       type: "button",
-      className: "seg-btn",
+      className: `seg-btn ${pairOpt.cls}`,
       "aria-pressed": pairOpt.id === state.calcAsset ? "true" : "false",
       text: pairOpt.label,
     });
@@ -463,12 +471,12 @@ export async function mountMarketStrip(options = {}) {
       sideSelect.value = prevWasQuote ? optQuoteToNoid.value : "noid";
       if (isStable) {
         ethUsdInput.value = "";
-        quoteUsdLabel.textContent = "Local ETH reference (USD)";
-        ethUsdInput.setAttribute("placeholder", "$1 peg assumed (ETH price unused)");
+        quoteUsdLabel.textContent = "ETH price (USD)";
+        ethUsdInput.setAttribute("placeholder", "$1 peg assumed");
       } else {
         ethUsdInput.value = state.savedQuoteUsdInputs[sym] || "";
-        quoteUsdLabel.textContent = `Local ${sym} reference (USD)`;
-        ethUsdInput.setAttribute("placeholder", `Reference ${sym} USD`);
+        quoteUsdLabel.textContent = `${sym} price (USD)`;
+        ethUsdInput.setAttribute("placeholder", `${sym} USD price`);
       }
       ethUsdInput.disabled = isStable;
       renderCalculator();
@@ -492,12 +500,12 @@ export async function mountMarketStrip(options = {}) {
 
   const calcPanel = el("div", { className: "calc-panel" }, [
     el("div", { className: "calc-head" }, [
-      el("h3", { className: "calc-title", text: "Local rate calculator" }),
+      el("h3", { className: "calc-title", text: "Swap calculator" }),
       el("div", { className: "filter-group" }, [
         calcPairSeg,
         el("span", {
           className: "badge badge-neutral",
-          text: "Local math only · zero network calls",
+          text: "Calculated locally in your browser",
         }),
       ]),
     ]),
@@ -515,7 +523,7 @@ export async function mountMarketStrip(options = {}) {
         el("label", {
           className: "form-label",
           for: "calc-noid-usd",
-          text: "Local NOID reference (USD)",
+          text: "NOID price (USD)",
         }),
         noidUsdInput,
       ]),
@@ -531,9 +539,9 @@ export async function mountMarketStrip(options = {}) {
 
   strip.appendChild(head);
   strip.appendChild(assetGrid);
-  strip.appendChild(bookSlot);
-  strip.appendChild(factsBar);
   strip.appendChild(calcPanel);
+  strip.appendChild(factsBar);
+  strip.appendChild(bookSlot);
   strip.appendChild(disclaimer);
   root.appendChild(strip);
 

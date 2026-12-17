@@ -92,6 +92,14 @@
   --usdc-bg:      rgba(107, 182, 255, 0.10);
   --usdc-rule:    #254b73;
 
+  --pol:          #a675ff;
+  --pol-bg:       rgba(166, 117, 255, 0.10);
+  --pol-rule:     #4c2d87;
+
+  --bnb:          #f0b90b;
+  --bnb-bg:       rgba(240, 185, 11, 0.10);
+  --bnb-rule:     #785d08;
+
   --sol:          #c3a2ff;
   --sol-bg:       rgba(195, 162, 255, 0.10);
   --sol-rule:     #4a3873;

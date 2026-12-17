@@ -1163,11 +1163,14 @@ export function mountBoardWidgets(options = {}) {
       renderBoardList();
     }
 
-    async function fetchAndRenderOffers() {
+    async function fetchAndRenderOffers(opts = {}) {
+      const silent = Boolean(opts && opts.silent);
       if (state.offersLoading) return null;
       state.offersLoading = true;
-      refreshOffersBtn.disabled = true;
-      refreshOffersBtn.textContent = "Refreshing…";
+      if (!silent) {
+        refreshOffersBtn.disabled = true;
+        refreshOffersBtn.textContent = "Refreshing…";
+      }
       try {
         const snap = await loadSameOriginOffersSnapshot(
           OFFERS_SNAPSHOT_URL,
@@ -1178,8 +1181,10 @@ export function mountBoardWidgets(options = {}) {
         return snap;
       } finally {
         state.offersLoading = false;
-        refreshOffersBtn.disabled = false;
-        refreshOffersBtn.textContent = "Refresh offers";
+        if (!silent) {
+          refreshOffersBtn.disabled = false;
+          refreshOffersBtn.textContent = "Refresh offers";
+        }
       }
     }
 
@@ -1867,6 +1872,24 @@ export function mountBoardWidgets(options = {}) {
     } else {
       renderBoardList();
       fetchAndRenderOffers();
+      if (
+        !options.fetchOffersImpl &&
+        options.autoRefresh !== false &&
+        typeof window !== "undefined" &&
+        typeof window.setInterval === "function"
+      ) {
+        const OFFERS_AUTO_REFRESH_MS = 30_000;
+        const timer = window.setInterval(() => {
+          if (typeof document !== "undefined" && document.hidden) return;
+          fetchAndRenderOffers({ silent: true });
+        }, OFFERS_AUTO_REFRESH_MS);
+        if (timer && typeof timer.unref === "function") timer.unref();
+        if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+          document.addEventListener("visibilitychange", () => {
+            if (!document.hidden) fetchAndRenderOffers({ silent: true });
+          });
+        }
+      }
     }
 
     if (unsubscribeMarketSnapshot) {
