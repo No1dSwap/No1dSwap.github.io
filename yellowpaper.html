@@ -70,7 +70,7 @@
             <li><a href="#sec-axioms">§1 Design Axioms &amp; Zero-Oracle Trust Model</a></li>
             <li><a href="#sec-asymmetry">§2 Protocol Asymmetry: Why Parano1d Is Always the Second-Claim Leg</a></li>
             <li><a href="#sec-crypto">§3 Cryptographic Primitives &amp; Direct Verification (Poseidon2b &amp; P2WSH)</a></li>
-            <li><a href="#sec-invariants">§4 Formal Protocol Invariants (INV-01 – INV-10)</a></li>
+            <li><a href="#sec-invariants">§4 Formal Protocol Invariants (INV-01 – INV-11)</a></li>
             <li><a href="#sec-timelocks">§5 Timelock Safety Margins &amp; Hard Protocol Constants</a></li>
             <li><a href="#sec-vaults">§6 Automated Liquidity Vaults (Provide Liquidity) &amp; Z3 Verification</a></li>
             <li><a href="#sec-pqc">§7 Post-Quantum Security Posture</a></li>
@@ -163,7 +163,7 @@
 
         <div class="limits-card reveal">
           <ul class="post-steps">
-            <li><strong>Direct On-Chain Poseidon2b (All 6 EVM Mainnets &amp; Solana):</strong> <code>HTLCPoseidonV2</code>, <code>HTLCPoseidonERC20</code>, <code>HTLCPoseidonERC20V2</code>, and the Solana HTLC program compute <code>Addr(s)</code> directly on-chain on claim. Both chains lock on the exact same 32-byte value <code>A = Addr(s)</code>—eliminating zkVM equivalence proofs, BN254 pairings, and trusted setups completely.</li>
+            <li><strong>Direct On-Chain Poseidon2b (All 6 EVM Mainnets &amp; Solana):</strong> <code>HTLCPoseidon</code> (Ethereum L1), <code>HTLCPoseidonV2</code> (Base, Optimism, Arbitrum One, Polygon PoS, BNB Smart Chain), <code>HTLCPoseidonERC20</code>, <code>HTLCPoseidonERC20V2</code>, and the Solana HTLC program compute <code>Addr(s)</code> directly on-chain on claim. Both chains lock on the exact same 32-byte value <code>A = Addr(s)</code>—eliminating zkVM equivalence proofs, BN254 pairings, and trusted setups completely.</li>
             <li><strong>Bitcoin SegWit v0 P2WSH:</strong> Bitcoin Script provides <code>OP_SHA256</code> only, so BTC legs lock on <code>H = SHA-256(s)</code> inside <code>OP_IF OP_SIZE 32 OP_EQUALVERIFY OP_SHA256 &lt;H&gt; OP_EQUALVERIFY &lt;alice_pub&gt; OP_ELSE &lt;T_b&gt; OP_CLTV OP_DROP &lt;bob_pub&gt; OP_ENDIF OP_CHECKSIG</code> paired with a locally verified equivalence proof <code>π</code> binding <code>H</code> and <code>A</code>.</li>
           </ul>
 
@@ -195,9 +195,9 @@
       <div class="container">
         <div class="section-head reveal">
           <span class="section-eyebrow">§4</span>
-          <h2 class="section-title" id="invariants-heading">Formal Protocol Invariants (INV-01 – INV-10)</h2>
+          <h2 class="section-title" id="invariants-heading">Formal Protocol Invariants (INV-01 – INV-11)</h2>
           <p class="section-lead">
-            Every live swap and automated maker quote in No1d Swap <span data-release-version>v0.8.1</span> is gated by ten hard invariants enforced across Parano1d consensus, counter-chain contracts, and the local desktop client.
+            Every live swap and automated maker quote in No1d Swap <span data-release-version>v0.8.1</span> is gated by eleven hard invariants enforced across Parano1d consensus, counter-chain contracts, and the local desktop client.
           </p>
         </div>
 
@@ -222,6 +222,7 @@
                 <tr><td><code>INV-08</code></td><td><strong>Single-Use Ephemeral Secrets:</strong> Every swap draws a fresh 32-byte CSPRNG secret <code>s</code>; secret reuse is forbidden and zero keys leave the machine.</td><td>Local keystore &amp; swap state</td></tr>
                 <tr><td><code>INV-09</code></td><td><strong>Consensus-Capped Maker Vaults:</strong> Automated <code>Provide Liquidity</code> vaults enforce per-period budget, per-swap cap, and immutable cold <code>recovery_recipient</code> at Parano1d L1.</td><td>Parano1d <code>period_budget_wallet</code></td></tr>
                 <tr><td><code>INV-10</code></td><td><strong>Dual-HTTPS Quorum &amp; Remote Caps:</strong> Zero-local-node mode cross-checks independent <code>rpc1</code> + <code>rpc2</code> block tips against pinned checkpoints and enforces strict remote caps.</td><td>Dual-RPC client verifier</td></tr>
+                <tr><td><code>INV-11</code></td><td><strong>Stateless On-Chain Re-Verification (Solver-DB Rule):</strong> Automated makers and desktop clients never treat local state/DB files as proof of counterparty funding or claimability; every lock and claim re-verifies live dual-RPC on-chain state directly.</td><td>Maker &amp; client state machine</td></tr>
               </tbody>
             </table>
           </div>
@@ -252,9 +253,9 @@
               <tbody>
                 <tr><td>Parano1d block interval (<code>τ_nom</code> / <code>τ_fast</code>)</td><td class="num"><code>30 s</code> / <code>20 s</code></td><td>Planning margins assume fast 20&nbsp;s blocks</td></tr>
                 <tr><td>Parano1d finality / body retention / epoch anchor</td><td class="num"><code>18</code> / <code>42</code> / <code>144</code> blocks</td><td>Final at <code>tip ≥ h + 18</code>; openings must be backed up locally</td></tr>
-                <tr><td>Ethereum Mainnet reveal cutoff (<code>M_A</code>)</td><td class="num"><code>30 min</code></td><td>Exceeds ~13–19&nbsp;min Ethereum PoS finality</td></tr>
+                <tr><td>EVM reveal cutoff (<code>M_A</code>)</td><td class="num">ETH L1 <code>30 min</code> (<code>1,800 s</code>) · Base / OP / Arbitrum <code>35 min</code> (<code>2,100 s</code>)</td><td>Exceeds ~13–19&nbsp;min Ethereum PoS / <code>1,440 s</code> L1-derived L2 finality</td></tr>
                 <tr><td>Ethereum Mainnet refund deadlines</td><td class="num">ETH <code>~2 h 20 m</code> · NOID <code>~6 h 45 m</code></td><td>Guarantees <code>≥ 75 min</code> post-reveal claim window for Bob</td></tr>
-                <tr><td>Hard per-swap caps</td><td class="num"><code>20,000 NOID</code> · <code>1 ETH</code> · <code>2,500 USDC/USDT</code> (EVM); <code>500 NOID</code> · <code>25 SOL</code> · <code>0.25 BTC</code> (Solana/BTC)</td><td>Full per-chain table on <a href="./limits.html">Limits &amp; risks</a></td></tr>
+                <tr><td>Hard per-swap caps</td><td class="num"><code>20,000 NOID</code> · <code>1 ETH</code> · <code>2,500 USDC/USDT</code> · <code>5,000 POL</code> · <code>5 BNB</code> (EVM); <code>500 NOID</code> · <code>25 SOL</code> · <code>2,500 USDC (SPL)</code> · <code>0.25 BTC</code> (Solana/BTC)</td><td>Full per-chain table on <a href="./limits.html">Limits &amp; risks</a></td></tr>
                 <tr><td>Automated Maker vault periods</td><td class="num"><code>1d</code> · <code>3d</code> · <code>7d</code></td><td>Single-period vaults on Ethereum, Base &amp; Arbitrum One</td></tr>
                 <tr><td>Release signing key (Ed25519)</td><td><code>Thg9nhwwvqoKG4yOqiZM/PBeqT5LcrFFa7cKAHuqYxk=</code></td><td>Offline-signed <code>release.json.sig</code> + GitHub build attestations</td></tr>
               </tbody>
@@ -276,7 +277,8 @@
 
         <div class="limits-card reveal">
           <ul class="post-steps">
-            <li><strong>L1-Enforced Blast-Radius Caps:</strong> Instead of exposing a full treasury key to an automated bot, maker inventory sits in a selectable single-period Parano1d vault (<code>1d</code>, <code>3d</code>, or <code>7d</code>). Even if the host machine is compromised, Parano1d consensus caps spending to the period budget and per-swap cap, and unspent funds sweep only to the maker's cold recovery address after expiry.</li>
+            <li><strong>L1-Enforced Blast-Radius Caps &amp; 1-Click Recovery:</strong> Instead of exposing a full treasury key to an automated bot, maker inventory sits in a selectable single-period Parano1d vault (<code>1d</code>, <code>3d</code>, or <code>7d</code>). Even if the host machine is compromised, Parano1d consensus caps spending to the period budget and per-swap cap, and expired vaults sweep strictly to the L1-immutable cold <code>recovery_recipient</code> (via 1-click local official Parano1d <code>wallet.key</code> auto-match or 64-character cold recovery key).</li>
+            <li><strong>Stateless On-Chain Re-Verification (Anti Solver-DB Spoofing):</strong> Local swap/vault records are advisory tracking only and never authorize locks or releases; every maker state transition re-checks live dual-RPC on-chain HTLC state before committing funds (closing the off-chain solver-database spoofing class seen in 2025–2026 cross-chain solver exploits).</li>
             <li><strong>Formal Verification Ready (<code>pruv verify</code>):</strong> Parano1d ABI&nbsp;3 straight-line contracts compile through <code>noid_pruv</code> and verify per-call postconditions via Z3 SMT (<code>QF_BV</code>).</li>
             <li><strong>Liveness &amp; Deadline Guards:</strong> System sleep, screen lock, or battery power immediately withdraw open maker quotes while letting in-flight swaps finish; incoming takes that violate deadline safety margins are rejected automatically.</li>
           </ul>
@@ -319,6 +321,7 @@
             <li class="risk-item"><strong>Online Liveness Window (Bob):</strong> Once Alice reveals <code>s</code> on the counter-chain, Bob's app must be online to close the Parano1d lock before <code>D − 19</code>. Missing that window lets Alice refund NOID after keeping the counter-asset.</li>
             <li class="risk-item"><strong>Parano1d Block-Producer Concentration:</strong> Above 50% hashpower, a majority producer who is also Alice could censor or reorg Bob's Parano1d claim past <code>D</code> regardless of timelock length. The app measures and warns loudly above 50% (and warns above 35%), but a warning is not a consensus defense—keep amounts small.</li>
             <li class="risk-item"><strong>42-Block Body Pruning (Backup Rule):</strong> Parano1d prunes block bodies after 42 blocks; contract openings cannot be recovered from chain once evicted from mempool. Always keep your encrypted <code>.no1dbackup</code>.</li>
+            <li class="risk-item"><strong>Off-Chain State &amp; Host Compromise (Maker Bounds):</strong> Against malware running as the same OS user, no software process can protect a live hot key beyond its on-chain caps. No1d Swap bounds automated maker exposure strictly to the L1 vault's period budget and hot-wallet gas balance, and enforces <code>INV-11</code> so corrupted local state files alone cannot trick a maker into locking or releasing funds without live dual-RPC on-chain confirmation.</li>
             <li class="risk-item"><strong>Audit Status:</strong> All security reviews to date are internal adversarial audits; no independent external third-party audit has been completed yet. Verify every release via <a href="./download.html">Download &amp; verify</a>.</li>
           </ol>
         </div>
