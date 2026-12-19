@@ -688,12 +688,127 @@ function initNavSpy() {
   sections.forEach((sec) => observer.observe(sec));
 }
 
+const YP_CHAIN_SPECS = Object.freeze({
+  eth: Object.freeze({
+    lp: "Provide Liquidity: Live (ETH · USDC · USDT)",
+    contract: "0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70 (ETH) · 0x921f6A054D99cAf681D74Ca1508476B914F98507 (ERC-20)",
+    caps: "20,000 NOID · 1 ETH · 2,500 USDC / USDT",
+    finality: "1,140 s (~19 min Ethereum PoS finality)",
+    ma: "30 min (1,800 s) before T_reveal",
+    refunds: "Bob ~2 h 20 m (W_A = 7,200 s) · Alice ~6 h 45 m (d_offset = 738 blocks)",
+    verify: "Direct on-chain Poseidon2b · EIP-1559 · Dual-RPC verified",
+  }),
+  base: Object.freeze({
+    lp: "Provide Liquidity: Live (ETH · USDC)",
+    contract: "0xa37960E5Fc51A90CA397c5221BFB7422EBC77733 (ETH) · 0x7a39A989e423a34Fe9f000dbad90A66Da6A7afE8 (ERC-20 V2)",
+    caps: "20,000 NOID · 1 ETH · 2,500 USDC",
+    finality: "1,440 s (~24 min L1-derived finality)",
+    ma: "35 min (2,100 s) before T_reveal",
+    refunds: "Bob ~2 h 25 m (W_A = 7,200 s) · Alice ~6 h 45 m (d_offset = 738 blocks)",
+    verify: "Direct on-chain Poseidon2b · OP-Stack L1-data gas oracle · Dual-RPC",
+  }),
+  optimism: Object.freeze({
+    lp: "Manual P2P Swaps (Automated LP planned)",
+    contract: "0xa37960E5Fc51A90CA397c5221BFB7422EBC77733 (ETH) · 0x7a39A989e423a34Fe9f000dbad90A66Da6A7afE8 (ERC-20 V2)",
+    caps: "20,000 NOID · 1 ETH · 2,500 USDC / USDT",
+    finality: "1,440 s (~24 min L1-derived finality)",
+    ma: "35 min (2,100 s) before T_reveal",
+    refunds: "Bob ~2 h 25 m (W_A = 7,200 s) · Alice ~6 h 45 m (d_offset = 738 blocks)",
+    verify: "Direct on-chain Poseidon2b · OP-Stack L1-data gas model · Dual-RPC",
+  }),
+  arbitrum: Object.freeze({
+    lp: "Provide Liquidity: Live (ETH · USDC · USDT)",
+    contract: "0xa37960E5Fc51A90CA397c5221BFB7422EBC77733 (ETH) · 0x7a39A989e423a34Fe9f000dbad90A66Da6A7afE8 (ERC-20 V2)",
+    caps: "20,000 NOID · 1 ETH · 2,500 USDC / USDT",
+    finality: "1,440 s (~24 min L1-derived finality)",
+    ma: "35 min (2,100 s) before T_reveal",
+    refunds: "Bob ~2 h 25 m (W_A = 7,200 s) · Alice ~6 h 45 m (d_offset = 738 blocks)",
+    verify: "Direct on-chain Poseidon2b · Arbitrum L1-data gas oracle · Dual-RPC",
+  }),
+  polygon: Object.freeze({
+    lp: "Manual P2P Swaps (Automated LP planned)",
+    contract: "0xa37960E5Fc51A90CA397c5221BFB7422EBC77733 (POL) · 0x7a39A989e423a34Fe9f000dbad90A66Da6A7afE8 (ERC-20 V2)",
+    caps: "20,000 NOID · 5,000 POL · 2,500 USDC / USDT",
+    finality: "300 s budget + 64-confirmation floor",
+    ma: "15 min (900 s) before T_reveal",
+    refunds: "Bob ~1 h 06 m (W_A = 3,600 s) · Alice ~5 h 10 m (d_offset = 552 blocks)",
+    verify: "Direct on-chain Poseidon2b · EIP-1559 · Dual-RPC verified",
+  }),
+  bsc: Object.freeze({
+    lp: "Manual P2P Swaps (Automated LP planned)",
+    contract: "0xa37960E5Fc51A90CA397c5221BFB7422EBC77733 (BNB) · 0x7a39A989e423a34Fe9f000dbad90A66Da6A7afE8 (18-dec ERC-20 V2)",
+    caps: "20,000 NOID · 5 BNB · 2,500 Binance-Peg USDC / USDT",
+    finality: "300 s PoSA budget + 30-confirmation floor",
+    ma: "15 min (900 s) before T_reveal",
+    refunds: "Bob ~1 h 06 m (W_A = 3,600 s) · Alice ~5 h 10 m (d_offset = 552 blocks)",
+    verify: "Direct on-chain Poseidon2b · Legacy gas · Binance-Peg custody notice",
+  }),
+  solana: Object.freeze({
+    lp: "Manual P2P Swaps + Autopilot",
+    contract: "Immutable Solana Program 28uXQfRZ6XRRMDbet4XCPKvikuigLwxyz4uKLNucL1TW",
+    caps: "500 NOID · 25 SOL · 2,500 USDC (SPL)",
+    finality: "30 s Solana finalized commitment",
+    ma: "5 min (300 s) before T_reveal",
+    refunds: "Bob ~1 h 01 m (W_A = 3,600 s) · Alice ~4 h 34 m (RHS I1 = 442 blocks)",
+    verify: "Direct on-chain Poseidon2b · Rent-exempt calculator + fail-closed sweep",
+  }),
+  bitcoin: Object.freeze({
+    lp: "Manual P2P Swaps (Finality-Gated Deposit QR)",
+    contract: "Native SegWit v0 P2WSH HTLC script (bc1q… rebuilt & verified locally)",
+    caps: "500 NOID · 0.25 BTC (330 sat P2WSH dust floor)",
+    finality: "3 confirmations (~30 min nominal; dual-Esplora verified)",
+    ma: "T_b − 6 blocks (~60 min) strict reveal cutoff",
+    refunds: "Bob CLTV T_b = +24 blocks (~4 h) · Alice d_offset = 2,150 blocks (~18 h)",
+    verify: "OP_SHA256 + local equivalence proof π · BIP-125 RBF · BTC QR held until NOID final",
+  }),
+});
+
+function initYellowpaperExplorer() {
+  const root = document.getElementById("yp-timelock-explorer");
+  if (!root) return;
+  const buttons = Array.from(root.querySelectorAll("[data-yp-chain]"));
+  const fields = {
+    lp: document.getElementById("yp-exp-lp-badge"),
+    contract: document.getElementById("yp-exp-contract"),
+    caps: document.getElementById("yp-exp-caps"),
+    finality: document.getElementById("yp-exp-finality"),
+    ma: document.getElementById("yp-exp-ma"),
+    refunds: document.getElementById("yp-exp-refunds"),
+    verify: document.getElementById("yp-exp-verify"),
+  };
+
+  const select = (key) => {
+    if (!Object.hasOwn(YP_CHAIN_SPECS, key)) return;
+    const spec = YP_CHAIN_SPECS[key];
+    for (const btn of buttons) {
+      const active = btn.getAttribute("data-yp-chain") === key;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    }
+    if (fields.lp) fields.lp.textContent = spec.lp;
+    if (fields.contract) fields.contract.textContent = spec.contract;
+    if (fields.caps) fields.caps.textContent = spec.caps;
+    if (fields.finality) fields.finality.textContent = spec.finality;
+    if (fields.ma) fields.ma.textContent = spec.ma;
+    if (fields.refunds) fields.refunds.textContent = spec.refunds;
+    if (fields.verify) fields.verify.textContent = spec.verify;
+  };
+
+  for (const btn of buttons) {
+    btn.addEventListener("click", () => {
+      const key = btn.getAttribute("data-yp-chain");
+      if (key) select(key);
+    });
+  }
+}
+
 function initSite() {
   syncReleaseConstants();
   initMobileNav();
   initHeroStage();
   initTimeline();
   initDownloadTabs();
+  initYellowpaperExplorer();
   initCopyButtons();
   initScrollReveal();
   initNavSpy();

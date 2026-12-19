@@ -4068,3 +4068,90 @@ html.has-reveal .reveal.reveal-d3:not(:hover) {
     transition: none;
   }
 }
+
+/* ==========================================================================
+   Yellow Paper — Interactive 8-Mainnet Timelock & Safety Margin Explorer
+   ========================================================================== */
+
+.yp-explorer {
+  margin-top: var(--s-6);
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--rule);
+}
+
+.yp-exp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+}
+
+.yp-exp-head h3 {
+  font-size: var(--fs-lg);
+  margin-bottom: var(--s-1);
+}
+
+.yp-chain-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-bottom: var(--s-4);
+}
+
+.yp-chain-btn {
+  appearance: none;
+  background: var(--bg-elevated);
+  color: var(--quiet);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-pill);
+  padding: 0.42rem 0.9rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.yp-chain-btn:hover {
+  border-color: var(--edge);
+  color: var(--text);
+}
+
+.yp-chain-btn.is-active {
+  background: var(--safe-bg);
+  border-color: var(--safe);
+  color: var(--safe);
+}
+
+.yp-exp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--s-3);
+  margin: 0;
+}
+
+.yp-exp-cell {
+  background: var(--bg-elevated);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-panel);
+  padding: var(--s-3) var(--s-4);
+}
+
+.yp-exp-cell dt {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--track-label);
+  color: var(--faint);
+  margin-bottom: var(--s-1);
+}
+
+.yp-exp-cell dd {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+  word-break: break-word;
+}

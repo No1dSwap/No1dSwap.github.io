@@ -261,6 +261,54 @@
               </tbody>
             </table>
           </div>
+
+          <div class="yp-explorer" id="yp-timelock-explorer" aria-labelledby="yp-exp-heading">
+            <div class="yp-exp-head">
+              <div>
+                <h3 id="yp-exp-heading">Interactive 8-Mainnet Timelock &amp; Margin Explorer</h3>
+                <p class="muted">Select any live mainnet to inspect its exact <code>v0.8.1</code> pinned contracts, finality budget, reveal cutoff (<code>M_A</code>), refund deadlines, and automated liquidity status.</p>
+              </div>
+              <span class="badge" id="yp-exp-lp-badge">Provide Liquidity: Live (ETH · USDC · USDT)</span>
+            </div>
+
+            <div class="yp-chain-tabs" role="tablist" aria-label="Select live mainnet">
+              <button type="button" class="yp-chain-btn is-active" role="tab" aria-selected="true" data-yp-chain="eth">Ethereum L1</button>
+              <button type="button" class="yp-chain-btn" role="tab" aria-selected="false" data-yp-chain="base">Base</button>
+              <button type="button" class="yp-chain-btn" role="tab" aria-selected="false" data-yp-chain="optimism">Optimism</button>
+              <button type="button" class="yp-chain-btn" role="tab" aria-selected="false" data-yp-chain="arbitrum">Arbitrum One</button>
+              <button type="button" class="yp-chain-btn" role="tab" aria-selected="false" data-yp-chain="polygon">Polygon PoS</button>
+              <button type="button" class="yp-chain-btn" role="tab" aria-selected="false" data-yp-chain="bsc">BNB Chain</button>
+              <button type="button" class="yp-chain-btn" role="tab" aria-selected="false" data-yp-chain="solana">Solana</button>
+              <button type="button" class="yp-chain-btn" role="tab" aria-selected="false" data-yp-chain="bitcoin">Bitcoin</button>
+            </div>
+
+            <dl class="yp-exp-grid" aria-live="polite">
+              <div class="yp-exp-cell">
+                <dt>Pinned Settlement Contract / Script</dt>
+                <dd><code id="yp-exp-contract">0x4e364cC86EdBF307CC6F336F3a72e1a24d284D70 (ETH) · 0x921f6A054D99cAf681D74Ca1508476B914F98507 (ERC-20)</code></dd>
+              </div>
+              <div class="yp-exp-cell">
+                <dt>Hard Per-Swap Caps</dt>
+                <dd id="yp-exp-caps">20,000 NOID · 1 ETH · 2,500 USDC / USDT</dd>
+              </div>
+              <div class="yp-exp-cell">
+                <dt>Counter-Chain Finality Budget</dt>
+                <dd id="yp-exp-finality">1,140 s (~19 min Ethereum PoS finality)</dd>
+              </div>
+              <div class="yp-exp-cell">
+                <dt>Alice Reveal Cutoff (<code>M_A</code>)</dt>
+                <dd id="yp-exp-ma">30 min (1,800 s) before T_reveal</dd>
+              </div>
+              <div class="yp-exp-cell">
+                <dt>Refund Deadlines (Bob / Alice)</dt>
+                <dd id="yp-exp-refunds">Bob ~2 h 20 m (W_A = 7,200 s) · Alice ~6 h 45 m (d_offset = 738 blocks)</dd>
+              </div>
+              <div class="yp-exp-cell">
+                <dt>Verification &amp; Fee Model</dt>
+                <dd id="yp-exp-verify">Direct on-chain Poseidon2b · EIP-1559 · Dual-RPC verified</dd>
+              </div>
+            </dl>
+          </div>
         </div>
       </div>
     </section>
